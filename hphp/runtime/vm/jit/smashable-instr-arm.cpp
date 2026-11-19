@@ -20,6 +20,7 @@
 #include "hphp/runtime/vm/jit/alignment.h"
 #include "hphp/runtime/vm/jit/align-arm.h"
 #include "hphp/runtime/vm/jit/cg-meta.h"
+#include "hphp/runtime/vm/jit/tc.h"
 
 #include "hphp/util/asm-x64.h"
 #include "hphp/util/data-block.h"
@@ -201,7 +202,12 @@ void smashCmpq(TCA /*inst*/, uint32_t /*target*/) {
 void smashCall(TCA inst, TCA target) {
   using namespace vixl;
 
-  if (!possiblySmashableCall(inst)) {
+  // Use the same veneer for validation and patching: another thread may
+  // convert the call to a direct BL.
+  auto const bl = Instruction::Cast(inst);
+  auto const ldr = bl->Mask(UnconditionalBranchMask) == BL
+    ? bl->ImmPCOffsetTarget() : nullptr;
+  if (!ldr || !isVeneer(ldr)) {
     // In repo authoritative mode only, the optimization performed at the end of
     // this function may have turned a smashable jmp into a direct one, for
     // which possiblySmashableJmp returns false.
@@ -209,15 +215,16 @@ void smashCall(TCA inst, TCA target) {
     return;
   }
 
-  auto const bl = Instruction::Cast(inst);
-  auto const ldr = bl->ImmPCOffsetTarget();
   patchTarget32(ldr->LiteralAddress(), target);
 
+  // Keep profiling targets retargetable until optimized code replaces them.
   // If the target can be reached through a direct call, then patch the original
   // call.  Notice that this optimization prevents a debugger guard from being
   // installed later, so we only perform it in repo authoritative mode.
   int64_t offset = target - inst;
-  if (RuntimeOption::RepoAuthoritative && is_int28(offset)) {
+  if (RuntimeOption::RepoAuthoritative &&
+      !tc::isProfileCodeAddress(target) &&
+      is_int28(offset)) {
     CodeBlock cb;
     uint32_t newInst;
     cb.init((TCA)&newInst, kInstructionSize, "smashCall");
@@ -252,7 +259,9 @@ void smashJmp(TCA inst, TCA target) {
   // jump.  Notice that this optimization prevents a debugger guard from being
   // installed later, so we only perform it in repo authoritative mode.
   int64_t offset = target - inst;
-  if (RuntimeOption::RepoAuthoritative && is_int28(offset)) {
+  if (RuntimeOption::RepoAuthoritative &&
+      !tc::isProfileCodeAddress(target) &&
+      is_int28(offset)) {
     CodeBlock cb;
     uint32_t newInst;
     cb.init((TCA)&newInst, kInstructionSize, "smashJmp");
@@ -286,7 +295,9 @@ void smashJcc(TCA inst, TCA target) {
   // from being installed later, so we only perform it in repo authoritative
   // mode.
   int64_t offset = target - inst;
-  if (RuntimeOption::RepoAuthoritative && is_int21(offset)) {
+  if (RuntimeOption::RepoAuthoritative &&
+      !tc::isProfileCodeAddress(target) &&
+      is_int21(offset)) {
     CodeBlock cb;
     uint32_t newInst;
     cb.init((TCA)&newInst, kInstructionSize, "smashJcc");
@@ -370,6 +381,8 @@ bool optimizeSmashedJcc(TCA inst) {
   auto const b = Instruction::Cast(inst);
   auto const target = smashableJccTarget(inst);
   assertx(target);
+  // smashJcc deliberately retains even short branches to profiling code.
+  if (tc::isProfileCodeAddress(target)) return false;
   auto offset = (intptr_t)target - (intptr_t)b;
   assertx(!is_int21(offset)); // otherwise smashJcc would have optimized it
 
