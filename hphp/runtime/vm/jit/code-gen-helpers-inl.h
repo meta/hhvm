@@ -56,6 +56,12 @@ inline void emitCmpTVType(Vout& v, Vreg sf, DataType s0, Vptr s1) {
 }
 
 inline void emitCmpTVType(Vout& v, Vreg sf, DataType s0, Vreg s1) {
+  if (arch::any<arch::ARM>()) {
+    auto const type = v.makeReg();
+    v << movsbl{s1, type};
+    v << cmpli{static_cast<data_type_t>(s0), type, sf};
+    return;
+  }
   v << cmpbi{static_cast<data_type_t>(s0), s1, sf};
 }
 
