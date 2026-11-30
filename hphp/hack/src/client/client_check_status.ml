@@ -94,7 +94,15 @@ let go
           ~error_format
           ~error_list
           ~recheck_stats:last_recheck_stats;
-        0
+        (* [--json] exits 0 even when there are errors: callers read the
+           payload's "passed" field. *)
+        if output_json then
+          0
+        else
+          let (error_count, _warning_count) =
+            Diagnostics.count_errors_and_warnings error_list
+          in
+          error_count
       ) else
         let error_format = Diagnostics.format_or_default error_format in
         List.iter error_list ~f:(print_diagnostic ~error_format);
