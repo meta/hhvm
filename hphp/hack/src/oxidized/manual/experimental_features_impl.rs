@@ -52,7 +52,7 @@ impl FeatureName {
             PolymorphicLambda => OngoingRelease,
             ExpressionTreeCoalesceOperator => OngoingRelease,
             ExpressionTreeNullsafeObjGet => OngoingRelease,
-            NamedParameters => Preview,
+            NamedParameters => OngoingRelease,
             XhpTypeConstants => OngoingRelease,
             CapturePipeVariables => Unstable,
             AllowExtendedAwaitSyntax => Unstable,
