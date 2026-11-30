@@ -1,0 +1,1 @@
+--max-errors 0 --error-format plain --single {file}
