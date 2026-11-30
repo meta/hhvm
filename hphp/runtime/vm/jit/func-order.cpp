@@ -34,8 +34,11 @@
 #include "hphp/util/logger.h"
 #include "hphp/util/trace.h"
 
+#include <folly/container/F14Map.h>
 #include <tbb/concurrent_hash_map.h>
 
+#include <memory>
+#include <mutex>
 #include <vector>
 
 TRACE_SET_MOD(funcorder)
@@ -62,8 +65,38 @@ using CallAddrFuncs =
 CallAddrFuncs s_callToFuncId{64 * 1024};
 
 using FuncPair = std::pair<FuncId::Int,FuncId::Int>;
-using CallCounters = tbb::concurrent_hash_map<FuncPair,uint32_t>;
-CallCounters s_callCounters;
+using CallCounters = folly::F14FastMap<FuncPair,uint32_t>;
+
+// Call counts from instrumented optimized code.  incCount() runs on every
+// optimized function entry, so each thread counts into its own map; the lock
+// is only contended while mergeCallCounters() reads the map.
+struct ThreadCallCounters {
+  std::mutex lock;
+  CallCounters counts;
+};
+
+std::mutex s_threadCallCountersLock;
+std::vector<std::shared_ptr<ThreadCallCounters>> s_threadCallCounters;
+
+ThreadCallCounters& threadCallCounters() {
+  thread_local auto const counters = [] {
+    auto c = std::make_shared<ThreadCallCounters>();
+    std::lock_guard<std::mutex> g{s_threadCallCountersLock};
+    s_threadCallCounters.push_back(c);
+    return c;
+  }();
+  return *counters;
+}
+
+CallCounters mergeCallCounters() {
+  CallCounters merged;
+  std::lock_guard<std::mutex> g{s_threadCallCountersLock};
+  for (auto const& thread : s_threadCallCounters) {
+    std::lock_guard<std::mutex> tg{thread->lock};
+    for (auto const& [pair, count] : thread->counts) merged[pair] += count;
+  }
+  return merged;
+}
 
 // Map that keeps track of the size of optimized translations/prologues for each
 // function.
@@ -172,7 +205,8 @@ createCallGraphFromProfCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
 }
 
 hfsort::TargetGraph
-createCallGraphFromOptCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
+createCallGraphFromOptCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID,
+                           const CallCounters& callCounters) {
   using hfsort::TargetId;
 
   hfsort::TargetGraph cg;
@@ -190,7 +224,7 @@ createCallGraphFromOptCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
 
   // Set Arc weights, adding nodes to the call graph on demand.
   FTRACE(1, "createCallGraphFromOptCode:\n");
-  for (auto const& it : s_callCounters) {
+  for (auto const& it : callCounters) {
     FTRACE(1, "  - weight({} -> {}) = {}\n",
            it.first.first, it.first.second, it.second);
     auto const weight = it.second;
@@ -214,8 +248,10 @@ createCallGraph(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
 
   // If we have the call counters collected from optimized code use them to
   // build the call graph; otherwise, use the estimates based on profile code.
-  return s_callCounters.empty() ? createCallGraphFromProfCode(funcID)
-                                : createCallGraphFromOptCode(funcID);
+  auto const callCounters = mergeCallCounters();
+  return callCounters.empty()
+    ? createCallGraphFromProfCode(funcID)
+    : createCallGraphFromOptCode(funcID, callCounters);
 }
 
 void print(const char* fileName,
@@ -412,13 +448,9 @@ void incCount(const Func* callee, const ActRec* fp) {
   auto const caller = getCallFuncId(callerRip);
   if (caller.isInvalid()) return;
 
-  auto pair = FuncPair(caller.toInt(), callee->getFuncId().toInt());
-  {
-    CallCounters::accessor acc;
-    if (!s_callCounters.insert(acc, CallCounters::value_type(pair, 1))) {
-      acc->second++;
-    }
-  }
+  auto& counters = threadCallCounters();
+  std::lock_guard<std::mutex> g{counters.lock};
+  ++counters.counts[FuncPair(caller.toInt(), callee->getFuncId().toInt())];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
