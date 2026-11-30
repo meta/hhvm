@@ -199,6 +199,7 @@ bool emit(Venv& env, const callphpfe& i) {
   env.meta.smashableBinds.push_back({
     IncomingBranch::callFrom(call), i.target, SBInvOffset{0},
     false /* fallback */});
+  setCallFuncId(env, env.cb->frontier());
   return true;
 }
 

@@ -14,10 +14,14 @@
    +----------------------------------------------------------------------+
 */
 
+#include "hphp/runtime/base/runtime-option.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/vm/func-emitter.h"
 #include "hphp/runtime/vm/jit/cg-meta.h"
 #include "hphp/runtime/vm/jit/abi.h"
 #include "hphp/runtime/vm/jit/phys-reg.h"
 #include "hphp/runtime/vm/jit/relocation.h"
+#include "hphp/runtime/vm/jit/smashable-instr.h"
 #include "hphp/runtime/vm/jit/vasm.h"
 #include "hphp/runtime/vm/jit/vasm-emit.h"
 #include "hphp/runtime/vm/jit/vasm-gen.h"
@@ -25,6 +29,8 @@
 #include "hphp/runtime/vm/jit/vasm-print.h"
 #include "hphp/runtime/vm/jit/vasm-text.h"
 #include "hphp/runtime/vm/jit/vasm-unit.h"
+#include "hphp/runtime/vm/unit-emitter.h"
+#include "hphp/runtime/vm/unit.h"
 
 #ifdef __aarch64__
 #include "hphp/runtime/vm/jit/vasm-util-arm.h"
@@ -48,6 +54,25 @@ namespace HPHP { namespace jit {
 namespace {
 constexpr size_t kDefaultBlockSize = 4096;
 constexpr size_t kDataSize = 100;
+
+std::unique_ptr<Unit> makeSingleFuncUnit() {
+  UnitEmitter ue{
+    SHA1{311}, SHA1{312}, RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults()
+  };
+  ue.m_filepath = makeStaticString("vasm-call-site.php");
+  auto const fe = ue.newFuncEmitter(makeStaticString("vasm_call_site"));
+  fe->init(1, 1, AttrNone, nullptr, false);
+  fe->retTypeConstraints = TypeIntersectionConstraint{TypeConstraint{}};
+  fe->recordSourceLocation(HPHP::Location::Range{1, 1, 1, 1}, 0);
+  fe->emitOp(Op::Null);
+  fe->emitOp(Op::RetC);
+  fe->emitByte(static_cast<uint8_t>(VerifyRetKind::None));
+  fe->maxStackCells = 1;
+  fe->finish();
+  ue.finish();
+  return std::unique_ptr<Unit>{ue.create()};
+}
 
 template<typename Lcodegen, typename Ltest>
 void test_vasm_areas(size_t mainSize,
@@ -216,6 +241,39 @@ TEST(Vasm, PrintVptr) {
   EXPECT_EQ("[%fs + %128 - 0x10]", show(p));
   p.base = Vreg{};
   EXPECT_EQ("[%fs - 0x10]", show(p));
+}
+
+// The opt-code call graph built for jumpstart maps each callee's return
+// address back to its caller, so direct calls to func entries must record
+// their call site while serializing.
+TEST(Vasm, FuncEntryCallRecordsCallSiteWhenSerializing) {
+  auto const savedMode = RuntimeOption::EvalJitSerdesMode;
+  RuntimeOption::EvalJitSerdesMode = JitSerdesMode::Serialize;
+  SCOPE_EXIT { RuntimeOption::EvalJitSerdesMode = savedMode; };
+
+  auto const unit = makeSingleFuncUnit();
+  auto const func = unit->funcs().front();
+
+  test_vasm_areas(
+    kDefaultBlockSize - kDataSize,
+    0,
+    [&] (Vunit& vunit, Vout& v) {
+      vunit.context.emplace(TransIDSet{}, 0, TransKind::Optimize,
+                            SrcKey{func, 0, ResumeMode::None});
+      v << callphpfe{SrcKey{func, 0, false, SrcKey::FuncEntryTag{}},
+                     RegSet{}};
+      v << ret{RegSet{}};
+    },
+    [&] (uint8_t*, CodeBlock&, CGMeta& meta) {
+      ASSERT_EQ(meta.smashableBinds.size(), 1);
+      auto const call = meta.smashableBinds[0].smashable.toSmash();
+      ASSERT_EQ(meta.callFuncIds.size(), 1);
+      EXPECT_EQ(smashableCallFromRet(meta.callFuncIds[0].first), call);
+      EXPECT_EQ(meta.callFuncIds[0].second, func->getFuncId());
+    },
+    false,
+    nullptr
+  );
 }
 
 #ifdef __aarch64__
