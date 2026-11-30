@@ -23,6 +23,7 @@
 #include "hphp/runtime/ext/bz2/bz2-file.h"
 #include "hphp/runtime/ext/std/ext_std_file.h"
 #include "hphp/runtime/vm/native-data.h"
+#include <folly/ScopeGuard.h>
 #include <folly/String.h>
 #include <fmt/core.h>
 
@@ -209,15 +210,17 @@ Variant HHVM_FUNCTION(bzdecompress, const OptString& source, int64_t small /* = 
   if (BZ2_bzDecompressInit(&bzs, 0, small) != BZ_OK) {
     return false;
   }
+  SCOPE_EXIT { BZ2_bzDecompressEnd(&bzs); };
 
   bzs.next_in = (char *) source.c_str();
   bzs.avail_in = source_len;
 
   // in most cases bz2 offers at least 2:1 compression, so we use that as our
   // base
-  bzs.avail_out = source_len * 2;
-  OptString ret(bzs.avail_out, ReserveString);
-  bzs.next_out = ret.mutableData();
+  OptString ret(size_t{0}, ReserveString);
+  auto const initialBuf = ret.reserve(size_t(source_len) * 2);
+  bzs.next_out = initialBuf.data();
+  bzs.avail_out = initialBuf.size();
 
   while ((error = BZ2_bzDecompress(&bzs)) == BZ_OK && bzs.avail_in > 0) {
     /* compression is better then 2:1, need to allocate more memory */
@@ -229,13 +232,10 @@ Variant HHVM_FUNCTION(bzdecompress, const OptString& source, int64_t small /* = 
 
   if (error == BZ_STREAM_END || error == BZ_OK) {
     size = (bzs.total_out_hi32 * (unsigned int) -1) + bzs.total_out_lo32;
-    BZ2_bzDecompressEnd(&bzs);
     ret.shrink(size);
     return ret;
-  } else {
-    BZ2_bzDecompressEnd(&bzs);
-    return error;
   }
+  return error;
 }
 
 const StaticString s_SystemLib_ChunkedBunzipper(
