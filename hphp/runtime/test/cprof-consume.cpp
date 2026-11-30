@@ -579,12 +579,39 @@ TEST_F(ContProfConsumeTest, RejectsUnrelatedProfDataWithoutInstalling) {
   }
 }
 
+// The returned guard destroys the repo.
+[[nodiscard]] auto installTestRepo(
+  const std::string& repoPath,
+  const std::vector<const UnitEmitter*>& units
+) {
+  {
+    RepoFileBuilder builder{repoPath};
+    RepoAutoloadMapBuilder autoload;
+    for (auto const unit : units) {
+      autoload.addUnit(*unit);
+      builder.add(*unit);
+    }
+    builder.finish(
+      RepoGlobalData{}, autoload, RepoOptions::defaults().packageInfo()
+    );
+  }
+  RepoFile::init(repoPath);
+  auto repo = folly::makeGuard([] { RepoFile::destroy(); });
+  RepoFile::loadGlobalTables();
+  AutoloadHandler::s_instance->requestShutdown();
+  AutoloadHandler::s_instance->requestInit();
+  return repo;
+}
+
 enum class ConstantDependency {
   Direct,
   CallTarget,
 };
 
-void optimizeBeforePersistentConstantUnitLoads(ConstantDependency dependency) {
+void optimizeBeforePersistentConstantUnitLoads(
+  ConstantDependency dependency,
+  int numWorkers
+) {
   folly::test::TemporaryDirectory directory{"cont-prof-constant"};
   auto const root = directory.path().native() + "/";
   auto const callerPath = root + "caller.php";
@@ -595,10 +622,13 @@ void optimizeBeforePersistentConstantUnitLoads(ConstantDependency dependency) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+  auto const oldMaxUnitLoaderThreads =
+    std::exchange(Cfg::Jit::MaxUnitLoaderThreads, numWorkers);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Jit::PGO = oldPGO;
+    Cfg::Jit::MaxUnitLoaderThreads = oldMaxUnitLoaderThreads;
   };
 
   constexpr auto directHhas = R"HHAS(
@@ -665,27 +695,13 @@ void optimizeBeforePersistentConstantUnitLoads(ConstantDependency dependency) {
   constant.attrs = AttrPersistent;
   constantEmitter->addConstant(constant);
 
-  auto const repoPath = (directory.path() / "test.hhbc").native();
-  {
-    RepoFileBuilder builder{repoPath};
-    RepoAutoloadMapBuilder autoload;
-    for (auto const ue : {emitter.get(), constantEmitter.get()}) {
-      autoload.addUnit(*ue);
-      builder.add(*ue);
-    }
-    if (throughCallTarget) {
-      autoload.addUnit(*calleeEmitter);
-      builder.add(*calleeEmitter);
-    }
-    builder.finish(
-      RepoGlobalData{}, autoload, RepoOptions::defaults().packageInfo()
-    );
-  }
-  RepoFile::init(repoPath);
-  SCOPE_EXIT { RepoFile::destroy(); };
-  RepoFile::loadGlobalTables();
-  AutoloadHandler::s_instance->requestShutdown();
-  AutoloadHandler::s_instance->requestInit();
+  std::vector<const UnitEmitter*> repoUnits{
+    emitter.get(), constantEmitter.get()
+  };
+  if (throughCallTarget) repoUnits.push_back(calleeEmitter.get());
+  auto const repo = installTestRepo(
+    (directory.path() / "test.hhbc").native(), repoUnits
+  );
   ASSERT_NE(nullptr, AutoloadHandler::s_instance->getAutoloadMap());
   ASSERT_EQ(throughCallTarget ? 3 : 2, RepoFile::numUnits());
   auto const constantSymbols =
@@ -827,7 +843,8 @@ void optimizeBeforePersistentConstantUnitLoads(ConstantDependency dependency) {
   }
 }
 
-void runConstantDependencyTest(ConstantDependency dependency) {
+template<class F>
+void runRepoTest(F test) {
   auto const oldDeathTestStyle = GTEST_FLAG_GET(death_test_style);
   GTEST_FLAG_SET(death_test_style, "threadsafe");
   SCOPE_EXIT { GTEST_FLAG_SET(death_test_style, oldDeathTestStyle); };
@@ -835,7 +852,7 @@ void runConstantDependencyTest(ConstantDependency dependency) {
   ASSERT_EXIT({
     std::thread{[&] {
       HphpSessionAndThread session{Treadmill::SessionKind::UnitTests};
-      optimizeBeforePersistentConstantUnitLoads(dependency);
+      test();
     }}.join();
     auto const result = testing::UnitTest::GetInstance()
       ->current_test_info()->result();
@@ -854,12 +871,148 @@ void runConstantDependencyTest(ConstantDependency dependency) {
 }
 
 TEST(ContProfConsume, OptimizationBeforePersistentConstantUnitLoads) {
-  runConstantDependencyTest(ConstantDependency::Direct);
+  runRepoTest([] {
+    optimizeBeforePersistentConstantUnitLoads(ConstantDependency::Direct, 1);
+  });
 }
 
 TEST(ContProfConsume, PreparesConstantFromCallTargetWithoutCalleeRecord) {
-  runConstantDependencyTest(ConstantDependency::CallTarget);
+  runRepoTest([] {
+    optimizeBeforePersistentConstantUnitLoads(
+      ConstantDependency::CallTarget, 1
+    );
+  });
 }
+
+TEST(ContProfConsume, ParallelPreloadPreservesCallTargetConstantDependency) {
+  runRepoTest([] {
+    optimizeBeforePersistentConstantUnitLoads(
+      ConstantDependency::CallTarget, 4
+    );
+  });
+}
+
+void prepareStartupUnits(int numWorkers) {
+  folly::test::TemporaryDirectory directory{"cont-prof-unit-preload"};
+  auto const root = directory.path().native() + "/";
+  auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
+  auto const oldRepoAuthoritative =
+    std::exchange(Cfg::Repo::Authoritative, true);
+  auto const oldMaxUnitLoaderThreads =
+    std::exchange(Cfg::Jit::MaxUnitLoaderThreads, numWorkers);
+  SCOPE_EXIT {
+    Cfg::Server::SourceRoot = oldSourceRoot;
+    Cfg::Repo::Authoritative = oldRepoAuthoritative;
+    Cfg::Jit::MaxUnitLoaderThreads = oldMaxUnitLoaderThreads;
+  };
+
+  std::vector<std::unique_ptr<UnitEmitter>> emitters;
+  std::vector<ContProfProfileRecord> records;
+  for (auto const name : {"alpha", "beta"}) {
+    auto const path = std::string{name} + ".php";
+    auto const funcName = std::string{"cont_prof_preload_9eb703aa_"} + name;
+    auto const hhas = ".function N " + funcName +
+      "() {\n  Null\n  RetC None\n}\n";
+    auto emitter = assemble_string(
+      hhas.c_str(), (root + path).c_str(),
+      SHA1{uint64_t{emitters.size() + 1}}, nullptr,
+      RepoOptions::defaults().packageInfo(),
+      UnitEmitterAttributes::defaults(), false
+    );
+    ASSERT_NE(nullptr, emitter);
+    ASSERT_FALSE(emitter->m_fatalUnit);
+    emitter->m_sn = emitters.size();
+    ContProfProfileRecord record;
+    record.header = {{
+      path, std::nullopt, emitter->bcSha1(), funcName,
+      std::nullopt, std::nullopt
+    }, 1};
+    record.translations = {{
+      ContProfStartKind::FuncEntry, 0, 2, 10 * (emitters.size() + 1)
+    }};
+    records.push_back(std::move(record));
+    emitters.push_back(std::move(emitter));
+  }
+
+  auto const constantName = makeStaticString("CONT_PROF_PRELOAD_9EB703AA");
+  auto constantEmitter = assemble_string(
+    "", (root + "constant.php").c_str(), SHA1{uint64_t{3}}, nullptr,
+    RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, constantEmitter);
+  ASSERT_FALSE(constantEmitter->m_fatalUnit);
+  constantEmitter->m_sn = emitters.size();
+  Constant constant;
+  constant.name = constantName;
+  constant.val = make_tv<KindOfInt64>(42);
+  constant.attrs = AttrPersistent;
+  constantEmitter->addConstant(constant);
+  emitters.push_back(std::move(constantEmitter));
+
+  auto fatalEmitter = createFatalUnit(
+    makeStaticString(root + "fatal.php"), SHA1{uint64_t{4}},
+    FatalOp::Parse, "cont-prof preload test merge failure"
+  );
+  fatalEmitter->m_sn = emitters.size();
+  emitters.push_back(std::move(fatalEmitter));
+  for (auto const path : {"missing.php", "fatal.php"}) {
+    auto record = records.front();
+    record.header.funcKey.resolutionUnitPath = path;
+    record.translations.front().executionCount = 10 * (records.size() + 1);
+    records.push_back(std::move(record));
+  }
+
+  std::vector<const UnitEmitter*> repoUnits;
+  for (auto const& emitter : emitters) repoUnits.push_back(emitter.get());
+  auto const repo = installTestRepo(root + "test.hhbc", repoUnits);
+  ASSERT_NE(nullptr, AutoloadHandler::s_instance->getAutoloadMap());
+
+  auto const counter = [](const char* name) {
+    return ServiceData::exportCounterByKey(
+      std::string{"jit.cprof.startup."} + name
+    ).value_or(0);
+  };
+  auto const loadFailures = counter("unit_load_failures");
+  auto const mergeFailures = counter("unit_merge_failures");
+  auto const missingUnits = counter("rejected.missing_unit");
+  auto const prepared = prepareContProfStartupCandidates(
+    records, 2, {"constant.php", "constant.php", "fatal.php", "missing.php"}
+  );
+  EXPECT_EQ(5, prepared.unitsRequested);
+  EXPECT_EQ(3, prepared.unitsReady);
+  EXPECT_EQ(2, prepared.recordsResolved);
+  EXPECT_EQ(loadFailures + 1, counter("unit_load_failures"));
+  EXPECT_EQ(mergeFailures + 1, counter("unit_merge_failures"));
+  EXPECT_EQ(missingUnits + 2, counter("rejected.missing_unit"));
+  ASSERT_EQ(2, prepared.candidates.size());
+  for (size_t i = 0; i < prepared.candidates.size(); ++i) {
+    auto const& record = records[1 - i];
+    auto const func = prepared.candidates[i].func;
+    EXPECT_EQ(record.header.funcKey, makeContProfFuncKey(*func));
+    EXPECT_EQ(func, Func::lookup(
+      makeStaticString(record.header.funcKey.functionName)
+    ));
+    ASSERT_EQ(1, prepared.candidates[i].translations.size());
+    EXPECT_EQ(record.functionExecutions(),
+              prepared.candidates[i].translations.front().executionCount);
+  }
+  auto const value = Constant::lookupPersistent(constantName);
+  ASSERT_NE(nullptr, value);
+  ASSERT_EQ(KindOfInt64, value->m_type);
+  EXPECT_EQ(42, value->m_data.num);
+}
+
+struct ContProfUnitPreloadTest : testing::TestWithParam<int> {};
+
+TEST_P(ContProfUnitPreloadTest, PreservesCandidatesAcrossUnitFailures) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { prepareStartupUnits(numWorkers); });
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
+);
 
 TEST_F(ContProfConsumeTest, PreparesCallTargetWithoutCalleeRecord) {
   auto calleeUnit = makeCalleeUnit();

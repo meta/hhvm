@@ -18,9 +18,12 @@
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/unit-cache.h"
+#include "hphp/runtime/base/unit-preloader.h"
 #include "hphp/runtime/vm/treadmill.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit-parser.h"
+#include "hphp/util/configs/repo.h"
+#include "hphp/util/exception.h"
 
 #include <folly/ScopeGuard.h>
 #include <folly/synchronization/Baton.h>
@@ -167,6 +170,60 @@ INSTANTIATE_TEST_SUITE_P(
     return info.param ? "EagerReload" : "Prefetch";
   }
 );
+
+TEST(UnitPreloader, LookupExceptionPolicyAndCleanup) {
+  auto const style = GTEST_FLAG_GET(death_test_style);
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  SCOPE_EXIT { GTEST_FLAG_SET(death_test_style, style); };
+  ASSERT_EXIT({
+    folly::test::TemporaryDirectory temp{"unit-preloader-exception"};
+    auto const path = makeStaticString((temp.path() / "unit.php").native());
+    std::ofstream{path->data()} << "<?hh\nfunction value(): int { return 1; }\n";
+    Cfg::Repo::Authoritative = false;
+    Cfg::Eval::UseEdenFS = false;
+    Cfg::Eval::ReuseUnitsByHash = false;
+    g_unit_emitter_cache_hook = [](
+      const char*, const SHA1&, folly::StringPiece::size_type,
+      HhvmDeclProvider*,
+      const std::function<std::unique_ptr<UnitEmitter>(bool)>&
+    ) -> std::unique_ptr<UnitEmitter> {
+      ++s_compile.compiled;
+      Treadmill::enqueue([] { s_compile.reclaimed = true; });
+      throw Exception{std::string{"unit preload lookup failure"}};
+    };
+
+    auto const checkSessionCleanup = [] {
+      Treadmill::finishRequest();
+      Treadmill::startRequest(Treadmill::SessionKind::UnitTests);
+      EXPECT_TRUE(s_compile.reclaimed.load());
+    };
+    for (auto const bestEffort : {true, false}) {
+      s_compile.reclaimed = false;
+      Unit* unit = nullptr;
+      {
+        UnitPreloader preloader{1};
+        preloader.enqueue(path, bestEffort ? &unit : nullptr);
+        if (bestEffort) {
+          EXPECT_NO_THROW(preloader.wait());
+          EXPECT_EQ(nullptr, unit);
+        } else {
+          EXPECT_THROW(preloader.wait(), Exception);
+        }
+        EXPECT_NO_THROW(preloader.wait());
+      }
+      checkSessionCleanup();
+    }
+
+    s_compile.reclaimed = false;
+    {
+      UnitPreloader preloader{1};
+      preloader.enqueue(path);
+    }
+    checkSessionCleanup();
+    EXPECT_EQ(3, s_compile.compiled.load());
+    exitTest();
+  }, testing::ExitedWithCode(0), "");
+}
 
 }
 }

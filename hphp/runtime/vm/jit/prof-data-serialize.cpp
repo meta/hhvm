@@ -25,6 +25,7 @@
 #include "hphp/runtime/base/types.h"
 #include "hphp/runtime/base/type-structure-helpers-defs.h"
 #include "hphp/runtime/base/unit-cache.h"
+#include "hphp/runtime/base/unit-preloader.h"
 #include "hphp/runtime/base/variable-serializer.h"
 #include "hphp/runtime/base/vm-worker.h"
 
@@ -73,7 +74,6 @@
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/configs/debugger.h"
 #include "hphp/util/configs/jit.h"
-#include "hphp/util/job-queue.h"
 #include "hphp/util/logger.h"
 #if USE_JEMALLOC
 #include "hphp/util/managed-arena.h"
@@ -225,29 +225,9 @@ void write_unit_preload(ProfDataSerializer& ser, const Unit* unit) {
   write_raw_string(ser, unit->origFilepath());
 }
 
-struct UnitPreloader : JobQueueWorker<StringData*, void*> {
-  virtual void onThreadEnter() override {
-    rl_typeProfileLocals->nonVMThread = true;
-    hphp_session_init(Treadmill::SessionKind::PreloadRepo);
-  }
-  virtual void onThreadExit() override {
-    hphp_context_exit();
-    hphp_session_exit();
-  }
-  virtual void doJob(StringData* path) override {
-    auto const unit = lookupUnit(path, "", nullptr, nullptr, false);
-    if (unit) {
-      FTRACE(2, "Preloaded unit with path {}\n", path->data());
-      assertx(unit->origFilepath() == path);  // both static
-    }
-  }
-};
-using UnitPreloadDispatcher = JobQueueDispatcher<UnitPreloader>;
-UnitPreloadDispatcher* s_preload_dispatcher;
-
-void read_unit_preload(ProfDataDeserializer& ser, const std::string& root) {
-  auto const skip =
-    !Cfg::Jit::DesUnitPreload && !Cfg::Eval::EnableSBProfDeserialize;
+void read_unit_preload(ProfDataDeserializer& ser, const std::string& root,
+                       UnitPreloader* preloader) {
+  auto const skip = !preloader;
   auto const path = [&] {
     if (root.empty()) {
       return read_raw_string(ser, skip);
@@ -255,10 +235,10 @@ void read_unit_preload(ProfDataDeserializer& ser, const std::string& root) {
     auto const relPath = read_cpp_string(ser);
     return makeStaticString(root + '/' + relPath);
   }();
-  // path may be nullptr when JitDesUnitPreload isn't set.
+  // path may be nullptr when there is no preloader.
   if (!skip) {
     assertx(path);
-    s_preload_dispatcher->enqueue(path);
+    preloader->enqueue(path);
   }
 }
 
@@ -292,27 +272,22 @@ void write_units_preload(ProfDataSerializer& ser) {
   write_container(ser, units, write_unit_preload);
 }
 
-void read_units_preload(ProfDataDeserializer& ser, const std::string& root) {
-  BootStats::Block timer("DES_read_units_preload",
-                         Cfg::Server::Mode);
-  if (Cfg::Jit::DesUnitPreload) {
-    auto const threads = std::max(1, Cfg::Jit::MaxUnitLoaderThreads);
-    s_preload_dispatcher = new UnitPreloadDispatcher(
-        threads, threads, 0, false, nullptr
-    );
-    s_preload_dispatcher->start();
+std::unique_ptr<UnitPreloader> read_units_preload(
+    ProfDataDeserializer& ser, const std::string& root) {
+  BootStats::Block timer("DES_read_units_preload", Cfg::Server::Mode);
+  std::unique_ptr<UnitPreloader> preloader;
+  if (Cfg::Jit::DesUnitPreload || Cfg::Eval::EnableSBProfDeserialize) {
+    preloader = std::make_unique<UnitPreloader>(Cfg::Jit::MaxUnitLoaderThreads);
   }
-  read_container(ser, [&] { read_unit_preload(ser, root); });
+  read_container(ser, [&] { read_unit_preload(ser, root, preloader.get()); });
+  return preloader;
 }
 
-void wait_for_units_preload() {
-  if (s_preload_dispatcher) {
-    BootStats::Block timer("DES_wait_for_units_preload",
-                           Cfg::Server::Mode);
-    s_preload_dispatcher->waitEmpty(true);
-    delete s_preload_dispatcher;
-    s_preload_dispatcher = nullptr;
-  }
+void wait_for_units_preload(std::unique_ptr<UnitPreloader>& preloader) {
+  if (!preloader) return;
+  BootStats::Block timer("DES_wait_for_units_preload", Cfg::Server::Mode);
+  preloader->wait();
+  preloader.reset();
 }
 
 void write_type(ProfDataSerializer& ser, Type t) {
@@ -965,62 +940,9 @@ void read_prof_data(ProfDataDeserializer& ser, ProfData* pd) {
 }
 
 void merge_loaded_units(int numWorkers) {
-  BootStats::Block timer("DES_merge_loaded_units",
-                         Cfg::Server::Mode);
+  BootStats::Block timer("DES_merge_loaded_units", Cfg::Server::Mode);
   auto units = loadedUnitsRepoAuth();
-
-  std::vector<VMWorker> workers;
-  // Compute a batch size that causes each thread to process approximately 16
-  // batches.  Even if the batches are somewhat imbalanced in what they contain,
-  // the straggler workers are very unlikey to take more than 10% longer than
-  // the first worker to finish.
-  auto const batchSize{std::max(units.size() / numWorkers / 16, size_t(1))};
-  std::atomic<size_t> index{0};
-  std::atomic<uint32_t> curr_node{0};
-  for (auto worker = 0; worker < numWorkers; ++worker) {
-    WorkerSpec spec;
-    spec.numaNode = next_numa_node(curr_node);
-    workers.emplace_back(
-      VMWorker(
-        spec,
-        [&] {
-          ProfileNonVMThread nonVM;
-#if USE_JEMALLOC
-          if (auto arena = next_extra_arena(spec.numaNode)) {
-            arena->bindCurrentThread();
-          }
-#endif
-          hphp_session_init(Treadmill::SessionKind::PreloadRepo);
-
-          while (true) {
-            auto begin = index.fetch_add(batchSize);
-            auto end = std::min(begin + batchSize, units.size());
-            if (begin >= end) break;
-            auto unitCount = end - begin;
-            for (auto i = size_t{0}; i < unitCount; ++i) {
-              auto const unit = units[begin + i];
-              try {
-                unit->merge();
-              } catch (...) {
-                // swallow errors silently. persistent things should raise
-                // errors, and we don't really care about merging
-                // non-persistent things.
-              }
-            }
-          }
-
-          hphp_context_exit();
-          hphp_session_exit();
-        }
-      )
-    );
-  }
-  for (auto& worker : workers) {
-    worker.start();
-  }
-  for (auto& worker : workers) {
-    worker.waitForEnd();
-  }
+  mergeUnits(units, numWorkers);
 }
 
 void log(const ProfDataSBDeser* pd,
@@ -1132,8 +1054,9 @@ void merge_and_enqueue_for_jit(const std::string& root, int numWorkers) {
   auto const map = AutoloadHandler::s_instance->getAutoloadMap();
   always_assert(map);
 
-  std::vector<VMWorker> workers;
-  // numBatches is taken from merge_loaded_units. See the comment there.
+  std::vector<std::unique_ptr<VMWorker>> workers;
+  workers.reserve(numWorkers);
+  // numBatches is taken from mergeUnits(). See the comment there.
   // TODO: tune numBatches.
   constexpr size_t numBatches = 16;
   auto const batchSize =
@@ -1144,14 +1067,16 @@ void merge_and_enqueue_for_jit(const std::string& root, int numWorkers) {
     WorkerSpec spec;
     spec.numaNode = next_numa_node(curr_node);
     workers.emplace_back(
-      VMWorker(
+      std::make_unique<VMWorker>(
         spec,
-        [&] {
+        [&, node = spec.numaNode] {
           ProfileNonVMThread nonVM;
 #if USE_JEMALLOC
-          if (auto arena = next_extra_arena(spec.numaNode)) {
+          if (auto arena = next_extra_arena(node)) {
             arena->bindCurrentThread();
           }
+#else
+          (void)node;
 #endif
           hphp_session_init(Treadmill::SessionKind::PreloadRepo);
 
@@ -1218,10 +1143,10 @@ void merge_and_enqueue_for_jit(const std::string& root, int numWorkers) {
     );
   }
   for (auto& worker : workers) {
-    worker.start();
+    worker->start();
   }
   for (auto& worker : workers) {
-    worker.waitForEnd();
+    worker->waitForEnd();
   }
 }
 
@@ -2438,11 +2363,11 @@ std::string deserializeProfData(const std::string& filename,
       return "";
     }
 
-    read_units_preload(ser, "");
+    auto preloader = read_units_preload(ser, "");
     SCOPE_EXIT {
       // Ensure the preloading work is finished properly before we proceed, even
       // upon early returns and exceptions.
-      wait_for_units_preload();
+      wait_for_units_preload(preloader);
       // During deserialization we didn't merge the loaded units because we
       // wanted to pick and choose the hot Funcs and Classes. But we need to
       // merge them before we start serving traffic to ensure we don't have
@@ -2616,8 +2541,9 @@ std::string deserializeSBProfData(const std::string& root,
       // Phase 1: Unit preloading. Always read paths from the stream; only
       // start the background preload dispatcher when the Preload flag is set.
       // TODO: repo-schema
+      std::unique_ptr<UnitPreloader> preloader;
       if (!!(flags & SBWarmupFlags::Preload)) {
-        read_units_preload(des, root);
+        preloader = read_units_preload(des, root);
       } else {
         // Consume the relPaths container without preloading.
         read_container(des, [&] { read_cpp_string(des); });
@@ -2645,13 +2571,7 @@ std::string deserializeSBProfData(const std::string& root,
       always_assert(des.done());
 
       // Phase 4: Wait for unit preloading to complete.
-      if (s_preload_dispatcher) {
-        BootStats::Block timer("DES_wait_for_units_preload",
-                               Cfg::Server::Mode);
-        s_preload_dispatcher->waitEmpty(true);
-        delete s_preload_dispatcher;
-        s_preload_dispatcher = nullptr;
-      }
+      wait_for_units_preload(preloader);
 
       // Phase 5: Enqueue JIT translation requests.
       if (!!(flags & SBWarmupFlags::Jit)) {

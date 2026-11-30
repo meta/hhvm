@@ -31,8 +31,8 @@
 
 #include "hphp/runtime/base/program-functions.h"
 #include "hphp/runtime/base/runtime-option.h"
-#include "hphp/runtime/base/type-string.h"
-#include "hphp/runtime/base/unit-cache.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/unit-preloader.h"
 #include "hphp/runtime/base/vm-worker.h"
 #include "hphp/runtime/vm/debugger-hook.h"
 #include "hphp/runtime/vm/func.h"
@@ -273,33 +273,33 @@ LoadedUnits loadStartupUnits(
   result.pathsRequested = paths.size();
   s_unitsRequested->addValue(paths.size());
 
-  for (auto const& path : paths) {
-    try {
-      auto const lookupPath = String{Cfg::Server::SourceRoot + path};
-      auto const unit = lookupUnit(
-        lookupPath.get(), "", nullptr, nullptr, false
+  auto const threads = Cfg::Jit::MaxUnitLoaderThreads;
+  std::vector<Unit*> units(paths.size());
+  {
+    BootStats::Block timer{"cont_prof_load_units", Cfg::Server::Mode, true};
+    UnitPreloader preloader{threads};
+    size_t index{};
+    for (auto const& path : paths) {
+      preloader.enqueue(
+        makeStaticString(Cfg::Server::SourceRoot + path), &units[index++]
       );
-      if (unit) {
-        result.units.emplace(path, unit);
-      } else {
-        s_unitLoadFailures->increment();
-      }
-    } catch (...) {
-      s_unitLoadFailures->increment();
-      continue;
     }
+    preloader.wait();
   }
+  auto const loaded =
+    units.size() - std::count(units.begin(), units.end(), nullptr);
+  s_unitLoadFailures->addValue(units.size() - loaded);
 
   // Merge all units before resolving functions so class lookups are available.
-  for (auto it = result.units.begin(); it != result.units.end();) {
-    try {
-      it->second->merge();
-      ++it;
-    } catch (...) {
-      s_unitMergeFailures->increment();
-      it = result.units.erase(it);
-    }
+  {
+    BootStats::Block timer{"cont_prof_merge_units", Cfg::Server::Mode, true};
+    mergeUnits(units, threads);
   }
+  size_t index{};
+  for (auto const& path : paths) {
+    if (auto const unit = units[index++]) result.units.emplace(path, unit);
+  }
+  s_unitMergeFailures->addValue(loaded - result.units.size());
 
   s_unitsReady->addValue(result.units.size());
   return result;
