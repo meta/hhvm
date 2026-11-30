@@ -24,6 +24,10 @@
 #include "hphp/runtime/base/comparisons.h"
 #include "hphp/runtime/base/file.h"
 
+#include <limits>
+
+#include <folly/ScopeGuard.h>
+
 namespace HPHP {
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -65,6 +69,48 @@ static void cleanup_xml_node(xmlNodePtr node) {
     xmlUnlinkNode(del);
     xmlFreeNode(del);
   }
+}
+
+static bool coalesce_cdata(xmlNodePtr parent, int max_length) {
+  for (auto node = parent->children; node; node = node->next) {
+    if (node->type == XML_ELEMENT_NODE) {
+      if (!coalesce_cdata(node, max_length)) return false;
+      continue;
+    }
+    if (node->type != XML_CDATA_SECTION_NODE || !node->next ||
+        node->next->type != XML_CDATA_SECTION_NODE) {
+      continue;
+    }
+
+    int length = xmlStrlen(node->content);
+    auto end = node->next;
+    while (end && end->type == XML_CDATA_SECTION_NODE) {
+      int next_length = xmlStrlen(end->content);
+      if (next_length > max_length - length) return false;
+      length += next_length;
+      end = end->next;
+    }
+
+    auto content = xmlBufferCreateSize(length);
+    if (!content) return false;
+    SCOPE_EXIT { xmlBufferFree(content); };
+    for (auto next = node->next; next != end; next = next->next) {
+      if (xmlBufferAdd(content, next->content, xmlStrlen(next->content)) != 0) {
+        return false;
+      }
+    }
+    // xmlTextMerge rejects CDATA, but xmlTextConcat preserves its node type.
+    if (xmlTextConcat(node, xmlBufferContent(content),
+                      xmlBufferLength(content)) < 0) {
+      return false;
+    }
+    while (node->next != end) {
+      auto merged = node->next;
+      xmlUnlinkNode(merged);
+      xmlFreeNode(merged);
+    }
+  }
+  return true;
 }
 
 static void
@@ -125,7 +171,15 @@ xmlDocPtr soap_xmlParseMemory(const void *buf, size_t buf_size,
     auto old = HHVM_FN(libxml_disable_entity_loader)(true);
     xmlParseDocument(ctxt);
     HHVM_FN(libxml_disable_entity_loader)(old);
-    if (ctxt->wellFormed) {
+#ifdef XML_MAX_HUGE_LENGTH
+    constexpr int max_huge_length = XML_MAX_HUGE_LENGTH;
+#else
+    constexpr int max_huge_length = std::numeric_limits<int>::max();
+#endif
+    int max_length = (ctxt->options & XML_PARSE_HUGE)
+      ? max_huge_length : XML_MAX_TEXT_LENGTH;
+    if (ctxt->wellFormed &&
+        coalesce_cdata((xmlNodePtr)ctxt->myDoc, max_length)) {
       ret = ctxt->myDoc;
       if (ret->URL == nullptr && ctxt->directory != nullptr) {
         ret->URL = xmlCharStrdup(ctxt->directory);
