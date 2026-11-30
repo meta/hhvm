@@ -7,6 +7,8 @@
 
 #include <fmt/core.h>
 #include <folly/portability/GTest.h>
+#include <utility>
+#include <vector>
 #include "watchman/Clock.h"
 #include "watchman/thirdparty/jansson/jansson.h"
 
@@ -108,6 +110,29 @@ TEST_F(ClockSpecTest, oldStyleClockIsFreshInstance) {
 
   EXPECT_TRUE(since.is_fresh_instance);
   EXPECT_EQ(since.origin, ClockOrigin::OtherRoot);
+}
+
+TEST(ClockSpecParseTest, objectWithStringClockIsParsed) {
+  ClockSpec spec{json_object({{"clock", typed_string_to_json("c:123:4")}})};
+
+  auto clock = std::get<ClockSpec::Clock>(spec.spec);
+  EXPECT_EQ(clock.pid, 123);
+  EXPECT_EQ(clock.position.ticks, 4);
+}
+
+TEST(ClockSpecParseTest, objectWithNonStringClockIsInvalid) {
+  const std::pair<const char*, json_ref> nonStrings[] = {
+      {"null", json_null()},
+      {"bool", json_true()},
+      {"real", json_real(1.5)},
+      {"array", json_array(std::vector<json_ref>{})},
+      {"object", json_object()},
+      {"integer", json_integer(0)},
+  };
+  for (const auto& [type, clock] : nonStrings) {
+    SCOPED_TRACE(type);
+    EXPECT_THROW(ClockSpec{json_object({{"clock", clock}})}, std::domain_error);
+  }
 }
 
 } // namespace

@@ -63,7 +63,8 @@ ClockSpec::ClockSpec(const json_ref& value) {
     case JSON_OBJECT: {
       auto clockStr = value.get_optional("clock");
       if (clockStr) {
-        if (!parseClockString(json_string_value(*clockStr))) {
+        if (!clockStr->isString() ||
+            !parseClockString(json_string_value(*clockStr))) {
           throw std::domain_error("invalid clockspec");
         }
       } else {
