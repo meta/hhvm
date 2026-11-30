@@ -20,13 +20,16 @@
 #include "hphp/runtime/vm/jit/containers.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/prof-data-serialize.h"
+#include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-rec.h"
 #include "hphp/runtime/vm/jit/types.h"
+#include "hphp/runtime/vm/tread-hash-map.h"
 
 #include "hphp/util/assertions.h"
 #include "hphp/util/boot-stats.h"
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/configs/server.h"
+#include "hphp/util/functional.h"
 #include "hphp/util/hfsort.h"
 #include "hphp/util/logger.h"
 #include "hphp/util/trace.h"
@@ -49,10 +52,14 @@ std::vector<FuncId> s_funcOrder;
 // Cached function callsite counts.
 jit::hash_map<FuncId, uint32_t> s_funcTargetCounts;
 
-// Map from calls' return address to the the FuncId of the top-level function
-// containing that call.
-using CallAddrFuncs = tbb::concurrent_hash_map<TCA,FuncId>;
-CallAddrFuncs s_callToFuncId;
+// Map from the TC offset of calls' return address to the FuncId of the
+// top-level function containing that call.  Written only while holding the
+// metadata lock, and read lock-free on every optimized function entry by
+// incCount().  Cleared entries hold FuncId::Invalid, since TreadHashMap
+// doesn't support erasing keys.
+using CallAddrFuncs =
+  TreadHashMap<uint32_t, std::atomic<FuncId::Int>, uint32_hash>;
+CallAddrFuncs s_callToFuncId{64 * 1024};
 
 using FuncPair = std::pair<FuncId::Int,FuncId::Int>;
 using CallCounters = tbb::concurrent_hash_map<FuncPair,uint32_t>;
@@ -367,21 +374,34 @@ void deserialize(ProfDataDeserializer& des) {
 ////////////////////////////////////////////////////////////////////////////////
 
 void setCallFuncId(TCA callRetAddr, FuncId funcId) {
-  CallAddrFuncs::accessor acc;
-  CallAddrFuncs::value_type val(callRetAddr, funcId);
-  if (!s_callToFuncId.insert(acc, val)) {
-    always_assert(acc->second == funcId);
+  tc::assertOwnsMetadataLock();
+  assertx(!funcId.isInvalid());
+  auto const offset = tc::addrToOffset(callRetAddr);
+  if (auto const val = s_callToFuncId.find(offset)) {
+    // The key survives clearCallFuncId(), so this is either a re-publish of
+    // the same call or a reuse of a reclaimed TC address.  The TC reaper
+    // clears entries without the metadata lock, so a clear can be lost to a
+    // concurrent rehash; the new value is correct either way.
+    DEBUG_ONLY auto const old =
+      FuncId::fromInt(val->load(std::memory_order_relaxed));
+    assertx(old.isInvalid() || old == funcId);
+    val->store(funcId.toInt(), std::memory_order_release);
+  } else {
+    s_callToFuncId.insert(offset, funcId.toInt());
   }
 }
 
 FuncId getCallFuncId(TCA callRetAddr) {
-  CallAddrFuncs::const_accessor acc;
-  return s_callToFuncId.find(acc, callRetAddr)
-    ? acc->second : FuncId::Invalid;
+  if (!tc::isValidCodeAddress(callRetAddr)) return FuncId::Invalid;
+  auto const val = s_callToFuncId.find(tc::addrToOffset(callRetAddr));
+  return val ? FuncId::fromInt(val->load(std::memory_order_acquire))
+             : FuncId::Invalid;
 }
 
 void clearCallFuncId(TCA callRetAddr) {
-  s_callToFuncId.erase(callRetAddr);
+  if (auto const val = s_callToFuncId.find(tc::addrToOffset(callRetAddr))) {
+    val->store(FuncId::Invalid.toInt(), std::memory_order_release);
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
