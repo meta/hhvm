@@ -431,8 +431,6 @@ module Hhconf = struct
 
   let workload_quantile = hhconf_key "workload_quantile"
 
-  let zstd_decompress_by_file = hhconf_key "zstd_decompress_by_file"
-
   (* profiling *)
 
   let memtrace_dir = hhconf_key "memtrace_dir"

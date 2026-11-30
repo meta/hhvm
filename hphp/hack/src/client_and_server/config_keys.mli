@@ -387,8 +387,6 @@ module Hhconf : sig
 
   val workload_quantile : string
 
-  val zstd_decompress_by_file : string
-
   (* profiling *)
 
   val memtrace_dir : string

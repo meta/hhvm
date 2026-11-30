@@ -23,7 +23,6 @@ impl Default for SavedStateLoading {
             database_shard_name: None,
             saved_state_max_expected_age_days: 14,
             use_manifold_cython_client: false,
-            zstd_decompress_by_file: true,
             use_compressed_dep_graph: true,
             saved_state_cache_limit: 5,
         }

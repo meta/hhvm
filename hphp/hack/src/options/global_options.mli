@@ -23,8 +23,6 @@ type saved_state_loading = {
         technical issue. *)
   use_manifold_cython_client: bool;
       (** Required for Hedwig support for saved state downloads *)
-  zstd_decompress_by_file: bool;
-      (** When decompressing a saved state folder, pass specific files into zstd *)
   use_compressed_dep_graph: bool;
       (** When unpacking a saved state, decompress the dep graph from a .zhhdg file to a .hhdg file  *)
   saved_state_cache_limit: int;
@@ -57,8 +55,6 @@ val with_saved_state_manifold_api_key :
   string option -> saved_state -> saved_state
 
 val with_use_manifold_cython_client : bool -> saved_state -> saved_state
-
-val with_zstd_decompress_by_file : bool -> saved_state -> saved_state
 
 type extended_reasons_config =
   | Extended of int

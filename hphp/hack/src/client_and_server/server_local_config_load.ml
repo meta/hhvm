@@ -1127,13 +1127,6 @@ let load_
       ~default:default.hack_warnings
       config
   in
-  let zstd_decompress_by_file =
-    bool_
-      Config_keys.Hhconf.zstd_decompress_by_file
-      ~default:
-        Global_options.(default_saved_state_loading.zstd_decompress_by_file)
-      config
-  in
   let saved_state_cache_limit =
     int_
       Config_keys.Hhconf.saved_state_cache_limit
@@ -1249,7 +1242,6 @@ let load_
             database_shard_name;
             saved_state_max_expected_age_days;
             use_manifold_cython_client;
-            zstd_decompress_by_file;
             use_compressed_dep_graph;
             saved_state_cache_limit;
           };
@@ -1479,8 +1471,6 @@ let to_rollout_flags (options : t) : Hack_event_logger.rollout_flags =
       ide_naming_table_update_threshold =
         options.ide_naming_table_update_threshold;
       saved_state_rollouts = options.saved_state.Global_options.rollouts;
-      zstd_decompress_by_file =
-        Global_options.(options.saved_state.loading.zstd_decompress_by_file);
       warnings_default_all = options.warnings_default_all;
       watchman_enabled = options.watchman.enabled;
       edenfs_file_watcher_enabled = options.edenfs_file_watcher.enabled;

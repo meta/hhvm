@@ -29,7 +29,6 @@ type saved_state_loading = {
   database_shard_name: string option;
   saved_state_max_expected_age_days: int;
   use_manifold_cython_client: bool;
-  zstd_decompress_by_file: bool;
   use_compressed_dep_graph: bool;
   saved_state_cache_limit: int;
 }
@@ -43,7 +42,6 @@ let default_saved_state_loading =
     database_shard_name = None;
     saved_state_max_expected_age_days = 14;
     use_manifold_cython_client = false;
-    zstd_decompress_by_file = true;
     use_compressed_dep_graph = true;
     saved_state_cache_limit = 5;
   }
@@ -77,9 +75,6 @@ let with_saved_state_manifold_api_key saved_state_manifold_api_key ss =
 
 let with_use_manifold_cython_client use_manifold_cython_client ss =
   { ss with loading = { ss.loading with use_manifold_cython_client } }
-
-let with_zstd_decompress_by_file zstd_decompress_by_file ss =
-  { ss with loading = { ss.loading with zstd_decompress_by_file } }
 
 type extended_reasons_config =
   | Extended of int

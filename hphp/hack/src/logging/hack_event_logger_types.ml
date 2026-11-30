@@ -129,8 +129,6 @@ type rollout_flags = {
   load_state_natively_v4: bool;
       (** POC: @bobren, whether to allow hh_server to fetch saved state (thus overriding load_state_natively setting on Sandcastle) *)
   saved_state_rollouts: Saved_state_rollouts.t;
-  zstd_decompress_by_file: bool;
-      (** POC: @nzthomas, if true then saved state loading will only pass specific files to zstd shellout *)
   warnings_default_all: bool;
       (** POC: @catg - whether the client shows warnings by default. *)
   watchman_enabled: bool;

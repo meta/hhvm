@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<442390eb05f7f4863d87e244c3a0cd45>>
+// @generated SignedSource<<dafb4443e177effbc7e4bb6001e799bf>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -52,8 +52,6 @@ pub struct SavedStateLoading {
     pub saved_state_max_expected_age_days: isize,
     /// Required for Hedwig support for saved state downloads
     pub use_manifold_cython_client: bool,
-    /// When decompressing a saved state folder, pass specific files into zstd
-    pub zstd_decompress_by_file: bool,
     /// When unpacking a saved state, decompress the dep graph from a .zhhdg file to a .hhdg file
     pub use_compressed_dep_graph: bool,
     /// Maximum number of saved states to keep in the download directory.
