@@ -165,6 +165,10 @@ void cfg_set_global(const char* name, const json_ref& val) {
   state->global_cfg->set(name, json_ref(val));
 }
 
+void cfg_reset_global_for_testing() {
+  *configState.wlock() = ConfigState{};
+}
+
 std::optional<json_ref> cfg_get_json(const char* name) {
   auto state = configState.rlock();
   if (state->global_cfg) {

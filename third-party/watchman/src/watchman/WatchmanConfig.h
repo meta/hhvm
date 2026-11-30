@@ -27,6 +27,11 @@ mode_t cfg_get_perms(const char* name, bool write_bits, bool execute_bits);
 const char* cfg_get_trouble_url();
 std::optional<json_ref> cfg_compute_root_files(bool* enforcing);
 
+// For tests only: set one value in the global config, or remove every value
+// from it.
+void cfg_set_global(const char* name, const json_ref& val);
+void cfg_reset_global_for_testing();
+
 // Convert root files to comma delimited string for error message
 std::string cfg_pretty_print_root_files(const json_ref& root_files);
 
