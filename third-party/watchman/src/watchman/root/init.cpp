@@ -263,7 +263,8 @@ Root::Root(
       gc_age(int(config.getInt("gc_age_seconds", DEFAULT_GC_AGE))),
       idle_reap_age(
           int(config.getInt("idle_reap_age_seconds", kDefaultReapAge))),
-      allow_crawling_other_mounts{config_.getBool("allow_crawling_other_mounts", false)},
+      allow_crawling_other_mounts{
+          config.getBool("allow_crawling_other_mounts", false)},
       unilateralResponses(std::make_shared<Publisher>()),
       view_{std::move(view)},
       saveGlobalStateHook_{std::move(saveGlobalStateHook)} {
