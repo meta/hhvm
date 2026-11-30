@@ -68,7 +68,8 @@ namespace {
  * Given the proflogueTransId for a TransProflogue translation, regenerate the
  * prologue (as a TransPrologue).
  */
-void regeneratePrologue(TransID prologueTransId, tc::FuncMetaInfo& info) {
+void regeneratePrologue(TransID prologueTransId, tc::FuncMetaInfo& info,
+                        bool deferPublication) {
   auto rec = profData()->transRec(prologueTransId);
   auto func = rec->func();
   auto nArgs = rec->prologueArgs();
@@ -94,7 +95,7 @@ void regeneratePrologue(TransID prologueTransId, tc::FuncMetaInfo& info) {
 
   // We don't acquire requisite paperwork etc. here since we are assuming that
   // a lease/lock is already held for full function optimization.
-  if (retranslateAllEnabled()) {
+  if (deferPublication || retranslateAllEnabled()) {
     translator.translate(info.tcBuf.view());
     info.add(std::move(translatorPtr));
     return;
@@ -116,7 +117,8 @@ void regeneratePrologue(TransID prologueTransId, tc::FuncMetaInfo& info) {
 ////////////////////////////////////////////////////////////////////////////////
 }
 
-void regeneratePrologues(Func* func, tc::FuncMetaInfo& info) {
+void regeneratePrologues(Func* func, tc::FuncMetaInfo& info,
+                         bool deferPublication) {
   std::vector<TransID> prologTransIDs;
 
   tracing::Block _b{
@@ -145,7 +147,7 @@ void regeneratePrologues(Func* func, tc::FuncMetaInfo& info) {
   );
 
   for (TransID tid : prologTransIDs) {
-    regeneratePrologue(tid, info);
+    regeneratePrologue(tid, info, deferPublication);
   }
 }
 

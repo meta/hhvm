@@ -60,6 +60,7 @@
 #include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
 #include "hphp/util/logger.h"
+#include "hphp/util/process.h"
 #include "hphp/util/random.h"
 #include "hphp/util/service-data.h"
 
@@ -190,8 +191,6 @@ auto const s_installSkippedSrcRec =
 // optimizations with no translation at any imported start, not thrown failures.
 auto const s_optimizeAttempts =
   ContProfCounter("jit.cprof.startup.optimize_attempts");
-auto const s_optimizeSkippedLease =
-  ContProfCounter("jit.cprof.startup.optimize_skipped.lease");
 auto const s_optimizeSkippedUnavailable =
   ContProfCounter("jit.cprof.startup.optimize_skipped.unavailable");
 auto const s_optimizeSkippedProfileState =
@@ -504,30 +503,34 @@ bool installCandidate(
   return true;
 }
 
-bool optimizeCandidate(
+size_t optimizeCandidates(
   ProfData& profData,
-  const ContProfStartupCandidate& candidate
+  const std::vector<const ContProfStartupCandidate*>& candidates
 ) {
-  s_optimizeAttempts->increment();
-  auto const func = candidate.func;
-
-  VMProtect protect;
-  LeaseHolder lease{func, TransKind::Optimize, true};
-  if (!lease) {
-    s_optimizeSkippedLease->increment();
-    return false;
-  }
-
-  auto const funcId = func->getFuncId();
-  if (!Func::isFuncIdValid(funcId) || Func::fromFuncId(funcId) != func ||
-      jit::profData() != &profData || globalProfData() != &profData) {
-    s_optimizeSkippedUnavailable->increment();
-    return false;
-  }
-  if (!profData.profiling(funcId) || profData.optimized(funcId) ||
-      profData.funcProfTransIDs(func).empty()) {
-    s_optimizeSkippedProfileState->increment();
-    return false;
+  std::vector<const ContProfStartupCandidate*> ready;
+  std::vector<Func*> funcs;
+  ready.reserve(candidates.size());
+  funcs.reserve(candidates.size());
+  for (auto const candidate : candidates) {
+    if (jit::profData() != &profData || globalProfData() != &profData) {
+      s_startupProfDataUnavailable->increment();
+      break;
+    }
+    auto const func = candidate->func;
+    auto const funcId = func->getFuncId();
+    if (!Func::isFuncIdValid(funcId) || Func::fromFuncId(funcId) != func) {
+      s_optimizeAttempts->increment();
+      s_optimizeSkippedUnavailable->increment();
+      continue;
+    }
+    if (!profData.profiling(funcId) || profData.optimized(funcId) ||
+        profData.funcProfTransIDs(func).empty()) {
+      s_optimizeAttempts->increment();
+      s_optimizeSkippedProfileState->increment();
+      continue;
+    }
+    ready.push_back(candidate);
+    funcs.push_back(func);
   }
 
   SCOPE_FAIL {
@@ -535,18 +538,24 @@ bool optimizeCandidate(
       false, "cont-prof startup failed during optimization"
     );
   };
-  profData.setOptimized(funcId);
-  mcgen::optimizeFunc(func);
+  auto const numThreads = Cfg::Jit::WorkerThreadsForSerdes
+    ? Cfg::Jit::WorkerThreadsForSerdes : Process::GetCPUCount();
+  auto const processed = mcgen::optimizeFuncs(funcs, numThreads);
+  s_optimizeAttempts->addValue(processed);
+  if (processed != funcs.size()) s_startupProfDataUnavailable->increment();
 
-  auto const published = std::any_of(
-    candidate.translations.begin(),
-    candidate.translations.end(),
-    [](const ContProfStartupCandidate::Translation& translation) {
-      auto const srcRec = tc::findSrcRec(translation.start);
+  size_t published = 0;
+  for (size_t i = 0; i < processed; ++i) {
+    auto const& translations = ready[i]->translations;
+    if (std::any_of(translations.begin(), translations.end(), [](auto const& t) {
+      auto const srcRec = tc::findSrcRec(t.start);
       return srcRec && srcRec->numTrans() != 0;
+    })) {
+      ++published;
+    } else {
+      s_optimizeNoCode->increment();
     }
-  );
-  if (!published) s_optimizeNoCode->increment();
+  }
   return published;
 }
 
@@ -761,22 +770,12 @@ void consumeContProfAtStartup() noexcept {
         );
       }();
 
-      size_t published{};
-
-      {
+      auto const published = [&] {
         BootStats::Block timer{
-          "cont_prof_optimize_serial", Cfg::Server::Mode, true
+          "cont_prof_optimize", Cfg::Server::Mode, true
         };
-        // Optimize candidates in descending function-hotness order.
-        for (auto const candidate : installed) {
-          if (jit::profData() != profData || globalProfData() != profData) {
-            s_startupProfDataUnavailable->increment();
-            break;
-          }
-
-          if (optimizeCandidate(*profData, *candidate)) ++published;
-        }
-      }
+        return optimizeCandidates(*profData, installed);
+      }();
       s_startupPublishedFuncs->setValue(published);
 
       Logger::Info(

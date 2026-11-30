@@ -63,6 +63,7 @@
 
 #include "hphp/zend/zend-strtod.h"
 
+#include <algorithm>
 #include <atomic>
 
 #include <folly/synchronization/AtomicRef.h>
@@ -124,7 +125,8 @@ CompactVector<Trace::BumpRelease> bumpTraceFunctions(const Func* func) {
   return opt();
 }
 
-void optimize(const Func* func, tc::FuncMetaInfo& info) {
+void optimize(const Func* func, tc::FuncMetaInfo& info,
+              bool deferPrologues = false) {
   assertx(!s_bumpers);
   SCOPE_EXIT { s_bumpers = nullptr; };
   auto const bumpers = bumpTraceFunctions(func);
@@ -135,7 +137,7 @@ void optimize(const Func* func, tc::FuncMetaInfo& info) {
   tracing::Block _{"optimize", [&] { return traceProps(func); }};
 
   // Regenerate the prologues before the actual function body.
-  regeneratePrologues(const_cast<Func*>(func), info);
+  regeneratePrologues(const_cast<Func*>(func), info, deferPrologues);
 
   // Regionize func and translate all its regions.
   std::string transCFGAnnot;
@@ -217,7 +219,7 @@ struct TranslateWorker : JobQueueWorker<tc::FuncMetaInfo*, void*, true, true> {
       always_assert(!profData()->optimized(func));
 
       VMProtect _;
-      optimize(func, *info);
+      optimize(func, *info, true /* deferPrologues */);
 
       always_assert(!profData()->optimized(func));
       profData()->setOptimized(func);
@@ -477,7 +479,7 @@ void retranslateAll(bool skipSerialize) {
 
   // 5) Generate machine code for all the profiled functions.
 
-  auto const initialSize = 512;
+  auto const initialSize = tc::LocalTCBuffer::kDefaultInitialSize;
   std::vector<tc::FuncMetaInfo> jobs;
   jobs.reserve(nFuncs);
   std::unique_ptr<uint8_t[]> codeBuffer(new uint8_t[nFuncs * initialSize]);
@@ -815,6 +817,47 @@ void optimizeFunc(Func* func) {
   optimize(func, info);
   tc::publishOptFunc(func, std::move(info));
   tc::checkFreeProfData();
+}
+
+size_t optimizeFuncs(const std::vector<Func*>& funcs, int numThreads) {
+  if (funcs.empty()) return 0;
+
+  VMProtect protect;
+  ViewHolder viewer{pthread_self(), true};
+  auto const pd = profData();
+  assertx(pd && pd == globalProfData());
+  numThreads = std::max(numThreads, 1);
+  auto const batchSize = std::min(funcs.size(), size_t(numThreads) * 4);
+  auto const initialSize = tc::LocalTCBuffer::kDefaultInitialSize;
+  auto codeBuffer = std::make_unique<uint8_t[]>(batchSize * initialSize);
+  std::vector<tc::FuncMetaInfo> jobs;
+  jobs.reserve(batchSize);
+  WorkerDispatcher workers{numThreads, numThreads, 0, false, nullptr};
+  workers.start();
+
+  size_t processed = 0;
+  while (processed < funcs.size() && globalProfData() == pd) {
+    jobs.clear();
+    auto const count = std::min(batchSize, funcs.size() - processed);
+    for (size_t i = 0; i < count; ++i) {
+      jobs.emplace_back(
+        funcs[processed + i],
+        tc::LocalTCBuffer(codeBuffer.get() + i * initialSize, initialSize)
+      );
+    }
+    for (auto& job : jobs) workers.enqueue(&job);
+
+    // Publishing may discard global ProfData, which new worker sessions need.
+    workers.waitEmpty(false);
+    for (auto& job : jobs) {
+      if (auto const func = job.funcToken->getFunc()) {
+        tc::publishOptFunc(func, std::move(job));
+      }
+    }
+    tc::checkFreeProfData();
+    processed += count;
+  }
+  return processed;
 }
 
 bool retranslateAllEnabled() {

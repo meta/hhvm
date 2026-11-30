@@ -674,7 +674,7 @@ Translator::translate(Optional<CodeCache::View> view) {
   };
 
   if (!view.has_value()) {
-    auto const initialSize = 512;
+    auto const initialSize = LocalTCBuffer::kDefaultInitialSize;
     m_localBuffer = std::make_unique<uint8_t[]>(initialSize);
     m_localTCBuffer =
       std::make_unique<LocalTCBuffer>(m_localBuffer.get(), initialSize);

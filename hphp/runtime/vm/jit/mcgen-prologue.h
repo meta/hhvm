@@ -36,8 +36,10 @@ namespace mcgen {
 /*
  * Regenerate all prologues of func that were previously generated.  The
  * prologues are sorted in ascending order of profile counters.
+ * deferPublication keeps the generated prologues in FuncMetaInfo for publishing
+ * after parallel generation finishes.
  */
-void regeneratePrologues(Func* func, tc::FuncMetaInfo&);
+void regeneratePrologues(Func* func, tc::FuncMetaInfo&, bool deferPublication);
 
 }}}
 

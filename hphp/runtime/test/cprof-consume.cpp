@@ -64,6 +64,7 @@
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/tc.h"
+#include "hphp/runtime/vm/jit/trans-db.h"
 #include "hphp/runtime/vm/named-entity.h"
 #include "hphp/runtime/vm/repo-autoload-map-builder.h"
 #include "hphp/runtime/vm/repo-file.h"
@@ -71,6 +72,7 @@
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/blob-encoder.h"
+#include "hphp/util/configs/eval.h"
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
@@ -1013,6 +1015,172 @@ TEST_P(ContProfUnitPreloadTest, PreservesCandidatesAcrossUnitFailures) {
 INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
 );
+
+void optimizeStartupFunctions(int numWorkers, bool discardProfiles = false) {
+  folly::test::TemporaryDirectory directory{"cont-prof-startup-optimize"};
+  auto const root = directory.path().native() + "/";
+  auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
+  auto const oldServerMode = std::exchange(Cfg::Server::Mode, true);
+  auto const oldRepoAuthoritative =
+    std::exchange(Cfg::Repo::Authoritative, true);
+  auto const oldJitEnabled = std::exchange(Cfg::Jit::Enabled, true);
+  auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+  auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
+  auto const oldWorkers =
+    std::exchange(Cfg::Jit::WorkerThreadsForSerdes, numWorkers);
+  auto const oldMaxFunctions =
+    std::exchange(Cfg::Jit::ContProfStartupMaxFunctions, 5);
+  auto const oldDirectory = std::exchange(
+    Cfg::Jit::ContProfCheckpointDirectory, directory.path().native()
+  );
+  auto const oldCaptureEnabled =
+    std::exchange(Cfg::Jit::ContProfCaptureEnabled, true);
+  auto const oldRetranslateAllRequest =
+    std::exchange(Cfg::Jit::RetranslateAllRequest, 0u);
+  auto const oldSerdesMode =
+    std::exchange(RuntimeOption::EvalJitSerdesMode, JitSerdesMode::Off);
+  auto const oldDisabledByVSDebug =
+    std::exchange(Cfg::Jit::DisabledByVSDebug, false);
+  SCOPE_EXIT {
+    Cfg::Server::SourceRoot = oldSourceRoot;
+    Cfg::Server::Mode = oldServerMode;
+    Cfg::Repo::Authoritative = oldRepoAuthoritative;
+    Cfg::Jit::Enabled = oldJitEnabled;
+    Cfg::Jit::PGO = oldPGO;
+    Cfg::Jit::Concurrently = oldConcurrently;
+    Cfg::Jit::WorkerThreadsForSerdes = oldWorkers;
+    Cfg::Jit::ContProfStartupMaxFunctions = oldMaxFunctions;
+    Cfg::Jit::ContProfCheckpointDirectory = oldDirectory;
+    Cfg::Jit::ContProfCaptureEnabled = oldCaptureEnabled;
+    Cfg::Jit::RetranslateAllRequest = oldRetranslateAllRequest;
+    RuntimeOption::EvalJitSerdesMode = oldSerdesMode;
+    Cfg::Jit::DisabledByVSDebug = oldDisabledByVSDebug;
+  };
+
+  std::vector<std::string> names;
+  std::string hhas;
+  for (size_t i = 0; i < 6; ++i) {
+    names.push_back("cont_prof_startup_optimize_4fb16b0a_" + std::to_string(i));
+    hhas += ".function N " + names.back() + "() {\n  Int " +
+      std::to_string(100 + i) + "\n  RetC None\n}\n";
+  }
+  auto const emitter = assemble_string(
+    hhas.c_str(), (root + "functions.php").c_str(), SHA1{uint64_t{5}},
+    nullptr, RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  emitter->m_sn = 0;
+  auto const repo = installTestRepo(root + "test.hhbc", {emitter.get()});
+
+  std::vector<ContProfProfileRecord> records;
+  for (size_t i = 0; i < names.size(); ++i) {
+    ContProfProfileRecord record;
+    record.header = {{
+      "functions.php", std::nullopt, emitter->bcSha1(), names[i],
+      std::nullopt, std::nullopt
+    }, 1};
+    record.translations = {{ContProfStartKind::FuncEntry, 0, 3, 10 * (i + 1)}};
+    records.push_back(std::move(record));
+  }
+  ASSERT_TRUE(writeContProfCheckpointFile(
+    root + "jit.cprof", records, {"functions.php"}
+  ));
+
+  auto const previousProfData = jit::profData();
+  auto const createdProfData = globalProfData() == nullptr;
+  if (createdProfData) processInitProfData();
+  SCOPE_EXIT {
+    if (createdProfData) discardProfData();
+    *rl_profData = previousProfData;
+  };
+  requestInitProfData();
+  auto const profData = jit::profData();
+  ASSERT_NE(nullptr, profData);
+  std::vector<Func*> funcs;
+  SCOPE_EXIT {
+    for (auto const func : funcs) profData->cleanupFunc(func, {}, {});
+  };
+
+  auto const counter = [](const char* name) {
+    return ServiceData::exportCounterByKey(name).value_or(0);
+  };
+  auto const errors = counter("jit.cprof.startup.errors");
+  auto const captures = counter("jit.cprof.capture.opportunities");
+  auto const attempts = counter("jit.cprof.startup.optimize_attempts");
+  ASSERT_TRUE(contProfStartupActive());
+  consumeContProfAtStartup();
+  auto const published = discardProfiles ? 4 : 5;
+  EXPECT_EQ(errors, counter("jit.cprof.startup.errors"));
+  EXPECT_EQ(captures, counter("jit.cprof.capture.opportunities"));
+  EXPECT_EQ(attempts + published, counter("jit.cprof.startup.optimize_attempts"));
+  EXPECT_EQ(published, counter("jit.cprof.startup.published_funcs"));
+  ASSERT_EQ(discardProfiles ? nullptr : profData, globalProfData());
+  ASSERT_EQ(profData, jit::profData());
+
+  ASSERT_TRUE(RID().getJit());
+  ASSERT_TRUE(rds::local::tcCheck());
+  for (size_t i = 0; i < names.size(); ++i) {
+    auto const func = Func::lookup(makeStaticString(names[i]));
+    ASSERT_NE(nullptr, func);
+    funcs.push_back(func);
+    auto const optimized = i >= names.size() - published;
+    EXPECT_EQ(optimized, profData->optimized(func));
+    if (i == 0) {
+      EXPECT_TRUE(profData->funcProfTransIDs(func).empty());
+      continue;
+    }
+    auto const start = contProfTranslationSrcKey(
+      records[i].translations[0], *func
+    );
+    ASSERT_TRUE(start);
+    auto const srcRec = tc::findSrcRec(*start);
+    ASSERT_NE(nullptr, srcRec);
+    if (!optimized) {
+      EXPECT_FALSE(profData->funcProfTransIDs(func).empty());
+      EXPECT_EQ(0, srcRec->numTrans());
+      continue;
+    }
+    ASSERT_NE(0, srcRec->numTrans());
+    auto const result = Variant::attach(g_context->invokeFuncFew(
+      func, nullptr, 0, nullptr, nullptr, RuntimeCoeffects::fixme(), false
+    ));
+    ASSERT_TRUE(result.isInteger());
+    EXPECT_EQ(100 + i, result.toInt64());
+  }
+}
+
+struct ContProfStartupOptimizeTest : testing::TestWithParam<int> {};
+
+TEST_P(ContProfStartupOptimizeTest, PublishesSelectedFunctionsWithoutRecapturing) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { optimizeStartupFunctions(numWorkers); });
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  WorkerCounts, ContProfStartupOptimizeTest, testing::Values(1, 4)
+);
+
+TEST(ContProfConsume, StopsOptimizingAfterProfileDisposal) {
+  if (transdb::enabled()) {
+    GTEST_SKIP() << "Translation debugging retains ProfData";
+  }
+  runRepoTest([] {
+    auto const oldMaxLiveMainUsage =
+      std::exchange(Cfg::Jit::MaxLiveMainUsage, 0);
+    auto const oldReusableTC =
+      std::exchange(Cfg::Eval::EnableReusableTC, false);
+    auto const oldKeepProfData = std::exchange(Cfg::Eval::KeepProfData, false);
+    SCOPE_EXIT {
+      Cfg::Jit::MaxLiveMainUsage = oldMaxLiveMainUsage;
+      Cfg::Eval::EnableReusableTC = oldReusableTC;
+      Cfg::Eval::KeepProfData = oldKeepProfData;
+    };
+    // Publishing the first batch detaches ProfData before the fifth job starts.
+    optimizeStartupFunctions(1, true);
+  });
+}
 
 TEST_F(ContProfConsumeTest, PreparesCallTargetWithoutCalleeRecord) {
   auto calleeUnit = makeCalleeUnit();

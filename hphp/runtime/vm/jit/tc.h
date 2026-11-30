@@ -63,6 +63,8 @@ struct TransRange {
 };
 
 struct LocalTCBuffer {
+  static constexpr size_t kDefaultInitialSize = 512;
+
   LocalTCBuffer() = default;
   explicit LocalTCBuffer(Address start, size_t initialSize);
   LocalTCBuffer(LocalTCBuffer&&) = default;

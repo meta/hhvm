@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <cstddef>
+#include <vector>
+
 #include "hphp/runtime/vm/jit/code-cache.h"
 #include "hphp/runtime/vm/jit/stack-offsets.h"
 #include "hphp/runtime/vm/jit/types.h"
@@ -78,5 +81,14 @@ Optional<SBInvOffset> offsetAtLocation(SrcKey sk);
  * be optimized and updating the optimized flag in profData.
  */
 void optimizeFunc(Func* func);
+
+/*
+ * Optimize functions in parallel and publish in input order. The caller must
+ * hold a VM session, exclusively own these distinct, profiled, unoptimized
+ * functions, and prevent concurrent ProfData disposal during generation.
+ * Returns the processed prefix length, stopping if publication discards
+ * ProfData between batches.
+ */
+size_t optimizeFuncs(const std::vector<Func*>& funcs, int numThreads);
 
 }}
