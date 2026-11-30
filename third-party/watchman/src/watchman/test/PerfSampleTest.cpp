@@ -9,6 +9,8 @@
 
 #include <folly/ScopeGuard.h>
 #include <folly/portability/GTest.h>
+#include <thread>
+#include "watchman/WatchmanConfig.h"
 #include "watchman/thirdparty/jansson/jansson.h"
 
 using namespace watchman;
@@ -171,4 +173,55 @@ TEST(Perf, large_samples_are_passed_in_stdin) {
   ASSERT_EQ(2, stdin_calls.size());
   EXPECT_EQ("{\"value\": 1}", stdin_calls[0]);
   EXPECT_EQ("{\"value\": 2}", stdin_calls[1]);
+}
+
+namespace {
+// Every test starts and ends with no global config, whatever order the tests
+// run in.
+class PerfSamplingThresholdTest : public ::testing::Test {
+ protected:
+  PerfSamplingThresholdTest() {
+    cfg_reset_global_for_testing();
+  }
+  ~PerfSamplingThresholdTest() override {
+    cfg_reset_global_for_testing();
+  }
+};
+} // namespace
+
+TEST_F(PerfSamplingThresholdTest, is_read_safely_by_concurrent_samples) {
+  cfg_set_global("perf_sampling_thresh", json_real(1000.0));
+
+  auto finishSamples = [] {
+    for (int i = 0; i < 100; ++i) {
+      PerfSample sample("query_execute");
+      sample.finish();
+      EXPECT_EQ(sample.wall_time_elapsed_thresh, 1000.0);
+    }
+  };
+  std::thread a(finishSamples);
+  std::thread b(finishSamples);
+  a.join();
+  b.join();
+}
+
+TEST_F(PerfSamplingThresholdTest, is_looked_up_per_description) {
+  cfg_set_global(
+      "perf_sampling_thresh",
+      json_object({{"fast", json_real(1000.0)}, {"slow", json_real(0.5)}}));
+
+  EXPECT_EQ(PerfSample("fast").get_perf_sampling_thresh(), 1000.0);
+  EXPECT_EQ(PerfSample("slow").get_perf_sampling_thresh(), 0.5);
+  EXPECT_EQ(PerfSample("other").get_perf_sampling_thresh(), 0.0);
+}
+
+TEST_F(PerfSamplingThresholdTest, is_zero_when_unset) {
+  EXPECT_EQ(PerfSample("query_execute").get_perf_sampling_thresh(), 0.0);
+}
+
+TEST_F(PerfSamplingThresholdTest, follows_config_changes) {
+  cfg_set_global("perf_sampling_thresh", json_real(1000.0));
+  EXPECT_EQ(PerfSample("query_execute").get_perf_sampling_thresh(), 1000.0);
+  cfg_set_global("perf_sampling_thresh", json_real(2000.0));
+  EXPECT_EQ(PerfSample("query_execute").get_perf_sampling_thresh(), 2000.0);
 }

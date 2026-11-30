@@ -114,19 +114,14 @@ PerfSample::PerfSample(const char* description) : description(description) {
 }
 
 double PerfSample::get_perf_sampling_thresh() const {
-  static double perf_sampling_thresh{0};
-  if (perf_sampling_thresh == 0) {
-    auto thresh = cfg_get_json("perf_sampling_thresh");
-    if (thresh) {
-      if (thresh->isNumber()) {
-        perf_sampling_thresh = json_number_value(*thresh);
-      } else {
-        perf_sampling_thresh =
-            json_number_value(thresh->get_default(description, json_real(0.0)));
-      }
-    }
+  auto thresh = cfg_get_json("perf_sampling_thresh");
+  if (!thresh) {
+    return 0;
   }
-  return perf_sampling_thresh;
+  if (thresh->isNumber()) {
+    return json_number_value(*thresh);
+  }
+  return json_number_value(thresh->get_default(description, json_real(0.0)));
 }
 
 bool PerfSample::finish() {
