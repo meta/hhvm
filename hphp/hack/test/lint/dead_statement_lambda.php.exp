@@ -1,0 +1,110 @@
+warning: Other[6001] In an anonymous function in method \TestUnreachableCodeInLambdas::testLambda: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:8:7
+ 6 |     return (?string $s) ==> {
+ 7 |       return $s === null;
+ 8 |       return $s === ''; // unreachable
+   |       ^^^^^^^^^^^^^^^^^ [1]
+ 9 |     };
+10 |   }
+
+
+warning: Other[6001] In an anonymous function in method \TestUnreachableCodeInLambdas::testClosure: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:15:7
+13 |     return function(?string $s): bool {
+14 |       return $s === null;
+15 |       return $s === ''; // unreachable
+   |       ^^^^^^^^^^^^^^^^^ [1]
+16 |     };
+17 |   }
+
+
+warning: Other[6001] In an anonymous function in method \TestUnreachableCodeInLambdas::testNestedLambda: This 'return' statement may be unreachable. It appears after a throw. [1]
+
+dead_statement_lambda.php:23:9
+21 |       return () ==> {
+22 |         throw new Exception('nested');
+23 |         return 1; // unreachable
+   |         ^^^^^^^^^ [1]
+24 |       };
+25 |       echo 'unreachable';
+
+
+warning: Other[6001] In an anonymous function in method \TestUnreachableCodeInLambdas::testNestedLambda: This expression may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:25:7
+23 |         return 1; // unreachable
+24 |       };
+25 |       echo 'unreachable';
+   |       ^^^^^^^^^^^^^^^^^^^ [1]
+26 |     };
+27 |   }
+
+
+warning: Other[6001] In an anonymous function in function \test_lambda_in_function: This expression may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:46:5
+44 |   return () ==> {
+45 |     return;
+46 |     echo 'unreachable';
+   |     ^^^^^^^^^^^^^^^^^^^ [1]
+47 |   };
+48 | }
+
+
+warning: Other[6001] In an anonymous function in function \test_async_block: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:53:5
+51 |   return await async {
+52 |     return 1;
+53 |     return 2;
+   |     ^^^^^^^^^ [1]
+54 |   };
+55 | }
+
+
+warning: Other[6001] In an anonymous function in function \test_generator_idiom: This expression may be unreachable. It appears after a throw. [1]
+
+dead_statement_lambda.php:62:5
+60 |   return () ==> {
+61 |     throw new Exception('not implemented');
+62 |     yield 1;
+   |     ^^^^^^^^ [1]
+63 |   };
+64 | }
+
+
+warning: Other[6001] In an anonymous function in function \test_function_and_lambda: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:69:5
+67 |   $f = () ==> {
+68 |     return 1;
+69 |     return 2;
+   |     ^^^^^^^^^ [1]
+70 |   };
+71 |   return $f;
+
+
+warning: Other[6001] In function \test_function_and_lambda: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:72:3
+70 |   };
+71 |   return $f;
+72 |   return $f;
+   |   ^^^^^^^^^^ [1]
+73 | }
+74 | 
+
+
+warning: Other[6001] In an anonymous function in function \test_expression_tree: This 'return' statement may be unreachable. It appears after a return. [1]
+
+dead_statement_lambda.php:83:5
+81 |   $_ = () ==> {
+82 |     return 1;
+83 |     return 2; // unreachable
+   |     ^^^^^^^^^ [1]
+84 |   };
+85 | }
+
+
