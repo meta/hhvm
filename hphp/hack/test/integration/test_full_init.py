@@ -4,7 +4,6 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 
 import json
 import os
-import re
 import time
 import unittest
 from typing import List, Optional, Tuple
@@ -79,21 +78,24 @@ class FreshInitTestDriver(common_tests.CommonTestDriver):
 
 
 def parse_isolation_json(output):
-    """Split `--json` isolation output into its clusters and its summary.
+    """Read the result of an isolation run and its clusters.
 
-    One JSON object per cluster, then the summary document last. The clusters
-    are written by the server as it finds them, so they arrive as lines rather
-    than inside one document.
+    The output is one JSON document, the result. The clusters are in the file it
+    names, one JSON object per line, as the server found them.
     """
     lines = [line for line in output.splitlines() if line.strip()]
-    if not lines:
-        raise AssertionError(f"Expected JSON output, got {output!r}")
+    if len(lines) != 1:
+        raise AssertionError(f"Expected one line of JSON output, got {output!r}")
     try:
-        summary_doc = json.loads(lines[-1])
-        clusters = [json.loads(line) for line in lines[:-1]]
+        result = json.loads(lines[0])
     except json.JSONDecodeError as exn:
         raise AssertionError(f"Unparseable isolation output {output!r} ({exn})")
-    return clusters, summary_doc
+    clusters = []
+    path = result.get("clusters_file")
+    if path is not None:
+        with open(path) as f:
+            clusters = [json.loads(line) for line in f if line.strip()]
+    return clusters, result
 
 
 class TestFreshInit(common_tests.CommonTests):
@@ -257,21 +259,12 @@ class TestFreshInit(common_tests.CommonTests):
             expected_output=None,
             options=["--isolation", "--isolation-grow-clusters"],
         )
-        lines = output.splitlines()
+        (_, first_result) = parse_isolation_json(output)
+        first = first_result["summary"]
 
-        self.assertEqual(2, len(lines))
-        header_match = re.fullmatch(r"Started from (\d+) files?\.", lines[0])
-        if header_match is None:
-            self.fail(f"Unexpected command header: {lines[0]}")
-        if (
-            re.fullmatch(
-                r"Grew \d+ clusters covering \d+ files \(largest: \d+\)\.", lines[1]
-            )
-            is None
-        ):
-            self.fail(f"Unexpected cluster summary: {lines[1]}")
-
-        seed_count = int(header_match.group(1))
+        self.assertTrue(first["grown"])
+        self.assertGreater(first["total_clusters"], 0)
+        seed_count = first["total_seeds"]
         self.assertGreater(seed_count, 0)
 
         # Fifteen of the sixteen fixture files form six clusters; the sixteenth
@@ -405,13 +398,9 @@ class TestFreshInit(common_tests.CommonTests):
             expected_output=None,
             options=["--isolation", "--isolation-grow-clusters"],
         )
-        lines = output.splitlines()
-        self.assertEqual(2, len(lines))
-        header_match = re.fullmatch(r"Started from (\d+) files?\.", lines[0])
-        if header_match is None:
-            self.fail(f"Unexpected command header: {lines[0]}")
+        (_, second_result) = parse_isolation_json(output)
 
-        self.assertEqual(seed_count - 1, int(header_match.group(1)))
+        self.assertEqual(seed_count - 1, second_result["summary"]["total_seeds"])
 
     def test_growth_seeds_from_the_closure(self) -> None:
         # A cluster must be closed under inbound references, and growth only
@@ -687,7 +676,7 @@ class TestFreshInit(common_tests.CommonTests):
         self.assertEqual(input_error_exit_code, retcode, stdout)
         self.assertIsNotNone(json.loads(stdout)["refused"])
 
-    def test_isolation_text_summary_agrees_with_its_counts(self) -> None:
+    def test_isolation_summary_agrees_with_its_clusters(self) -> None:
         repo_dir = self.test_driver.repo_dir
         with open(os.path.join(repo_dir, "lone.php"), "w") as f:
             f.write("<?hh\nfunction lone_fn(): void {}\n")
@@ -696,24 +685,47 @@ class TestFreshInit(common_tests.CommonTests):
             f.write("lone.php\n")
         self.test_driver.start_hh_server(changed_files=["lone.php"], args=["--no-load"])
 
-        measured, _ = self.test_driver.check_cmd(
+        for grow in ([], ["--isolation-grow-clusters"]):
+            output, _ = self.test_driver.check_cmd(
+                expected_output=None,
+                options=["--isolation", *grow, "--isolation-input-list", seed_list],
+            )
+            (clusters, result) = parse_isolation_json(output)
+            summary = result["summary"]
+            self.assertEqual(bool(grow), summary["grown"])
+            self.assertEqual(1, summary["total_clusters"])
+            self.assertEqual(1, summary["total_isolatable_files"])
+            self.assertEqual(1, len(clusters))
+
+    def test_isolation_keeps_the_clusters_in_a_file_the_result_names(self) -> None:
+        repo_dir = self.test_driver.repo_dir
+        with open(os.path.join(repo_dir, "lone.php"), "w") as f:
+            f.write("<?hh\nfunction lone_fn(): void {}\n")
+        seed_list = os.path.join(repo_dir, "lone_seeds.txt")
+        with open(seed_list, "w") as f:
+            f.write("lone.php\n")
+        self.test_driver.start_hh_server(changed_files=["lone.php"], args=["--no-load"])
+
+        output, _ = self.test_driver.check_cmd(
             expected_output=None,
             options=["--isolation", "--isolation-input-list", seed_list],
         )
-        self.assertIn(
-            "Found 1 isolatable cluster without growing, covering 1 file.\n",
-            measured,
-        )
-        grown, _ = self.test_driver.check_cmd(
+        path = json.loads(output)["clusters_file"]
+        self.addCleanup(os.remove, path)
+        self.assertEqual(0o600, os.stat(path).st_mode & 0o777)
+
+        named = os.path.join(repo_dir, "clusters.jsonl")
+        output, _ = self.test_driver.check_cmd(
             expected_output=None,
             options=[
                 "--isolation",
-                "--isolation-grow-clusters",
                 "--isolation-input-list",
                 seed_list,
+                "--isolation-clusters-file",
+                named,
             ],
         )
-        self.assertIn("Grew 1 cluster covering 1 file.\n", grown)
+        self.assertEqual(named, json.loads(output)["clusters_file"])
 
     def test_isolation_refuses_a_seed_source_with_no_files(self) -> None:
         repo_dir = self.test_driver.repo_dir

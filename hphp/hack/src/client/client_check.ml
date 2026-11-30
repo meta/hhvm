@@ -55,115 +55,52 @@ let isolation_status (result : Server_isolation_types.result) =
   | Some _ -> Exit_status.Input_error
   | None -> Exit_status.No_error
 
-(** The line about clusters that stopped at the size cap. It says "It" of a lone
-    cluster and "N of them" otherwise, and the verb agrees with the count. *)
-let truncated_clusters_sentence ~total_clusters ~total_truncated =
-  Printf.sprintf
-    "%s stopped at the size cap and %s not complete.\n"
-    (if total_clusters = 1 then
-      "It"
-    else
-      Printf.sprintf "%d of them" total_truncated)
-    (if total_truncated = 1 then
-      "is"
-    else
-      "are")
-
+(** The result of a run, as the one JSON line it prints. The clusters are not in
+    it: they are in [clusters_file], one JSON object per line. It is [null] when
+    the client made the file itself and the run wrote nothing to it; a file the
+    caller named is always named, empty or not. *)
 let output_isolation_result
-    (result : Server_isolation_types.result) ~output_json =
+    (result : Server_isolation_types.result) ~(clusters_file : string option) =
   let open Server_isolation_types in
-  if output_json then
-    `Assoc
-      [
-        ( "refused",
-          match result.refused with
-          | None -> `Null
-          | Some reason -> `String reason );
-        ( "movability",
-          match result.movability with
-          | None -> `Null
-          | Some Movable -> `String "movable"
-          | Some (Blocked _) -> `String "blocked" );
-        ( "blockers",
-          match result.movability with
-          | Some (Blocked blockers) ->
-            `List (List.map blockers ~f:(fun (b : blocker) -> `String b.file))
-          | _ -> `Null );
-        ( "blocked_by",
-          match result.movability with
-          | Some (Blocked blockers) ->
-            `List (List.map blockers ~f:Client_isolation_move.blocker_to_json)
-          | _ -> `Null );
-        ( "summary",
-          `Assoc
-            [
-              ("grown", `Bool result.grown);
-              ("total_seeds", `Int result.total_seeds);
-              ("total_isolatable_files", `Int result.total_isolatable_files);
-              ("total_clusters", `Int result.total_clusters);
-              ("total_truncated", `Int result.total_truncated);
-              ("total_refused", `Int result.total_refused);
-              ("largest_cluster", `Int result.largest_cluster);
-            ] );
-      ]
-    |> Yojson.Safe.to_string
-    |> print_endline
-  else begin
-    match (result.refused, result.movability) with
-    | (Some reason, _) -> Printf.printf "Did not run: %s\n" reason
-    | (None, Some Movable) ->
-      Printf.printf
-        "Movable: %s, nothing outside references in.\n"
-        (Utils.print_count result.total_isolatable_files "file")
-    | (None, Some (Blocked blockers)) ->
-      let files = List.map blockers ~f:(fun (b : blocker) -> b.file) in
-      Printf.printf
-        "Blocked: referenced from %s outside.\n"
-        (Utils.print_count (List.length files) "file");
-      Utils.print_capped_list files ~more_note:"; --json lists them all"
-    | (None, None) ->
-      Printf.printf
-        "Started from %s.\n"
-        (Utils.print_count result.total_seeds "file");
-      (* Both modes report sets of files called clusters, and they mean different
-         things, so the line a person reads has to say which. *)
-      if result.grown then begin
-        Printf.printf
-          "Grew %s covering %s%s.\n"
-          (Utils.print_count result.total_clusters "cluster")
-          (Utils.print_count result.total_isolatable_files "file")
-          (* With one cluster the largest is that cluster, which the count
-             already says. *)
-          (if result.total_clusters > 1 then
-            Printf.sprintf " (largest: %d)" result.largest_cluster
-          else
-            "");
-        (* A truncated cluster stopped at the cap with more to take, so something
-           outside it still references in. Saying how many kept that from being
-           read as a count of finished packages. Read off the summary rather than
-           counted here, so that it survives a run that streamed its clusters to a
-           file and sent back none of them. *)
-        if result.total_truncated > 0 then
-          print_string
-            (truncated_clusters_sentence
-               ~total_clusters:result.total_clusters
-               ~total_truncated:result.total_truncated)
-      end else
-        Printf.printf
-          "Found %s without growing, covering %s%s.\n"
-          (Utils.print_count result.total_clusters "isolatable cluster")
-          (Utils.print_count result.total_isolatable_files "file")
-          (if result.total_clusters > 1 then
-            Printf.sprintf
-              " in all; the largest has %s"
-              (Utils.print_count result.largest_cluster "file")
-          else
-            "");
-      if result.total_refused > 0 then
-        Printf.printf
-          "Not in any cluster: %s (for example, more files depend on one than --isolation-max-dependents allows, or it declares nothing).\n"
-          (Utils.print_count result.total_refused "starting file")
-  end
+  `Assoc
+    [
+      ( "refused",
+        match result.refused with
+        | None -> `Null
+        | Some reason -> `String reason );
+      ( "movability",
+        match result.movability with
+        | None -> `Null
+        | Some Movable -> `String "movable"
+        | Some (Blocked _) -> `String "blocked" );
+      ( "blockers",
+        match result.movability with
+        | Some (Blocked blockers) ->
+          `List (List.map blockers ~f:(fun (b : blocker) -> `String b.file))
+        | _ -> `Null );
+      ( "blocked_by",
+        match result.movability with
+        | Some (Blocked blockers) ->
+          `List (List.map blockers ~f:Client_isolation_move.blocker_to_json)
+        | _ -> `Null );
+      ( "clusters_file",
+        match clusters_file with
+        | Some path -> `String path
+        | None -> `Null );
+      ( "summary",
+        `Assoc
+          [
+            ("grown", `Bool result.grown);
+            ("total_seeds", `Int result.total_seeds);
+            ("total_isolatable_files", `Int result.total_isolatable_files);
+            ("total_clusters", `Int result.total_clusters);
+            ("total_truncated", `Int result.total_truncated);
+            ("total_refused", `Int result.total_refused);
+            ("largest_cluster", `Int result.largest_cluster);
+          ] );
+    ]
+  |> Yojson.Safe.to_string
+  |> print_endline
 
 let parse_name_or_member_id ~name_only_action ~name_and_member_action name =
   let pieces = Str.split (Str.regexp "::") name in
@@ -1184,48 +1121,53 @@ let main_internal
     Lwt.return (exit_status, Telemetry.create ())
   | Client_env.MODE_ISOLATION (options : Server_isolation_types.options) ->
     (* Clusters are written by the server, never returned: there can be
-       hundreds of thousands. With [--json] and no file of the caller's own,
-       they go to a temporary one that is printed and removed here, so stdout
-       costs no more memory than a file does. *)
-    let temp_file =
-      match (options.clusters_destination, args.output_json) with
-      | (Dropped, true) ->
-        Some (Stdlib.Filename.temp_file "hh_isolation" ".jsonl")
-      | _ -> None
+       hundreds of thousands. They always go to a file, one the caller named or
+       else a new one in the temporary directory, which is kept and named in
+       the result. The result is always JSON, so [--json] changes nothing. *)
+    let (options, clusters_path, made_here) =
+      match options.clusters_destination with
+      | To_file path -> (options, path, false)
+      | Dropped ->
+        let path = Stdlib.Filename.temp_file "hh_isolation" ".jsonl" in
+        ({ options with clusters_destination = To_file path }, path, true)
     in
-    let options =
-      match temp_file with
-      | Some path -> { options with clusters_destination = To_file path }
-      | None -> options
+    (* A file made here that stays empty is removed: a refusal before any work,
+       a blocked answer to a question about whether a set can move, or a run
+       with no cluster. A movable answer is one cluster, the set, and is kept
+       like any other. *)
+    let is_empty path =
+      try Int.equal (Unix.stat path).Unix.st_size 0 with
+      | _ -> true
     in
-    (* [Lwt.finalize] rather than wrapping only the printing: the file exists
-       before the query is sent, so a query that raises must still clean it
-       up. *)
-    Lwt.finalize
+    let remove_if_unused () =
+      if made_here && is_empty clusters_path then
+        try Sys.remove clusters_path with
+        | _ -> ()
+    in
+    (* The file exists before the query is sent, so a query that raises has to
+       deal with it too: what it had found is kept, and the person is told where
+       it is, since the result that would name it is never printed. *)
+    Lwt.catch
       (fun () ->
         let%lwt (result, telemetry) =
           rpc args (Server_command_types.FIND_ISOLATABLE_CLUSTERS options)
         in
-        (* A line at a time. Reading the file into a list first would hold
-           every cluster in memory, which is the cost this avoids. *)
-        (match temp_file with
-        | Some path ->
-          In_channel.with_file path ~f:(fun ic ->
-              In_channel.iter_lines ic ~f:print_endline)
-        | None -> ());
-        output_isolation_result result ~output_json:args.output_json;
-        (match options.clusters_destination with
-        | To_file path when Option.is_none temp_file && not args.output_json ->
-          Printf.printf "Clusters written to %s.\n" path
-        | _ -> ());
+        remove_if_unused ();
+        let clusters_file =
+          if made_here && not (Sys.file_exists clusters_path) then
+            None
+          else
+            Some clusters_path
+        in
+        output_isolation_result result ~clusters_file;
         Lwt.return (isolation_status result, telemetry))
-      (fun () ->
-        (match temp_file with
-        | Some path ->
-          (try Sys.remove path with
-          | _ -> ())
-        | None -> ());
-        Lwt.return_unit)
+      (fun exn ->
+        remove_if_unused ();
+        if made_here && Sys.file_exists clusters_path then
+          Printf.eprintf
+            "The run stopped; the clusters it had found are in %s\n"
+            clusters_path;
+        Lwt.fail exn)
   | Client_env.MODE_VALIDATE_ISOLATION list_file ->
     (* Read here rather than on the server: the list file is a path on the
        caller's machine, and the server only ever sees repo-relative paths. *)

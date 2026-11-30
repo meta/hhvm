@@ -708,7 +708,7 @@ let parse_check_args cmd ~from_default : Client_env.client_check_env =
         (Arg_non_user_facing, Help_options) );
       ( "--isolation-clusters-file",
         Arg.String (fun s -> isolation_output := Some s),
-        " <file> write clusters to <file> as JSON lines as they are found, and print only the summary",
+        " <file> write clusters to <file> as JSON lines as they are found; without it they go to a new file in the temporary directory, which the result names",
         (Arg_non_user_facing, Help_options) );
       ( "--isolation-input-framework",
         Arg.String (fun s -> isolation_seed_framework := Some s),

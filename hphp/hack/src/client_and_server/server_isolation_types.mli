@@ -56,9 +56,10 @@ type result = {
     the result carries only the summary.
 
     Which file depends on what the caller asked for: [--isolation-clusters-file] names
-    one, and for [--json] without it the client makes a temporary file, prints
-    it and removes it — so reaching stdout costs no more memory than reaching a
-    file. *)
+    one, and without it the client makes a new file in the temporary directory,
+    keeps it and names it in the result it prints. The client only asks for
+    [Dropped] when the clusters are of no interest, as when it asks whether a
+    folder can move. *)
 type clusters_destination =
   | To_file of string
       (** Written here as they are produced, one JSON object per line. *)

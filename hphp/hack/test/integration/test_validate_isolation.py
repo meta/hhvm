@@ -1,5 +1,3 @@
-# pyre-strict
-
 from __future__ import absolute_import, division, print_function, unicode_literals
 
 import json
@@ -183,23 +181,34 @@ class TestValidateIsolation(TestCase[common_tests.CommonTestDriver]):
             write_helper("")
             return errors
 
+        def isolation_snapshot() -> tuple[list[dict[str, Any]], dict[str, Any]]:
+            output, _, retcode = self.test_driver.run_check(
+                options=["--isolation", "--json"]
+            )
+            self.assertEqual(0, retcode, output)
+            result = json.loads(output)
+            path = result.pop("clusters_file")
+            clusters = []
+            if path is not None:
+                self.addCleanup(os.remove, path)
+                with open(path) as f:
+                    clusters = [json.loads(line) for line in f if line.strip()]
+            return clusters, result
+
         before = errors_from_a_recheck()
         # Reads the dependency graph rather than the decl heaps, so it is the
         # probe for edges leaking out of the typecheck validation runs.
-        clusters_before, _, _ = self.test_driver.run_check(
-            options=["--isolation", "--json"]
-        )
+        clusters_before, result_before = isolation_snapshot()
 
         first = validate()
 
         after = errors_from_a_recheck()
-        clusters_after, _, _ = self.test_driver.run_check(
-            options=["--isolation", "--json"]
-        )
+        clusters_after, result_after = isolation_snapshot()
         # The arity error is the point: it is reported off the rebuilt decl of
         # the very file validation took away and put back.
         self.assertIn("leftover_user.php", before)
         self.assertEqual(before, after)
+        self.assertEqual(result_before, result_after)
         self.assertEqual(clusters_before, clusters_after)
 
         # A decl rebuilt under the synthesized package and left behind would

@@ -282,56 +282,15 @@ module Output = struct
                 (List.Assoc.find fields name ~equal:String.equal)
                 ~default:`Null )))
 
-  let first_line message =
-    String.take_while message ~f:(fun c -> not (Char.equal c '\n'))
-
-  let shown_errors = 10
-
-  let print_blocked blockers =
-    let files =
-      List.map blockers ~f:(fun { Server_isolation_types.file; _ } -> file)
-    in
-    Printf.printf
-      "Not moved: referenced from %s outside.\n"
-      (Utils.print_count (List.length files) "file");
-    Utils.print_capped_list files ~more_note:"; --json lists them all"
-
-  let print_not_moved ~errors ~baseline_restored =
-    Printf.printf
-      "Not moved: the move introduced %s, and it was undone.\n"
-      (Utils.print_count (List.length errors) "error");
-    List.iter
-      (List.take errors shown_errors)
-      ~f:(fun { Move_error.code; file; line; message } ->
-        Printf.printf
-          "  %d %s:%d: %s\n"
-          code
-          (Relative_path.suffix file)
-          line
-          (first_line message));
-    if List.length errors > shown_errors then
-      Printf.printf "  and %d more\n" (List.length errors - shown_errors);
-    if not baseline_restored then
+  let print_outcome ~source ~target outcome =
+    print_endline (Yojson.Safe.to_string (to_json ~source ~target outcome));
+    (* On stderr, so that it is seen by someone running this by hand and does not
+       get in the way of whatever reads the result. *)
+    match outcome with
+    | Not_moved { baseline_restored = false; _ } ->
       Printf.eprintf
         "warning: the server's errors after the undo differ from those before the move; `hh restart` clears that\n"
-
-  let print_text ~source ~target = function
-    | Moved { files } ->
-      Printf.printf
-        "Moved: %s from %s to %s, with no new errors.\n"
-        (Utils.print_count files "file")
-        source
-        target
-    | Refused reason -> Printf.printf "Did not run: %s\n" reason
-    | Blocked blockers -> print_blocked blockers
-    | Not_moved { errors; baseline_restored } ->
-      print_not_moved ~errors ~baseline_restored
-
-  let print_outcome ~source ~target ~output_json outcome =
-    if output_json then
-      print_endline (Yojson.Safe.to_string (to_json ~source ~target outcome))
-    else
-      print_text ~source ~target outcome
+    | _ -> ()
 
   let exit_status = function
     | Moved _ -> Exit_status.No_error
@@ -537,5 +496,5 @@ let move_into args ~connect ~options ~error_filter ~parent =
             "the source and the target must be directories relative to the root"
         )
   in
-  print_outcome ~source ~target ~output_json:args.Client_env.output_json outcome;
+  print_outcome ~source ~target outcome;
   Lwt.return (exit_status outcome)

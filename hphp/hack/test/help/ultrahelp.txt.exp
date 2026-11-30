@@ -89,7 +89,7 @@ Options:
   --isolation-movable                  ask whether the starting files can move as they stand, naming the files that block it; reads the dependency graph only, so a typecheck can still object
   --isolation-move-to                  <dir> move the directory named by --isolation-input-dir into <dir>, under its own name, if it can move and the move introduces no errors; otherwise leave it where it was. Moves the files on disk and nothing else. The server should run with --config edenfs_file_watcher_enabled=true, or it may not see the move
   --isolation-grow-clusters            grow a bigger cluster around each starting file, instead of reporting its smallest isolatable set
-  --isolation-clusters-file            <file> write clusters to <file> as JSON lines as they are found, and print only the summary
+  --isolation-clusters-file            <file> write clusters to <file> as JSON lines as they are found; without it they go to a new file in the temporary directory, which the result names
   --isolation-input-framework          <class> start from every subclass of <class> — an entry-point family — instead of scanning for seeds
   --isolation-input-list               <file> grow from the repo-relative paths listed in <file> instead of scanning for seeds
   --isolation-input-dir                <dir> grow from every Hack file under <dir>
