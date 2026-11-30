@@ -482,17 +482,17 @@ VALUE RubyWatchman_load(VALUE self, VALUE serialized) {
 
   // get size marker
   ptr += sizeof(WATCHMAN_BINARY_MARKER) - 1;
-  uint64_t payload_size = watchman_load_int(&ptr, end);
+  int64_t payload_size = watchman_load_int(&ptr, end);
   if (!payload_size) {
     rb_raise(rb_eArgError, "empty payload");
   }
 
   // sanity check length
-  if (ptr + payload_size != end) {
+  if (payload_size != end - ptr) {
     rb_raise(
         rb_eArgError,
         "payload size mismatch (%lu)",
-        (unsigned long)(end - (ptr + payload_size)));
+        (unsigned long)(end - ptr) - (unsigned long)payload_size);
   }
 
   VALUE loaded = watchman_load(&ptr, end);

@@ -108,6 +108,28 @@ describe RubyWatchman do
         to raise_error(ArgumentError, /empty/i)
     end
 
+    it 'rejects payload sizes that do not match the input' do
+      # 4 KiB of data keeps the string out of Ruby's embedded storage, so a
+      # sanitizer can tell a pointer past its end from one inside it
+      data = "\x0a" * 4096
+      [
+        "\x00\x01\x03\xfe",
+        "\x00\x01\x03\x05\x0a",
+        "\x00\x01\x06" + [-2**63].pack('q'),
+        "\x00\x01\x06" + [2**63 - 1].pack('q') + data,
+      ].each do |input|
+        expect { described_class.load(binary(input)) }.
+          to raise_error(ArgumentError, /payload size mismatch/i)
+      end
+    end
+
+    it 'rejects payload sizes smaller than the input' do
+      # a 2-byte payload (the integer 7) followed by 3 more bytes
+      input = binary("\x00\x01\x03\x02\x03\x07\x0a\x0a\x0a")
+      expect { described_class.load(input) }.
+        to raise_error(ArgumentError, 'payload size mismatch (3)')
+    end
+
     it 'rejects unrecognized payload markers' do
       # 0x10 is not a valid integer marker
       input = binary("\x00\x01\x10\x00")
