@@ -389,6 +389,7 @@ class OperationBase {
   class OwnedConnection : public ConnectionProxy {
    public:
     explicit OwnedConnection(std::unique_ptr<Connection>&& conn);
+    ~OwnedConnection() override;
 
     Connection* get() override;
     const Connection* get() const override;

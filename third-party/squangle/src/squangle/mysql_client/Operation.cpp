@@ -389,6 +389,8 @@ OperationBase::OwnedConnection::OwnedConnection(
   CHECK_THROW(conn_, db::InvalidConnectionException);
 }
 
+OperationBase::OwnedConnection::~OwnedConnection() = default;
+
 Connection* OperationBase::OwnedConnection::get() {
   return conn_.get();
 }
