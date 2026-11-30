@@ -467,6 +467,8 @@ module Hhconf : sig
 
   val use_agent_error_format : string
 
+  val inject_agent_help : string
+
   val cpu_priority : string
 
   val enable_fuzzy_search : string

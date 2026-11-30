@@ -96,6 +96,7 @@ let default =
     produce_streaming_errors = true;
     consume_streaming_errors = false;
     use_agent_error_format = Agent_error_format_unconfigured;
+    inject_agent_help = false;
     rust_provider_backend = true;
     set_global_provider_backend_in_workers = true;
     isolation_allow_decl_repackaging = false;
@@ -778,6 +779,12 @@ let load_
     | Some false -> Agent_error_format_disabled
     | Some true -> Agent_error_format_enabled
   in
+  let inject_agent_help =
+    bool_
+      Config_keys.Hhconf.inject_agent_help
+      ~default:default.inject_agent_help
+      config
+  in
   let watchman =
     Watchman.load ~current_version ~default:default.watchman config
   in
@@ -1315,6 +1322,7 @@ let load_
     produce_streaming_errors;
     consume_streaming_errors;
     use_agent_error_format;
+    inject_agent_help;
     rust_provider_backend;
     set_global_provider_backend_in_workers;
     isolation_allow_decl_repackaging;
@@ -1460,6 +1468,7 @@ let to_rollout_flags (options : t) : Hack_event_logger.rollout_flags =
       enable_fanout_aware_distc = options.enable_fanout_aware_distc;
       use_compressed_dep_graph = options.use_compressed_dep_graph;
       consume_streaming_errors = options.consume_streaming_errors;
+      inject_agent_help = options.inject_agent_help;
       status_single_use_cached_diagnostics =
         options.status_single_use_cached_diagnostics;
       hh_distc_fanout_threshold = options.hh_distc_fanout_threshold;

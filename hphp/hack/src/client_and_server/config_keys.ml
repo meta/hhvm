@@ -521,6 +521,8 @@ module Hhconf = struct
 
   let use_agent_error_format = hhconf_key "use_agent_error_format"
 
+  let inject_agent_help = hhconf_key "inject_agent_help"
+
   let cpu_priority = hhconf_key "cpu_priority"
 
   let enable_fuzzy_search = hhconf_key "enable_fuzzy_search"

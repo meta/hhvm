@@ -334,6 +334,9 @@ type t = {
       (** Whether hh_client should use the agent-oriented diagnostic format.
           [Agent_error_format_unconfigured] means the config value was not
           provided. *)
+  inject_agent_help: bool;
+      (** Whether hh_client should inject guidance for agent sessions that have
+          not already received it. *)
   rust_provider_backend: bool;
       (** Use Provider_backend.Rust_provider_backend as the global provider
        * backend, servicing File_provider, Naming_provider, and Decl_provider
