@@ -276,7 +276,7 @@ class FetchOperationImpl : virtual public OperationBase {
   // doesn't include column/table metadata or mysql packet overhead
   uint64_t total_result_size_ = 0;
 
-  int rows_received_ = 0;
+  uint64_t rows_received_ = 0;
 
   uint64_t current_affected_rows_ = 0;
   uint64_t current_last_insert_id_ = 0;

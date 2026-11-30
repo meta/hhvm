@@ -163,7 +163,7 @@ struct QueryLoggingData : CommonLoggingData {
       int queries,
       std::shared_ptr<folly::fbstring> queryString,
       common::mysql_client::LoggingFuncsPtr loggingFuncs,
-      int rows,
+      uint64_t rows,
       uint64_t resultSize = 0,
       std::optional<std::string> db_version = std::nullopt,
       bool noIndexUsed = false,
@@ -199,7 +199,7 @@ struct QueryLoggingData : CommonLoggingData {
   int queries_executed;
   std::shared_ptr<folly::fbstring> query;
   common::mysql_client::LoggingFuncsPtr loggingFuncs;
-  int rows_received;
+  uint64_t rows_received;
   uint64_t result_size;
   bool no_index_used;
   bool use_checksum;
