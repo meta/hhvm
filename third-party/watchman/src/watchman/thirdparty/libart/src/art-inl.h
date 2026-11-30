@@ -987,6 +987,11 @@ art_tree<ValueType, KeyType>::recursiveDelete(
     depth = depth + ref->partial_len;
   }
 
+  if (depth > key_len) {
+    // Stored key is longer than input key, can't be an exact match
+    return nullptr;
+  }
+
   // Find child node
   auto child = ref->findChild(keyAt(key, key_len, depth));
   if (!child) {

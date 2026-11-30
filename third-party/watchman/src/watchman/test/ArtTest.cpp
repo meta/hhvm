@@ -10,6 +10,8 @@
 #include <folly/portability/GTest.h>
 #include <stdio.h>
 #include <string.h>
+#include <string>
+#include <vector>
 
 #include "watchman/thirdparty/libart/src/art.h"
 
@@ -403,4 +405,51 @@ TEST(Art, insert_search_uuid) {
   l = t.maximum();
   XLOGF(ERR, "maximum is {}", l->key);
   EXPECT_TRUE(l && l->key == "ffffcb46-a92e-4822-82af-a7190f9c1ec5");
+}
+
+TEST(Art, erase_at_compressed_prefix_boundaries) {
+  // Both compressed prefixes are longer than ART_MAX_PREFIX_LEN, so each node
+  // stores only part of its prefix. The root's prefix is `p`; the inner node
+  // under 'b' has prefix `q` and a terminator child for p + "b" + q.
+  const std::string p(20, 'a');
+  const std::string q(15, 'q');
+  const std::vector<std::string> keys = {
+      p, p + "c", p + "b" + q, p + "b" + q + "x", p + "b" + q + "y"};
+
+  struct Row {
+    std::string key;
+    bool present;
+  };
+  const Row rows[] = {
+      // Leaf children of the root; the root's prefix ends at depth 20.
+      {p.substr(0, 10), false},
+      {p.substr(0, 19), false}, // depth == key_len + 1
+      {p, true}, // depth == key_len: the terminator child
+      {p + "c", true}, // depth == key_len - 1
+      {p + "d", false}, // depth == key_len - 1, no child
+      // Under the inner node, whose prefix ends at depth 36.
+      {p + "b" + q.substr(0, 5), false},
+      {p + "b" + q.substr(0, 14), false}, // depth == key_len + 1
+      {p + "b" + q, true}, // depth == key_len: the terminator child
+      {p + "b" + q + "x", true}, // depth == key_len - 1
+      {p + "b" + q + "z", false}, // depth == key_len - 1, no child
+  };
+
+  for (const auto& row : rows) {
+    SCOPED_TRACE(row.key);
+    art_tree<uintptr_t> t;
+    for (size_t i = 0; i < keys.size(); ++i) {
+      t.insert(keys[i], i);
+    }
+
+    // An exact-size heap buffer, so that ASAN reports any read past its end.
+    const std::vector<unsigned char> key(row.key.begin(), row.key.end());
+    const auto erased = t.erase(key.data(), static_cast<uint32_t>(key.size()));
+
+    EXPECT_EQ(erased != nullptr, row.present);
+    EXPECT_EQ(t.size(), keys.size() - (row.present ? 1 : 0));
+    for (const auto& k : keys) {
+      EXPECT_EQ(t.search(k) != nullptr, k != row.key || !row.present) << k;
+    }
+  }
 }
