@@ -75,6 +75,12 @@ enum class VariantControllerHackArraysMode {
  */
 template <VariantControllerHackArraysMode HackArraysMode>
 struct VariantControllerImpl {
+  // A sized container's count is read from the input before its elements, and
+  // nothing checks it against the input, so reserve at most this much and let
+  // the appends that fill the container grow it, charging memory as the
+  // elements actually arrive.
+  static constexpr size_t kMaxInitialReserve = 16384;
+
   using VariantType = Variant;
   using VariantTypeReference = const Variant&;
   using MapType = Array;
@@ -292,6 +298,7 @@ struct VariantControllerImpl {
     }
   }
   static VectorType createVector(size_t size) {
+    size = std::min(size, kMaxInitialReserve);
     switch (HackArraysMode) {
       case VariantControllerHackArraysMode::ON:
       case VariantControllerHackArraysMode::ON_AND_KEYSET:
@@ -329,7 +336,8 @@ struct VariantControllerImpl {
     return empty_keyset();
   }
   static SetType createSet(size_t size) {
-    return Array::attach(VanillaKeyset::MakeReserveSet(size));
+    return Array::attach(
+        VanillaKeyset::MakeReserveSet(std::min(size, kMaxInitialReserve)));
   }
   static int64_t setSize(const SetType& set) {
     return set.size();

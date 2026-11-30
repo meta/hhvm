@@ -1,0 +1,12 @@
+vec declaring 2147483647: ok=true count=0
+vec declaring 16777216: ok=true count=0
+keyset declaring 16777216: ok=true count=0
+dict declaring 16777216: ok=true count=0
+vec declaring -1 with one element: ok=true count=1
+keyset declaring -1 with one element: ok=true count=1
+dict declaring -1 with one element: ok=true count=1
+vec declaring INT64_MIN: ok=true count=0
+vec declaring 4294967295 as a 64-bit count: ok=true count=0
+vec of 20000 as a list: yes, round trip ok=true equal=true
+keyset of 20000 as a set: yes, round trip ok=true equal=true
+vec of 20000 read as a dict: ok=true count=20000 last=19999
