@@ -13,7 +13,7 @@
 #include <glog/logging.h>
 #include <list>
 
-namespace {
+namespace facebook::common::mysql_client::detail {
 
 // Find the best match based on the results of pred.  `pred` returns a
 // std::optional<bool>, and returning std::nullopt indicates that the loop
@@ -39,7 +39,7 @@ inline auto findBest(Container& container, Compare comp) {
   return best;
 }
 
-} // namespace
+} // namespace facebook::common::mysql_client::detail
 
 namespace facebook::common::mysql_client {
 
@@ -95,7 +95,7 @@ class TwoLevelCache {
   template <typename Pred>
   Value popLevel2(const Key& key, Pred comp) {
     if (auto it = level2_.find(key); it != level2_.end()) {
-      auto best = findBest(it->second, std::move(comp));
+      auto best = detail::findBest(it->second, std::move(comp));
       DCHECK(best != it->second.end());
       return popLevel1(*best);
     }
