@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <fmt/core.h>
 #include <folly/portability/GMock.h>
 #include <folly/portability/GTest.h>
 #include <folly/test/TestUtils.h>
@@ -392,6 +393,21 @@ TEST(GlobUpperBoundTest, term_idirname) {
       expr_to_upper_bound(
           R"( ["idirname", "foo/bar"] )", CaseSensitivity::Unknown),
       Eq(std::nullopt));
+}
+
+TEST(GlobUpperBoundTest, term_dirname_depth_term_not_named_depth) {
+  for (const char* term : {"dirname", "idirname"}) {
+    for (const char* name :
+         {"null", "true", "1.5", "[]", "{}", "0", "\"size\""}) {
+      const auto expression =
+          fmt::format(R"(["{}", "foo", [{}, "eq", 1]])", term, name);
+      SCOPED_TRACE(expression);
+      EXPECT_THROW_RE(
+          expr_to_upper_bound(expression, CaseSensitivity::CaseSensitive),
+          std::runtime_error,
+          "should be a relational depth term");
+    }
+  }
 }
 
 TEST_P(CaseInvariantGlobUpperBoundTest, term_not) {

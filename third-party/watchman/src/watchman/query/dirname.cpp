@@ -114,7 +114,8 @@ class DirNameExpr : public QueryExpr {
 
       parse_int_compare(depth, &depth_comp);
 
-      if (strcmp("depth", json_string_value(depth_array.at(0)))) {
+      if (!depth_array.at(0).isString() ||
+          strcmp("depth", json_string_value(depth_array.at(0)))) {
         QueryParseError::throwf(
             "Third parameter to '{}' should be a relational depth term", which);
       }
