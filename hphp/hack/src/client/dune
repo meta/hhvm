@@ -4,6 +4,7 @@
  (modules
   (:standard
    \
+   client_agent_help
    client_log_command
    client_get_definition
    client_highlight_refs
@@ -13,6 +14,7 @@
   agent_session_id_stubs
   connection_tracker
   core_unix
+  client_agent_help
   client_get_definition
   client_highlight_refs
   client_ide_service
@@ -36,6 +38,7 @@
   sandcastle
   server
   server_command_types
+  server_config
   server_local_config_qe_stubs
   server_monitor
   server_notifier_types
@@ -44,6 +47,7 @@
   server_utils
   state_loader
   sys_utils
+  utils_config_file_common
   utils_config_file_lwt
   watchman_lwt
   yojson
@@ -55,6 +59,12 @@
    lwt_ppx ppx_deriving.std
    ppx_variants_conv
    ppx_yojson_conv)))
+
+(library
+ (name client_agent_help)
+ (wrapped false)
+ (modules client_agent_help)
+ (libraries agent_session_id_stubs logging sys_utils utils_core))
 
 (library
  (name client_get_definition)

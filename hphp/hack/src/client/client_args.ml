@@ -36,9 +36,9 @@ type help_section =
 
 (** Arg specs shared across more than 1 arg parser. *)
 module Common_argspecs = struct
-  (* Failure telemetry can retain the caller parsed so far, including aliases,
+  (* Early exits can retain the caller parsed so far, including aliases,
      without attempting to interpret the remaining malformed argv. *)
-  let from_for_bad_args : string ref option ref = ref None
+  let from_for_early_init : string ref option ref = ref None
 
   let add_key_value ~option_name value_ref value =
     match String_utils.split2 '=' value with
@@ -75,7 +75,7 @@ module Common_argspecs = struct
       ^ " the next one to start up automatically (default: false)" )
 
   let from value_ref =
-    from_for_bad_args := Some value_ref;
+    from_for_early_init := Some value_ref;
     ( "--from",
       Arg.Set_string value_ref,
       " so we know who's calling hh_client - e.g. nuclide, vim, emacs, vscode"
@@ -156,53 +156,101 @@ exception Parse_error of arg_error
 
 let is_interactive = List.mem [""; "[sh]"] ~equal:String.equal
 
-let log_help ~from log_event =
+(** Return the caller default or --from value consumed so far, without reparsing
+    argv that may be malformed or has not yet been processed. *)
+let get_early_from (() : unit) : string =
+  Option.value_map
+    !Common_argspecs.from_for_early_init
+    ~default:""
+    ~f:(fun value_ref -> !value_ref)
+
+(** Prepare noninteractive telemetry for paths that exit before normal dispatch.
+    Their root and custom telemetry may be unavailable or invalid. Preserve an existing
+    logger's context and queued events. Initialization failures are best effort;
+    interrupts still propagate to hh_client's exit handler. *)
+let set_up_early_logger (() : unit) : unit =
+  try
+    if not (Hack_event_logger.is_initialized ()) then
+      Hack_event_logger.client_init
+        ~init_id:(Random_id.short_string ())
+        ~from:(get_early_from ())
+        ~is_interactive:false
+        ~custom_columns:[]
+        ?agent_session_id:(Agent_session_id.get ())
+        (Path.make ".")
+  with
+  | Exit_status.Exit_with _ as interrupt -> raise interrupt
+  | _ -> ()
+
+let log_help log_event =
   let stderr_level = Hh_logger.Level.min_level_stderr () in
   Hh_logger.Level.set_min_level_stderr Hh_logger.Level.Off;
   Utils.try_finally
     ~finally:(fun () -> Hh_logger.Level.set_min_level_stderr stderr_level)
     ~f:(fun () ->
       try
-        Hack_event_logger.client_init
-          ~init_id:(Random_id.short_string ())
-          ~from
-          ~is_interactive:(is_interactive from)
-          ~custom_columns:[]
-          ?agent_session_id:(Agent_session_id.get ())
-          (Path.make ".");
+        set_up_early_logger ();
         log_event ();
         Hack_event_logger.flush ()
       with
       | Exit_status.Exit_with _ as interrupt -> raise interrupt
       | _ -> ())
 
-let print_agent_help () =
-  Printf.printf
-    "%s%!"
-    {agent_help|# Type-checking
-1. **Start with `hh --single`** for localized error signals (paths relative to
-   `www/`); iterate until it passes:
-   `cd "$(sl root)/www" && hh --single path/to/file.php`. For several files, repeat
-   the flag (`hh --single a.php --single b.php`) or use `hh --multi <listfile>`
-   (one path per line); extra bare paths are read as the www root, not as files.
-2. **Never stop there** — once edits are final, run full `hh` (no file args) to
-   catch cross-file breakage: `cd "$(sl root)/www" && hh`
-3. **Pass `--reason` with a concise explanation** for any non-trivial `hh`
-   command. It is unnecessary for plain `hh`, `hh --single`, and `hh --multi`.
+(** Early exits have no project config/version. Load local config with the caller
+    parsed so far, no CLI overrides, and unknown-version/default-rollout inputs.
+    Suppress config diagnostics without changing logging for the original exit. *)
+let load_early_config (() : unit) : Server_local_config.t =
+  let load_config () : Server_local_config.t =
+    Server_local_config_load.load
+      ~silent:true
+      ~current_version:(Config_file_version.Opaque_version None)
+      ~current_rolled_out_flag_idx:0
+      ~deactivate_saved_state_rollout:false
+      ~from:(get_early_from ())
+      ~overrides:(Config_file.empty ())
+  in
+  (* [silent:true] hides config dumps but still warns about unknown keys or
+     incompatible settings. Restore the threshold even when loading fails. *)
+  let stderr_level = Hh_logger.Level.min_level_stderr () in
+  let restore_logging () : unit =
+    Hh_logger.Level.set_min_level_stderr stderr_level
+  in
+  Hh_logger.Level.set_min_level_stderr Hh_logger.Level.Off;
+  Utils.try_finally ~f:load_config ~finally:restore_logging
 
-# Locating a symbol's definition
-
-Facts-based autoloading means file paths need not match symbol names, so don't
-guess or glob for `<SymbolName>.php`; ask the typechecker:
-
-```bash
-cd "$(sl root)/www" && hh --identify <SymbolName> --json --reason '<why>'
-```
-
-It prints each declaration's file, line, and kind; `--json` is mandatory. Qualify
-methods as `'<Class>::<method>'`; bare method names return `[]`. For unknown names,
-search `www` for `class <Name>`, `interface <Name>`, or `function <method>`.
-|agent_help}
+(** Load local config without CLI overrides and prepare telemetry for
+    an early injection. Preserve existing HELP/CLIENT_BAD_ARGS logger context.
+    Config or logger failures must not prevent the original help/error exit. *)
+let maybe_inject_early_agent_help (() : unit) : unit =
+  match Agent_session_id.get () with
+  | None -> ()
+  | Some _ ->
+    let run_best_effort (f : unit -> unit) : unit =
+      try f () with
+      | Exit_status.Exit_with _ as interrupt -> raise interrupt
+      | exn ->
+        (try
+           Hh_logger.log
+             "Early agent help operation failed: %s"
+             (Exception.to_string (Exception.wrap exn))
+         with
+        | _ -> ())
+    in
+    let load_and_inject () : unit =
+      let local_config = load_early_config () in
+      if local_config.Server_local_config.inject_agent_help then begin
+        let prepare_logger () : unit =
+          set_up_early_logger ();
+          Hack_event_logger.set_rollout_group
+            local_config.Server_local_config.rollout_group;
+          Hack_event_logger.set_rollout_flags
+            (Server_local_config_load.to_rollout_flags local_config)
+        in
+        run_best_effort prepare_logger;
+        Client_agent_help.inject_if_needed ()
+      end
+    in
+    run_best_effort load_and_inject
 
 (** On malformed command line args, ensure we record telemetry. *)
 module Die : sig
@@ -228,23 +276,7 @@ end = struct
       ~finally:(fun () -> Hh_logger.Level.set_min_level_stderr stderr_level)
       ~f:(fun () ->
         try
-          let agent_session_id = Agent_session_id.get () in
-          let from =
-            Option.value_map
-              !Common_argspecs.from_for_bad_args
-              ~default:""
-              ~f:(fun value_ref -> !value_ref)
-          in
-          (* Root and custom telemetry may be invalid, but the caller reference
-             contains only the default and values already consumed by Arg. *)
-          Hack_event_logger.client_init
-          (* ~init_id is used for correlating things, specific value doesn't matter *)
-            ~init_id:(Random_id.short_string ())
-            ~from
-            ~is_interactive:false
-            ~custom_columns:[]
-            ?agent_session_id
-            (Path.make ".");
+          set_up_early_logger ();
           Hack_event_logger.client_bad_args
             ~command_name:"Args"
             ~exit_code
@@ -260,6 +292,7 @@ end = struct
   let die ~(exit_status : Exit_status.t) (e : Exception.t) : 'a =
     let exit_code = Exit_status.exit_code exit_status in
     log ~exit_code ~exit_status e;
+    maybe_inject_early_agent_help ();
     Stdlib.exit exit_code
 
   let report (message : string) : unit = Printf.eprintf "%s\n%!" message
@@ -1400,19 +1433,20 @@ rewrite to the function names to something like `foo_1` and `foo_2`.
   if ultrahelp || argv_has "--help" || argv_has "-help" then begin
     print_string (help ~ultrahelp);
     Out_channel.flush stdout;
-    log_help ~from:from_default (fun () ->
+    log_help (fun () ->
         Hack_event_logger.help
           ~kind:
             (if ultrahelp then
               "ultrahelp"
             else
               "help"));
+    maybe_inject_early_agent_help ();
     exit 0
   end;
 
   if argv_has "--agent-help" then (
-    print_agent_help ();
-    log_help ~from:from_default Hack_event_logger.agent_help;
+    set_up_early_logger ();
+    Client_agent_help.show_explicit_help ();
     exit 0
   );
 
@@ -1963,7 +1997,7 @@ invocations of `hh` faster.|}
     }
 
 let parse_args ~(from_default : string) : command =
-  Common_argspecs.from_for_bad_args := None;
+  Common_argspecs.from_for_early_init := None;
   let command = parse_command () in
   try
     match command with
@@ -1984,6 +2018,7 @@ let parse_args ~(from_default : string) : command =
      reproduce what [Arg.parse] used to do here. *)
   | Arg.Help message ->
     Printf.printf "%s" message;
+    maybe_inject_early_agent_help ();
     Stdlib.exit 0
   | Parse_error { message; usage } -> Die.bad_args ~message ~usage
   | Arg.Bad message -> Die.bad_args ~message ~usage:None

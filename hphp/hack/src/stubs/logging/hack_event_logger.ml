@@ -13,6 +13,8 @@ type serialized_globals = Serialized_globals
 
 let serialize_globals () = Serialized_globals
 
+let is_initialized (() : unit) : bool = false
+
 let flush () = ()
 
 let deserialize_globals _ = ()
@@ -140,7 +142,7 @@ let client_restart ~data:_ = ()
 
 let help ~kind:_ = ()
 
-let agent_help () = ()
+let agent_help ~injected:_ = ()
 
 let client_check_start ~reason:_ = ()
 
