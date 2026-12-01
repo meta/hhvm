@@ -122,7 +122,7 @@ let setup
       ~deps_mode
   in
   let get_next = Multi_worker.next None ([foo_path; bar_path] @ extra_paths) in
-  let (file_infos, _errors, _failed_parsing) =
+  let (file_infos, _diagnostics, _failed_parsing) =
     ( Direct_decl_service.(go ctx None ~get_next ~trace:true ~decl_mode:Normal),
       Diagnostics.empty,
       Relative_path.Set.empty )

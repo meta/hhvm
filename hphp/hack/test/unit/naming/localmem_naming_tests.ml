@@ -8,7 +8,7 @@
 
 open Hh_prelude
 
-let errors_to_string (errors : Diagnostics.t) : string list =
+let diagnostics_to_string (diagnostics : Diagnostics.t) : string list =
   let error_to_string (error : Diagnostics.diagnostic) : string =
     let error = User_diagnostic.to_absolute_for_test error in
     let code = User_diagnostic.get_code error in
@@ -20,7 +20,7 @@ let errors_to_string (errors : Diagnostics.t) : string list =
     in
     Printf.sprintf "[%d] %s" code message
   in
-  errors
+  diagnostics
   |> Diagnostics.get_sorted_diagnostic_list
   |> List.map ~f:error_to_string
 
@@ -53,7 +53,7 @@ let test_unsaved_symbol_change ~(sqlite : bool) () =
       "[2006] Could not find `foo`.; Did you mean `~~F~~oo` instead (which only differs by case)?";
       "[4110] Invalid return type; Expected `int`; But got `string`";
     ]
-    (errors_to_string diagnostics)
+    (diagnostics_to_string diagnostics)
     "unsaved: compute_tast(class Foo) should have these errors";
 
   (* Make an unsaved change which affects a symbol definition that's used *)
@@ -82,7 +82,7 @@ let test_unsaved_symbol_change ~(sqlite : bool) () =
       "[2049] Unbound name: `foo`";
       "[4110] Invalid return type; Expected `int`; But got `string`";
     ]
-    (errors_to_string diagnostics)
+    (diagnostics_to_string diagnostics)
     "unsaved: compute_tast(class Foo1) should have these errors";
 
   (* go back to original unsaved content *)
@@ -107,7 +107,7 @@ let test_unsaved_symbol_change ~(sqlite : bool) () =
       "[2006] Could not find `foo`.; Did you mean `~~F~~oo` instead (which only differs by case)?";
       "[4110] Invalid return type; Expected `int`; But got `string`";
     ]
-    (errors_to_string diagnostics)
+    (diagnostics_to_string diagnostics)
     "unsaved: compute_tast(class Foo again) should have these errors";
 
   true
