@@ -31,35 +31,33 @@ namespace {
 
 std::unique_ptr<UnitEmitter> makeUnit(UnitEmitterAttributes attributes) {
   auto unit = std::make_unique<UnitEmitter>(
-    SHA1{1}, SHA1{2}, RepoOptions::defaults().packageInfo(), attributes
+    SHA1{1}, SHA1{2}, RepoOptions::defaults().packageInfo()
   );
   unit->m_filepath = makeStaticString("C.php");
   auto const pce = unit->newPreClassEmitter("C");
   pce->init(
     1, 1, AttrNone, staticEmptyString(), staticEmptyString(), false
   );
+  applyUnitAttributes(*unit, attributes);
+  unit->finish();
   return unit;
 }
 
 TEST(StrictPackageTest, ProjectsStrictPackageOntoClasses) {
   auto strict = makeUnit(UnitEmitterAttributes{true, false});
-  strict->finish();
   EXPECT_TRUE(strict->preclasses().front()->attrs() & AttrInStrictPackage);
 
   auto loose = makeUnit(UnitEmitterAttributes::defaults());
-  loose->finish();
   EXPECT_FALSE(loose->preclasses().front()->attrs() & AttrInStrictPackage);
 }
 
 TEST(StrictPackageTest, ProjectsErrorPolicyOntoRuntimeUnit) {
   auto enforced = makeUnit(UnitEmitterAttributes{true, true});
-  enforced->finish();
   EXPECT_TRUE(
     enforced->create()->shouldRaiseStrictPackageDynamicClassLoadError()
   );
 
   auto noticeOnly = makeUnit(UnitEmitterAttributes{true, false});
-  noticeOnly->finish();
   EXPECT_FALSE(
     noticeOnly->create()->shouldRaiseStrictPackageDynamicClassLoadError()
   );
@@ -67,7 +65,6 @@ TEST(StrictPackageTest, ProjectsErrorPolicyOntoRuntimeUnit) {
 
 TEST(StrictPackageTest, PreservesProjectionsThroughSerialization) {
   auto unit = makeUnit(UnitEmitterAttributes{true, true});
-  unit->finish();
 
   UnitEmitterSerdeWrapper encoded{std::move(unit)};
   BlobEncoder encoder;

@@ -36,8 +36,7 @@ std::unique_ptr<UnitEmitter> unitEmitterFromHackCUnit(
   const SHA1& bcSha1,
   const Extension* extension,
   bool swallowErrors,
-  const PackageInfo&,
-  UnitEmitterAttributes
+  const PackageInfo&
 );
 
 }

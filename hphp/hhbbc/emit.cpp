@@ -1303,10 +1303,7 @@ std::unique_ptr<UnitEmitter> emit_unit(IIndex& index, php::Unit& unit) {
     return ext;
   }();
 
-  auto ue = std::make_unique<UnitEmitter>(SHA1{},
-                                          SHA1{},
-                                          unit.packageInfo,
-                                          unit.attributes);
+  auto ue = std::make_unique<UnitEmitter>(SHA1{}, SHA1{}, unit.packageInfo);
   FTRACE(1, "  unit {}\n", unit.filename->data());
   ue->m_sn = 0; // Will be set before writing to repo
   ue->m_filepath = unit.filename;
@@ -1315,6 +1312,8 @@ std::unique_ptr<UnitEmitter> emit_unit(IIndex& index, php::Unit& unit) {
   ue->m_fileAttributes = unit.fileAttributes;
   ue->m_moduleName = unit.moduleName;
   ue->m_softDeployedRepoOnly = unit.softDeployed;
+  ue->m_raiseStrictPackageDynamicClassLoadError =
+    unit.raiseStrictPackageDynamicClassLoadError;
 
   if (unit.fatalInfo) {
     // We should have dealt with verifier failures long ago.

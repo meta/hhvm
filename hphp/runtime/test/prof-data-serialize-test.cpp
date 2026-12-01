@@ -143,8 +143,7 @@ TEST(ProfDataSerialize, InitializerIdentity) {
   SCOPE_EXIT { Cfg::Eval::UseHHBBC = oldHHBBC; };
 
   UnitEmitter ue{
-    SHA1{101}, SHA1{102}, RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults()
+    SHA1{101}, SHA1{102}, RepoOptions::defaults().packageInfo()
   };
   ue.m_filepath = makeStaticString("profile-initializer-identity.php");
   auto const addClass = [&](const char* name, Attr attrs) {
@@ -219,8 +218,7 @@ TEST(ProfDataSerialize, ClosureScopeIdentity) {
   SCOPE_EXIT { Cfg::Eval::UseHHBBC = oldHHBBC; };
 
   UnitEmitter ue{
-    SHA1{103}, SHA1{104}, RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults()
+    SHA1{103}, SHA1{104}, RepoOptions::defaults().packageInfo()
   };
   ue.m_filepath = makeStaticString("profile-closure-scope.php");
   auto const invokeName = makeStaticString("__invoke");

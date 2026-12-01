@@ -70,8 +70,7 @@ struct UnitEmitter {
 
   explicit UnitEmitter(const SHA1& sha1,
                        const SHA1& bcSha1,
-                       const PackageInfo&,
-                       UnitEmitterAttributes);
+                       const PackageInfo&);
   static std::unique_ptr<UnitEmitter> makeForSerde(
     const SHA1& sha1,
     const SHA1& bcSha1,
@@ -284,7 +283,7 @@ public:
   bool m_softDeployedRepoOnly{false}; // is it part of a soft package?
   bool m_ICE{false}; // internal compiler error
   bool m_fatalUnit{false}; // parse/runtime error
-  UnitEmitterAttributes m_attributes;
+  bool m_raiseStrictPackageDynamicClassLoadError{false};
   UserAttributeMap m_metaData;
   UserAttributeMap m_fileAttributes;
 
@@ -400,6 +399,13 @@ std::unique_ptr<UnitEmitter> createFatalUnit(
   std::string err,
   Location::Range loc = {-1,-1,-1,-1}
 );
+
+/*
+ * Give a freshly compiled unit the strict-package facts of the file it came
+ * from. Every compile path calls this once; caches and repos serialize the
+ * result, so a deserialized unit already has them.
+ */
+void applyUnitAttributes(UnitEmitter&, const UnitEmitterAttributes&);
 
 ///////////////////////////////////////////////////////////////////////////////
 }

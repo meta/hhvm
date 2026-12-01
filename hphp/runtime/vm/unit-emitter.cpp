@@ -107,10 +107,8 @@ std::string UnitEmitterAttributes::mangle() const {
 
 UnitEmitter::UnitEmitter(const SHA1& sha1,
                          const SHA1& bcSha1,
-                         const PackageInfo& packageInfo,
-                         UnitEmitterAttributes attributes)
-  : m_attributes(attributes)
-  , m_packageInfo(packageInfo)
+                         const PackageInfo& packageInfo)
+  : m_packageInfo(packageInfo)
   , m_sha1(sha1)
   , m_bcSha1(bcSha1)
   , m_nextFuncSn(0)
@@ -120,9 +118,7 @@ std::unique_ptr<UnitEmitter> UnitEmitter::makeForSerde(
     const SHA1& sha1,
     const SHA1& bcSha1,
     const PackageInfo& packageInfo) {
-  return std::make_unique<UnitEmitter>(
-    sha1, bcSha1, packageInfo, UnitEmitterAttributes::defaults()
-  );
+  return std::make_unique<UnitEmitter>(sha1, bcSha1, packageInfo);
 }
 
 UnitEmitter::~UnitEmitter() {
@@ -603,13 +599,6 @@ Id UnitEmitter::getEntryPointId() const {
 
 void UnitEmitter::finish() {
   calculateEntryPointId();
-  if (m_attributes.strictPackage) {
-    for (auto const pce : preclasses()) {
-      // HHBBC clones trait closures into other units, so no closure is strict.
-      if (pce->closureBody()) continue;
-      pce->setAttrs(pce->attrs() | AttrInStrictPackage);
-    }
-  }
   assertx(m_fatalUnit || (isSystemLib() == (m_extension != nullptr)));
 }
 
@@ -757,7 +746,7 @@ std::unique_ptr<Unit> UnitEmitter::create() const {
   u->m_fileAttributes = m_fileAttributes;
   u->m_softDeployedRepoOnly = m_softDeployedRepoOnly;
   u->m_raiseStrictPackageDynamicClassLoadError =
-    m_attributes.raiseDynamicClassLoadError;
+    m_raiseStrictPackageDynamicClassLoadError;
   u->m_ICE = m_ICE;
   u->m_deps = m_deps;
 
@@ -919,7 +908,7 @@ void UnitEmitter::serde(SerDe& sd, bool lazy) {
         (m_fileAttributes)
         (m_moduleName)
         (m_packageInfo)
-        (m_attributes)
+        (m_raiseStrictPackageDynamicClassLoadError)
         (m_symbol_refs)
         (m_bcSha1)
         (m_fatalUnit)
@@ -1177,8 +1166,7 @@ createFatalUnit(const StringData* filename, const SHA1& sha1, FatalOp op,
   auto ue = std::make_unique<UnitEmitter>(
     sha1,
     SHA1{},
-    RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults()
+    RepoOptions::defaults().packageInfo()
   );
   ue->m_filepath = filename;
 
@@ -1189,6 +1177,20 @@ createFatalUnit(const StringData* filename, const SHA1& sha1, FatalOp op,
 
   ue->finish();
   return ue;
+}
+
+void applyUnitAttributes(UnitEmitter& ue,
+                         const UnitEmitterAttributes& attributes) {
+  // A fatal unit defines nothing.
+  if (ue.m_fatalUnit) return;
+  ue.m_raiseStrictPackageDynamicClassLoadError =
+    attributes.raiseDynamicClassLoadError;
+  if (!attributes.strictPackage) return;
+  for (auto const pce : ue.preclasses()) {
+    // HHBBC clones trait closures into other units, so no closure is strict.
+    if (pce->closureBody()) continue;
+    pce->setAttrs(pce->attrs() | AttrInStrictPackage);
+  }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

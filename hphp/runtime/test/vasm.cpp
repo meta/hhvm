@@ -57,8 +57,7 @@ constexpr size_t kDataSize = 100;
 
 std::unique_ptr<Unit> makeSingleFuncUnit() {
   UnitEmitter ue{
-    SHA1{311}, SHA1{312}, RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults()
+    SHA1{311}, SHA1{312}, RepoOptions::defaults().packageInfo()
   };
   ue.m_filepath = makeStaticString("vasm-call-site.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("vasm_call_site"));

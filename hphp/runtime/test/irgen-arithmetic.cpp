@@ -36,8 +36,7 @@ struct ArithmeticResult {
 
 ArithmeticResult translateArithmetic(Op op, Type lhs, Type rhs) {
   UnitEmitter ue{
-    SHA1{301}, SHA1{302}, RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults()
+    SHA1{301}, SHA1{302}, RepoOptions::defaults().packageInfo()
   };
   ue.m_filepath = makeStaticString("irgen-arithmetic.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("irgen_arithmetic"));

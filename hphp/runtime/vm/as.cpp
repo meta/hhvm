@@ -3298,9 +3298,7 @@ std::unique_ptr<UnitEmitter> assemble_string(
   };
 
   auto const bcSha1 = SHA1{string_sha1(code)};
-  auto ue = std::make_unique<UnitEmitter>(
-    sha1, bcSha1, packageInfo, attributes
-  );
+  auto ue = std::make_unique<UnitEmitter>(sha1, bcSha1, packageInfo);
   StringData* sd = makeStaticString(filename);
   ue->m_filepath = sd;
   ue->m_extension = extension;
@@ -3318,6 +3316,7 @@ std::unique_ptr<UnitEmitter> assemble_string(
     AsmState as{instr};
     as.ue = ue.get();
     parse(as);
+    applyUnitAttributes(*ue, attributes);
     ue->finish();
   } catch (const FatalUnitError& e) {
     auto const filePath = e.filePath ? e.filePath : sd;

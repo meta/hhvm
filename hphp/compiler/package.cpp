@@ -343,7 +343,8 @@ namespace {
 std::unique_ptr<UnitEmitter>
 createSymlinkWrapper(const std::string& fileName,
                      const std::string& targetPath,
-                     std::unique_ptr<UnitEmitter> origUE) {
+                     std::unique_ptr<UnitEmitter> origUE,
+                     const UnitEmitterAttributes& attributes) {
   auto found = false;
 
   std::ostringstream ss;
@@ -378,7 +379,7 @@ createSymlinkWrapper(const std::string& fileName,
     SHA1{string_sha1(content)},
     nullptr,
     origUE->m_packageInfo,
-    origUE->m_attributes,
+    attributes,
     false
   );
 }
@@ -515,7 +516,7 @@ Package::parseRun(const std::string& content,
       );
       if (meta.m_targetPath) {
         ue = createSymlinkWrapper(
-          fileName, *meta.m_targetPath, std::move(ue)
+          fileName, *meta.m_targetPath, std::move(ue), attributes
         );
         if (!ue) {
           // If the symlink contains no EntryPoint we don't do
@@ -563,8 +564,9 @@ Package::parseRun(const std::string& content,
 
     if (ue) {
       if (!ue->m_ICE && meta.m_targetPath) {
-        ue =
-          createSymlinkWrapper(fileName, *meta.m_targetPath, std::move(ue));
+        ue = createSymlinkWrapper(
+          fileName, *meta.m_targetPath, std::move(ue), attributes
+        );
         if (!ue) {
           // If the symlink contains no EntryPoint we don't do anything but it
           // is still success

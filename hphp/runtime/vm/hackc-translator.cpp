@@ -1552,12 +1552,9 @@ std::unique_ptr<UnitEmitter> unitEmitterFromHackCUnit(
   const SHA1& bcSha1,
   const Extension* extension,
   bool swallowErrors,
-  const PackageInfo& packageInfo,
-  UnitEmitterAttributes attributes
+  const PackageInfo& packageInfo
 ) {
-  auto ue = std::make_unique<UnitEmitter>(
-    sha1, bcSha1, packageInfo, attributes
-  );
+  auto ue = std::make_unique<UnitEmitter>(sha1, bcSha1, packageInfo);
   StringData* sd = makeStaticString(filename);
   ue->m_filepath = sd;
   ue->m_extension = extension;

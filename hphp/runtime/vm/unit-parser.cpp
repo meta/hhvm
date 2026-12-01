@@ -155,11 +155,10 @@ CompilerResult unitEmitterFromHackCUnitHandleErrors(const hackc::hhbc::Unit& uni
                                                     const Extension* extension,
                                                     bool& internal_error,
                                                     CompileAbortMode mode,
-                                                    const PackageInfo& packageInfo,
-                                                    UnitEmitterAttributes attributes) {
+                                                    const PackageInfo& packageInfo) {
   try {
     return unitEmitterFromHackCUnit(unit, filename, sha1, bcSha1,
-                                    extension, false, packageInfo, attributes);
+                                    extension, false, packageInfo);
   } catch (const FatalErrorException&) {
     throw;
   } catch (const TranslationFatal& ex) {
@@ -183,7 +182,6 @@ CompilerResult hackc_compile(
   bool forDebuggerEval,
   bool& internal_error,
   const RepoOptionsFlags& options,
-  UnitEmitterAttributes attributes,
   CompileAbortMode mode,
   hackc::DeclProvider* provider
 ) {
@@ -230,7 +228,7 @@ CompilerResult hackc_compile(
 
     auto hackCResult = unitEmitterFromHackCUnitHandleErrors(
       *unit, filename, sha1, bcSha1, extension,
-      internal_error, mode, options.packageInfo(), attributes
+      internal_error, mode, options.packageInfo()
     );
     return hackCResult;
   } catch (const std::exception& ex) {
@@ -416,9 +414,10 @@ std::unique_ptr<UnitEmitter> compile_unit(
 ) {
   bool ice = false;
   auto res = hackc_compile(code, codeSource, filename, sha1, extension, isSystemLib,
-      forDebuggerEval, ice, options, attributes, mode, provider);
+      forDebuggerEval, ice, options, mode, provider);
   auto unitEmitter = match<std::unique_ptr<UnitEmitter>>(res,
     [&] (std::unique_ptr<UnitEmitter>& ue) {
+      applyUnitAttributes(*ue, attributes);
       ue->finish();
       return std::move(ue);
     },

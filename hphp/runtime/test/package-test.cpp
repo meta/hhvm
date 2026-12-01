@@ -19,9 +19,7 @@
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/unit-cache.h"
-#include "hphp/runtime/vm/unit-emitter.h"
-
-#include "hphp/util/blob-encoder.h"
+#include "hphp/runtime/vm/unit-emitter-attributes.h"
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
@@ -32,7 +30,6 @@
 
 #include <filesystem>
 #include <fstream>
-#include <memory>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -429,32 +426,6 @@ TEST(UnitEmitterAttributesTest, ParticipatesInUnitCacheKey) {
   EXPECT_NE(
     mangleUnitSha1("source", "file.php", options, strict),
     mangleUnitSha1("source", "file.php", options, enforced)
-  );
-}
-
-TEST(UnitEmitterAttributesTest, PreservedByUnitEmitterSerialization) {
-  auto unit = std::make_unique<UnitEmitter>(
-    SHA1{1},
-    SHA1{2},
-    RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes{true, true}
-  );
-  unit->m_filepath = makeStaticString("strict/C.php");
-  unit->finish();
-
-  UnitEmitterSerdeWrapper encoded{std::move(unit)};
-  BlobEncoder encoder;
-  encoded.serde(encoder);
-
-  UnitEmitterSerdeWrapper decoded;
-  BlobDecoder decoder{encoder.data(), encoder.size()};
-  decoded.serde(decoder);
-  decoder.assertDone();
-
-  ASSERT_NE(decoded.m_ue, nullptr);
-  EXPECT_TRUE(decoded.m_ue->m_attributes.strictPackage);
-  EXPECT_TRUE(
-    decoded.m_ue->m_attributes.raiseDynamicClassLoadError
   );
 }
 

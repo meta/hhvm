@@ -19,8 +19,6 @@
 #include <filesystem>
 #include <string>
 
-#include "hphp/util/blob-encoder.h"
-
 namespace HPHP {
 
 struct RepoOptions;
@@ -40,13 +38,6 @@ struct UnitEmitterAttributes {
     const RepoOptionsFlags&
   );
   std::string mangle() const;
-
-  template <typename SerDe> void serde(SerDe& sd) {
-    SERDE_BITFIELD(strictPackage, sd);
-    SERDE_BITFIELD(raiseDynamicClassLoadError, sd);
-  }
 };
-
-static_assert(sizeof(UnitEmitterAttributes) == 1);
 
 }
