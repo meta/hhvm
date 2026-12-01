@@ -136,10 +136,10 @@ let run_case ~(changed_file_count : int) : unit Lwt.t =
       ~description:"the first-wave two-file typecheck"
       ~matches:(String.is_substring ~substring:"Begin typechecking 2 files.")
   in
-  Harness.with_current_errors_stream env @@ fun current_errors ->
+  Harness.with_current_diagnostics_stream env @@ fun current_diagnostics ->
   let%lwt () =
     Harness.wait_for_event
-      current_errors
+      current_diagnostics
       ~description:"consumer.php's missing-module diagnostic"
       ~matches:(String.equal "Errors [a_consumer.php=1]")
   in
@@ -161,7 +161,7 @@ let run_case ~(changed_file_count : int) : unit Lwt.t =
   in
   let%lwt () =
     Harness.wait_for_event
-      current_errors
+      current_diagnostics
       ~description:"the interrupted typecheck restart"
       ~matches:(String.is_substring ~substring:"typecheck restarted")
   in

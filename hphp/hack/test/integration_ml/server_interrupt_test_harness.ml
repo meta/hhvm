@@ -13,7 +13,7 @@ type t = {
   tmp: Path.t;
 }
 
-type errors_stream = {
+type diagnostics_stream = {
   fd: Unix.file_descr;
   queue:
     ( Server_progress.ErrorsRead.read_result,
@@ -90,8 +90,8 @@ let wait_for_errors_file ~(deadline : float) (errors_file_path : string) :
   in
   loop ()
 
-let with_current_errors_stream (env : t) (f : errors_stream -> 'a Lwt.t) :
-    'a Lwt.t =
+let with_current_diagnostics_stream
+    (env : t) (f : diagnostics_stream -> 'a Lwt.t) : 'a Lwt.t =
   let errors_file_path = Server_files.errors_file_path env.root in
   let%lwt fd =
     wait_for_errors_file
@@ -110,7 +110,7 @@ let with_current_errors_stream (env : t) (f : errors_stream -> 'a Lwt.t) :
 
 let wait_for_event
     ?(timeout = 60.0)
-    ({ queue; _ } : errors_stream)
+    ({ queue; _ } : diagnostics_stream)
     ~(description : string)
     ~(matches : string -> bool) : unit Lwt.t =
   let observations = ref [] in
