@@ -104,12 +104,12 @@ let add_old_decls
 (* Parses the set of modified files *)
 (*****************************************************************************)
 
-(** This pushes all [phase] errors in errors, that aren't in [files],
+(** This pushes the diagnostics in [diagnostics] for paths not in [files]
 to the errors-file. *)
-let push_errors_outside_files_to_errors_file
-    (errors : Diagnostics.t) ~(files : Relative_path.Set.t) : unit =
-  let typing_errors_not_in_files_to_check =
-    errors
+let push_diagnostics_outside_files_to_errors_file
+    (diagnostics : Diagnostics.t) ~(files : Relative_path.Set.t) : unit =
+  let typing_diagnostics_not_in_files_to_check =
+    diagnostics
     |> Diagnostics.fold_errors
          ~drop_fixmed:true
          ~init:[]
@@ -120,7 +120,7 @@ let push_errors_outside_files_to_errors_file
              (path, error) :: acc)
     |> Diagnostics.from_file_diagnostic_list
   in
-  Server_progress.ErrorsWrite.report typing_errors_not_in_files_to_check;
+  Server_progress.ErrorsWrite.report typing_diagnostics_not_in_files_to_check;
   ()
 
 let indexing genv env to_check cgroup_steps :
@@ -377,8 +377,11 @@ let do_type_checking
         }
   in
   let cgroup_typecheck_telemetry = ref None in
-  let (errorl', telemetry, env, unfinished_and_reason, time_first_typing_error)
-      =
+  let ( new_diagnostics,
+        telemetry,
+        env,
+        unfinished_and_reason,
+        time_first_typing_error ) =
     let ctx = Provider_utils.ctx_from_server_env env in
     Cgroup_profiler.step_start_end
       cgroup_steps
@@ -387,7 +390,7 @@ let do_type_checking
     @@ fun () ->
     let ( ( ( env,
               {
-                Typing_check_service.diagnostics = errorl;
+                Typing_check_service.diagnostics = new_diagnostics;
                 warnings_saved_state = mergebase_warning_hashes;
                 telemetry;
                 time_first_error;
@@ -444,7 +447,7 @@ let do_type_checking
     let env =
       { env with init_env = { env.init_env with mergebase_warning_hashes } }
     in
-    (errorl, telemetry, env, cancelled, time_first_error)
+    (new_diagnostics, telemetry, env, cancelled, time_first_error)
   in
   let telemetry =
     telemetry
@@ -484,7 +487,7 @@ let do_type_checking
   let diagnostics =
     Diagnostics.incremental_update
       ~old:diagnostics
-      ~new_:errorl'
+      ~new_:new_diagnostics
       ~rechecked:files_checked
   in
   let full_check_done = Relative_path.Set.is_empty needs_recheck in
@@ -844,15 +847,15 @@ let type_check_core
       to_recheck
   in
 
-  (* The errors file must accumulate ALL errors. The call below to [do_type_checking ~files_to_check]
-     will report all errors in [files_to_check].
-     But there might be other errors in [env.diagnostics] from a previous round of typecheck,
+  (* The errors file must accumulate ALL diagnostics. The call below to [do_type_checking ~files_to_check]
+     will report all diagnostics in [files_to_check].
+     But there might be other diagnostics in [env.diagnostics] from a previous round of typecheck,
      but which aren't in the current fanout i.e. not in [files_to_check]. We must report those too.
      It remains open for discussion whether the user-experience would be better to have these
-     not-in-fanout errors reported here before the typecheck starts, or later after the typecheck
+     not-in-fanout diagnostics reported here before the typecheck starts, or later after the typecheck
      has finished. We'll report them here for now. *)
   if do_errors_file then begin
-    push_errors_outside_files_to_errors_file diagnostics ~files:to_recheck
+    push_diagnostics_outside_files_to_errors_file diagnostics ~files:to_recheck
   end;
   (* And what about the files in [files_to_check] which we were going to typecheck but then
      the typecheck got interrupted  and they were returned from [do_typechecking] as [needs_recheck]?
