@@ -39,7 +39,7 @@ impl ConfigFile {
     }
 
     pub fn from_slice_with_sha1(bytes: &[u8]) -> (String, Self) {
-        let hash = format!("{:x}", Sha1::digest(bytes));
+        let hash = hex::encode(Sha1::digest(bytes));
         let config = Self::from_slice(bytes);
         (hash, config)
     }

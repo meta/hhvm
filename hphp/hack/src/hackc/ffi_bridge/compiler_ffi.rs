@@ -593,16 +593,14 @@ impl ffi::NativeEnv {
 }
 
 fn hash_unit(UnitWrapper(unit): &UnitWrapper) -> [u8; 20] {
-    let mut hasher = Sha1::new();
-    let mut w = std::io::BufWriter::new(&mut hasher);
+    let mut w = std::io::BufWriter::new(digest_io::IoWrapper(Sha1::new()));
     bincode::serde::encode_into_std_write(
         intern::WithIntern(unit),
         &mut w,
         bincode::config::standard(),
     )
     .unwrap();
-    drop(w);
-    hasher.finalize().into()
+    w.into_inner().unwrap().0.finalize().into()
 }
 
 fn compile_from_text(env: &ffi::NativeEnv, source_text: &[u8]) -> Result<Vec<u8>, String> {
@@ -807,11 +805,9 @@ fn facts_debug(facts: &ffi::FileFacts) -> String {
 }
 
 fn hash_facts(facts: &ffi::FileFacts) -> [u8; 20] {
-    let mut hasher = Sha1::new();
-    let mut w = std::io::BufWriter::new(&mut hasher);
+    let mut w = std::io::BufWriter::new(digest_io::IoWrapper(Sha1::new()));
     bincode::serde::encode_into_std_write(facts, &mut w, bincode::config::standard()).unwrap();
-    drop(w);
-    hasher.finalize().into()
+    w.into_inner().unwrap().0.finalize().into()
 }
 
 fn get_classes(holder: &DeclsHolder) -> Vec<ffi::ExtDeclClass> {

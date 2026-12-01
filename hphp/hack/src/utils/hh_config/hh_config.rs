@@ -223,7 +223,7 @@ impl HhConfig {
         hasher.update(config_contents.as_bytes());
         hasher.update(package_config.as_bytes());
         hasher.update(custom_error_config.as_bytes());
-        format!("{:x}", hasher.finalize())
+        hex::encode(hasher.finalize())
     }
 
     /// Construct from .hhconfig and hh.conf files with CLI overrides already applied.

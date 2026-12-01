@@ -17,6 +17,7 @@ bincode = { version = "2", features = ["serde"] }
 compile = { path = "../compile/cargo/compile" }
 cxx = "1.0.194"
 decl_provider = { path = "../decl_provider" }
+digest-io = "0.1.0"
 direct_decl_parser = { path = "../../parser/api/cargo/direct_decl_parser" }
 facts = { path = "../facts/cargo/facts_rust" }
 hash = { path = "../../utils/hash" }
@@ -30,7 +31,7 @@ oxidized = { path = "../../oxidized" }
 parser_core_types = { path = "../../parser/cargo/core_types" }
 relative_path = { path = "../../utils/rust/relative_path" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
-sha1 = "0.10.7"
+sha1 = "0.11.0"
 thiserror = "2.0.21"
 ty = { path = "../../hackrs/ty/cargo/ty" }
 
