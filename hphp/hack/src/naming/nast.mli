@@ -397,8 +397,6 @@ module Visitor_DEPRECATED : sig
 
       method on_unop : 'a -> Ast_defs.uop -> expr -> 'a
 
-      method on_upcast : 'a -> expr -> hint -> 'a
-
       method on_using : 'a -> (unit, unit) Aast.using_stmt -> 'a
 
       method on_valCollection :

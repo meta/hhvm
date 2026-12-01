@@ -734,7 +734,6 @@ let make_check () =
       | (_, _, Eif (_, _, _))
       | (_, _, Is (_, _))
       | (_, _, As _)
-      | (_, _, Upcast (_, _))
       | (_, _, Import (_, _))
       | (_, _, Lplaceholder _)
       | (_, _, Pair (_, _, _))

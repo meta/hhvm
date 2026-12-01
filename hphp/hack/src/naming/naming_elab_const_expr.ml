@@ -63,7 +63,7 @@ let on_expr_top_down
     (* -- Always valid ------------------------------------------------------ *)
     | Aast.(
         ( Id _ | Null | True | False | Int _ | Float _ | String _
-        | FunctionPointer _ | Eif _ | Tuple _ | Shape _ | Upcast _ | Package _
+        | FunctionPointer _ | Eif _ | Tuple _ | Shape _ | Package _
         | PrefixedString _ )) ->
       (ctx, Ok expr)
     (* -- Markers ----------------------------------------------------------- *)

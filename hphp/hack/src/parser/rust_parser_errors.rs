@@ -5107,7 +5107,6 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
                     default(self)
                 }
             }
-            UpcastExpression(x) => self.check_constant_expression(&x.left_operand, rule),
             BinaryExpression(x) => {
                 if let Token(token) = &x.operator.children {
                     use TokenKind::*;
@@ -6167,7 +6166,6 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
             LikeTypeSpecifier(_) if !self.env.hhi_mode => {
                 self.check_can_use_feature(node, &FeatureName::LikeTypeHints)
             }
-            UpcastExpression(_) => self.check_can_use_feature(node, &FeatureName::UpcastExpression),
             OldAttributeSpecification(x) => {
                 self.old_attr_spec(node, &x.attributes);
             }

@@ -798,11 +798,6 @@ struct
         nullable_as_operator: t;
         nullable_as_right_operand: t;
       }
-    | UpcastExpression of {
-        upcast_left_operand: t;
-        upcast_operator: t;
-        upcast_right_operand: t;
-      }
     | ConditionalExpression of {
         conditional_test: t;
         conditional_question: t;

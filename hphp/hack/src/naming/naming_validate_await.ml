@@ -79,7 +79,6 @@ and check_await_usage expr =
     | Cast (_, expr)
     | Is (expr, _)
     | As { expr; _ }
-    | Upcast (expr, _)
     | Import (_, expr)
     | Hole (expr, _, _, _)
     | Yield (AFvalue expr)

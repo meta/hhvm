@@ -72,14 +72,14 @@ let find_candidate pos source_text positioned_tree =
          | Namespace | New | Newctx | Noreturn | Num | Parent | Print | Private
          | Protected | Public | Real | Reify | Require | Require_once | Required
          | Resource | Return | Self | Shape | Static | String | Super | Switch
-         | This | Throw | Try | Tuple | Unset | Upcast | Use | Using | Var
-         | Varray | Vec | Void | With | Where | While | Yield | NullLiteral
-         | LeftBracket | RightBracket | LeftParen | RightParen | LeftBrace
-         | RightBrace | Dot | MinusGreaterThan | PlusPlus | MinusMinus
-         | StarStar | Star | Plus | Minus | Tilde | Exclamation | Dollar | Slash
-         | Percent | LessThanEqualGreaterThan | LessThanLessThan
-         | GreaterThanGreaterThan | LessThan | GreaterThan | LessThanEqual
-         | GreaterThanEqual | EqualEqual | EqualEqualEqual | ExclamationEqual
+         | This | Throw | Try | Tuple | Unset | Use | Using | Var | Varray | Vec
+         | Void | With | Where | While | Yield | NullLiteral | LeftBracket
+         | RightBracket | LeftParen | RightParen | LeftBrace | RightBrace | Dot
+         | MinusGreaterThan | PlusPlus | MinusMinus | StarStar | Star | Plus
+         | Minus | Tilde | Exclamation | Dollar | Slash | Percent
+         | LessThanEqualGreaterThan | LessThanLessThan | GreaterThanGreaterThan
+         | LessThan | GreaterThan | LessThanEqual | GreaterThanEqual
+         | EqualEqual | EqualEqualEqual | ExclamationEqual
          | ExclamationEqualEqual | Carat | Bar | Ampersand | AmpersandAmpersand
          | BarBar | Question | QuestionAs | QuestionColon | QuestionQuestion
          | QuestionQuestionEqual | Colon | Semicolon | Equal | StarStarEqual

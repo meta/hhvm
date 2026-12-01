@@ -2171,9 +2171,9 @@ impl RewriteState {
                     .push((pos, "xhp is not supported in expression trees.".into()));
                 unchanged_result
             }
-            Omitted | Invalid(_) | ClassGet(_) | PrefixedString(_) | Upcast(_)
-            | Lplaceholder(_) | MethodCaller(_) | Import(_) | Hole(_) | Package(_)
-            | DestructureShape(_) | DestructureTuple(_) => {
+            Omitted | Invalid(_) | ClassGet(_) | PrefixedString(_) | Lplaceholder(_)
+            | MethodCaller(_) | Import(_) | Hole(_) | Package(_) | DestructureShape(_)
+            | DestructureTuple(_) => {
                 self.errors
                     .push((pos, "Unsupported expression tree syntax.".into()));
                 unchanged_result

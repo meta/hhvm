@@ -1143,9 +1143,7 @@ let expr tenv ((), _p, e) =
   | Is (_, h)
   | As { expr = _; hint = h; is_nullable = _; enforce_deep = _ } ->
     hint tenv h ~should_check_package_boundary:`No
-  | Upcast (_, h)
-  | Cast (h, _) ->
-    hint tenv h
+  | Cast (h, _) -> hint tenv h
   | New (_, hl, _, _, _)
   | Call { targs = hl; _ } ->
     List.concat_map hl ~f:(fun (_, h) ->

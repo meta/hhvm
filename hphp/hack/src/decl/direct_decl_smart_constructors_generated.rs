@@ -478,10 +478,6 @@ impl<'o, 't> SmartConstructors for DirectDeclSmartConstructors<'o, 't> {
         <Self as FlattenSmartConstructors>::make_nullable_as_expression(self, left_operand, operator, right_operand)
     }
 
-    fn make_upcast_expression(&mut self, left_operand: Self::Output, operator: Self::Output, right_operand: Self::Output) -> Self::Output {
-        <Self as FlattenSmartConstructors>::make_upcast_expression(self, left_operand, operator, right_operand)
-    }
-
     fn make_conditional_expression(&mut self, test: Self::Output, question: Self::Output, consequence: Self::Output, colon: Self::Output, alternative: Self::Output) -> Self::Output {
         <Self as FlattenSmartConstructors>::make_conditional_expression(self, test, question, consequence, colon, alternative)
     }

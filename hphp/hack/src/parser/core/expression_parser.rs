@@ -1414,10 +1414,6 @@ where
                             let result = self.parse_nullable_as_expression(term);
                             ParseContinuation::Reparse(result)
                         }
-                        TokenKind::Upcast => {
-                            let result = self.parse_upcast_expression(term);
-                            ParseContinuation::Reparse(result)
-                        }
                         TokenKind::QuestionMinusGreaterThan | TokenKind::MinusGreaterThan => {
                             let result = self.parse_member_selection_expression(term);
                             ParseContinuation::Reparse(result)
@@ -2070,18 +2066,6 @@ where
         //   as-subject  ?as  type-specifier
         self.parse_is_as_helper(left, TokenKind::QuestionAs, |p, x, y, z| {
             p.sc_mut().make_nullable_as_expression(x, y, z)
-        })
-    }
-
-    fn parse_upcast_expression(&mut self, left: S::Output) -> S::Output {
-        // SPEC:
-        // upcast-expression:
-        //   upcast-subject upcast type-specifier
-        //
-        // upcast-subject:
-        //   expression
-        self.parse_is_as_helper(left, TokenKind::Upcast, |p, x, y, z| {
-            p.sc_mut().make_upcast_expression(x, y, z)
         })
     }
 

@@ -583,8 +583,6 @@ module Visitor_DEPRECATED = struct
 
       method on_as : 'a -> expr -> hint -> bool -> 'a
 
-      method on_upcast : 'a -> expr -> hint -> 'a
-
       method on_omitted : 'a -> 'a
 
       method on_class_id : 'a -> class_id -> 'a
@@ -869,7 +867,6 @@ module Visitor_DEPRECATED = struct
         | Is (e, h) -> this#on_is acc e h
         | As { expr; hint; is_nullable; enforce_deep = _ } ->
           this#on_as acc expr hint is_nullable
-        | Upcast (e, h) -> this#on_upcast acc e h
         | New (cid, _, el, unpacked_element, _) ->
           this#on_new acc cid el unpacked_element
         | Efun ef -> this#on_efun acc ef
@@ -1067,8 +1064,6 @@ module Visitor_DEPRECATED = struct
       method on_is acc e _ = this#on_expr acc e
 
       method on_as acc e _ _ = this#on_expr acc e
-
-      method on_upcast acc e _ = this#on_expr acc e
 
       method on_omitted acc = acc
 

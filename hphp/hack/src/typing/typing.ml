@@ -4793,27 +4793,6 @@ end = struct
         p
         (Aast.As { expr = te; hint; is_nullable; enforce_deep })
         hint_ty
-    | Upcast (e, hint) ->
-      let (env, te, expr_ty) =
-        expr
-          ~expected:None
-          ~ctxt:
-            Context.
-              {
-                default with
-                attribute_check_policy = ctxt.attribute_check_policy;
-                accept_using_var = false;
-                check_defined = ctxt.check_defined;
-              }
-          env
-          e
-      in
-      let ((env, ty_err_opt), hint_ty) =
-        Phase.localize_hint_no_subst env ~ignore_errors:false hint
-      in
-      Option.iter ~f:(Typing_error_utils.add_typing_error ~env) ty_err_opt;
-      let env = upcast env p expr_ty hint_ty in
-      make_result env p (Aast.Upcast (te, hint)) hint_ty
     | Efun
         {
           ef_fun = f;
@@ -8635,14 +8614,6 @@ end = struct
         (LoclType ety)
         destructure_ty
         Typing_error.Callback.unify_error
-
-  and upcast env p expr_ty hint_ty =
-    let (env, ty_err_opt) =
-      SubType.sub_type ~is_dynamic_aware:true env expr_ty hint_ty
-      @@ Some (Typing_error.Reasons_callback.unify_error_at p)
-    in
-    Option.iter ~f:(Typing_error_utils.add_typing_error ~env) ty_err_opt;
-    env
 
   and type_switch env ~p ~ivar ~errs ~reason ~predicate =
     let ty = fst3 ivar in

@@ -48,7 +48,6 @@ let on_expr_ expr_ ~ctx =
     match expr_ with
     | Aast.Cast _ -> Env.incr_tp_depth ctx
     | Aast.(Is _ | As _) -> Env.set_allow_wildcard ctx ~allow_wildcard:true
-    | Aast.Upcast _ -> Env.set_allow_wildcard ctx ~allow_wildcard:false
     | Aast.Lfun _
     | Aast.Efun _ ->
       Env.set_allow_wildcard ctx ~allow_wildcard:true

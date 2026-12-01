@@ -490,7 +490,6 @@ pub fn emit_expr<'a>(
             Expr_::Pipe(e) => emit_pipe(emitter, env, e),
             Expr_::Is(is_expr) => emit_is_expr(emitter, env, pos, is_expr),
             Expr_::As(deref!(e)) => emit_as(emitter, env, pos, e),
-            Expr_::Upcast(e) => emit_expr(emitter, env, &e.0),
             Expr_::Cast(e) => emit_cast(emitter, env, pos, &(e.0).1, &e.1),
             Expr_::Eif(e) => emit_conditional_expr(emitter, env, pos, &e.0, e.1.as_ref(), &e.2),
             Expr_::ArrayGet(e) => emit_array_get_expr(emitter, env, pos, e),
@@ -6219,7 +6218,6 @@ fn can_use_as_rhs_in_list_assignment(expr: &ast::Expr_) -> Result<bool> {
         | Expr_::Clone(_)
         | Expr_::Unop(_)
         | Expr_::As(_)
-        | Expr_::Upcast(_)
         | Expr_::Await(_)
         | Expr_::Delay(_)
         | Expr_::ReadonlyExpr(_)

@@ -338,7 +338,6 @@ pub fn expr_to_typed_value_(
             ast::Expr_::As(x) if x.hint.is_hlike() => {
                 expr_to_typed_value_(emitter, scope, &x.expr, allow_maps)
             }
-            Expr_::Upcast(e) => expr_to_typed_value(emitter, scope, &e.0),
             _ => Err(Error::NotLiteral),
         }
     })

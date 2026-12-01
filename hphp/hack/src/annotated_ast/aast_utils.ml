@@ -58,7 +58,6 @@ let rec can_be_captured = function
   | Eif _
   | Is _
   | As _
-  | Upcast _
   | New _
   | Efun _
   | Lfun _
@@ -184,7 +183,6 @@ let rec is_const_expr (_, _, expr_) =
   | Unop (_, expr)
   | Is (expr, _)
   | As { expr; hint = _; is_nullable = _; enforce_deep = _ }
-  | Upcast (expr, _)
   | Hole (expr, _, _, _)
   | Import (_, expr) ->
     is_const_expr expr

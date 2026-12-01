@@ -644,7 +644,6 @@ and expr_ env acc p e =
     expr acc e3
   | Is (e, _) -> expr acc e
   | As { expr = e; hint = _; is_nullable = _; enforce_deep = _ } -> expr acc e
-  | Upcast (e, _) -> expr acc e
   | Efun { ef_fun = f; _ }
   | Lfun (f, _) ->
     let acc = fun_paraml acc f.f_params in

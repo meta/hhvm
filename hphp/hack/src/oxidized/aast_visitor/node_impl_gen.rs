@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<5aea1e56da89d1d398e6ce8b28d95955>>
+// @generated SignedSource<<9d1468a25c6102e3cf74466844795fcd>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -1096,15 +1096,6 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
         }
         #[inline]
         fn helper14<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
-            a: &'node Box<(Expr<Ex, En>, Hint)>,
-            c: &mut P::Context,
-            v: &mut dyn Visitor<'node, Params = P>,
-        ) -> Result<(), P::Error> {
-            a.0.accept(c, v)?;
-            a.1.accept(c, v)
-        }
-        #[inline]
-        fn helper15<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(
                 ClassId<Ex, En>,
                 Vec<Targ<Ex>>,
@@ -1122,7 +1113,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             v.visit_ex(c, &a.4)
         }
         #[inline]
-        fn helper16<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper15<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(Fun_<Ex, En>, Vec<CaptureLid<Ex>>)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1131,7 +1122,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.1.accept(c, v)
         }
         #[inline]
-        fn helper17<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper16<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(ClassName, Vec<XhpAttribute<Ex, En>>, Vec<Expr<Ex, En>>)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1141,7 +1132,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.2.accept(c, v)
         }
         #[inline]
-        fn helper18<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper17<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(ImportFlavor, Expr<Ex, En>)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1150,7 +1141,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.1.accept(c, v)
         }
         #[inline]
-        fn helper19<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper18<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(ClassName, Option<CollectionTarg<Ex>>, Vec<Afield<Ex, En>>)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1160,7 +1151,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.2.accept(c, v)
         }
         #[inline]
-        fn helper20<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper19<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(ClassName, Pstring)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1169,7 +1160,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.1.accept(c, v)
         }
         #[inline]
-        fn helper21<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper20<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(Option<(Targ<Ex>, Targ<Ex>)>, Expr<Ex, En>, Expr<Ex, En>)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1179,7 +1170,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.2.accept(c, v)
         }
         #[inline]
-        fn helper22<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper21<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(Option<ClassName>, String)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1188,7 +1179,7 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             a.1.accept(c, v)
         }
         #[inline]
-        fn helper23<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
+        fn helper22<'node, P: Params + Params<Ex = Ex> + Params<En = En>, Ex, En>(
             a: &'node Box<(Expr<Ex, En>, Ex, Ex, HoleSource)>,
             c: &mut P::Context,
             v: &mut dyn Visitor<'node, Params = P>,
@@ -1239,20 +1230,19 @@ impl<P: Params> Node<P> for Expr_<P::Ex, P::En> {
             Expr_::Eif(a) => helper12(a, c, v),
             Expr_::Is(a) => helper13(a, c, v),
             Expr_::As(a0) => a0.accept(c, v),
-            Expr_::Upcast(a) => helper14(a, c, v),
-            Expr_::New(a) => helper15(a, c, v),
+            Expr_::New(a) => helper14(a, c, v),
             Expr_::Efun(a0) => a0.accept(c, v),
-            Expr_::Lfun(a) => helper16(a, c, v),
-            Expr_::Xml(a) => helper17(a, c, v),
-            Expr_::Import(a) => helper18(a, c, v),
-            Expr_::Collection(a) => helper19(a, c, v),
+            Expr_::Lfun(a) => helper15(a, c, v),
+            Expr_::Xml(a) => helper16(a, c, v),
+            Expr_::Import(a) => helper17(a, c, v),
+            Expr_::Collection(a) => helper18(a, c, v),
             Expr_::ExpressionTree(a0) => a0.accept(c, v),
             Expr_::Lplaceholder(a0) => a0.accept(c, v),
-            Expr_::MethodCaller(a) => helper20(a, c, v),
-            Expr_::Pair(a) => helper21(a, c, v),
+            Expr_::MethodCaller(a) => helper19(a, c, v),
+            Expr_::Pair(a) => helper20(a, c, v),
             Expr_::ETSplice(a0) => a0.accept(c, v),
-            Expr_::EnumClassLabel(a) => helper22(a, c, v),
-            Expr_::Hole(a) => helper23(a, c, v),
+            Expr_::EnumClassLabel(a) => helper21(a, c, v),
+            Expr_::Hole(a) => helper22(a, c, v),
             Expr_::Package(a0) => a0.accept(c, v),
             Expr_::Nameof(a0) => a0.accept(c, v),
         }

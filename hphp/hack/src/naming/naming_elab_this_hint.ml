@@ -158,8 +158,7 @@ let on_fun_f_ret f_ret ~ctx =
 let on_expr_ expr_ ~ctx =
   let ctx =
     match expr_ with
-    | Aast.(Cast _ | Is _ | As _ | Upcast _) ->
-      Env.set_forbid_this ~forbid_this:false ctx
+    | Aast.(Cast _ | Is _ | As _) -> Env.set_forbid_this ~forbid_this:false ctx
     | _ -> ctx
   in
   (ctx, Ok expr_)

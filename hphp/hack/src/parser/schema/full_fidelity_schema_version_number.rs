@@ -16,4 +16,4 @@
  **
  *
  */
-pub const VERSION: &str = "2026-10-06-0001";
+pub const VERSION: &str = "2026-11-27-0001";

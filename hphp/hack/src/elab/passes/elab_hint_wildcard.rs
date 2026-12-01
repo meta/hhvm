@@ -64,7 +64,6 @@ impl Pass for ElabHintWildcardPass {
         match elem {
             Expr_::Cast(..) => self.incr_depth(),
             Expr_::Is(..) | Expr_::As(..) => self.allow_wildcard = true,
-            Expr_::Upcast(..) => self.allow_wildcard = false,
             _ => (),
         }
         Continue(())
@@ -193,27 +192,6 @@ mod tests {
             ) => hints.pop().map_or(false, |hint| is_wildcard(&hint)),
             _ => false,
         })
-    }
-
-    // -- Wildcard hint in `Upcast` expressions --------------------------------
-    #[test]
-    // Since `Upcast` sets `allow_wildcard` to false and the flag is only
-    // set  to true in `targ`s or `Is`/`As` expressions we expect all wildcard
-    // hints appearing here to be invalid
-    fn test_expr_upcast_top_level_invalid() {
-        let env = Env::default();
-
-        let mut pass = ElabHintWildcardPass::default();
-        let mut elem = Expr_::Upcast(Box::new((elab_utils::expr::null(), make_wildcard())));
-        elem.transform(&env, &mut pass);
-
-        let wildcard_hint_disallowed_err_opt = env.into_errors().pop();
-        assert!(matches!(
-            wildcard_hint_disallowed_err_opt,
-            Some(NamingPhaseError::Naming(
-                NamingError::WildcardHintDisallowed(_)
-            ))
-        ));
     }
 
     // -- Wildcard hint in `Cast` expressions ----------------------------------

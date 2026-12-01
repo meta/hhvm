@@ -25,6 +25,7 @@ impl FeatureName {
             TypeConstMultipleBounds => OngoingRelease,
             TypeConstSuperBound => OngoingRelease,
             ClassConstDefault => Migration,
+            // No-op; kept until www's configs stop naming it.
             UpcastExpression => Unstable,
             RequireConstraint => OngoingRelease,
             NewtypeSuperBounds => Unstable,

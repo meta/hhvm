@@ -117,7 +117,6 @@ let is_statement =
     | IsExpression _
     | AsExpression _
     | NullableAsExpression _
-    | UpcastExpression _
     | ConditionalExpression _
     | EvalExpression _
     | IssetExpression _

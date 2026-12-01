@@ -35,6 +35,10 @@ type feature_name =
   | TypeConstSuperBound
   | ClassConstDefault
   | UpcastExpression
+      (** No-op: the upcast expression was removed. Kept as a recognized
+          name so configs that still list "upcast_expression" (e.g.
+          www/.hhconfig and www/.hhvmconfig.hdf) keep parsing. Remove once
+          www's config drops it. *)
   | RequireConstraint
   | NewtypeSuperBounds
   | CaseTypes

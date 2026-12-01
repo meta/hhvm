@@ -234,7 +234,7 @@ impl Pass for ElabHintThisPass {
 
     fn on_ty_expr__top_down(&mut self, _: &Env, elem: &mut Expr_) -> ControlFlow<()> {
         match elem {
-            Expr_::Cast(..) | Expr_::Is(..) | Expr_::As(..) | Expr_::Upcast(..) => {
+            Expr_::Cast(..) | Expr_::Is(..) | Expr_::As(..) => {
                 self.context = None;
                 self.set_forbid_this(false);
             }

@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<94d31a37f8a03ce484f04b499a4a6a69>>
+// @generated SignedSource<<e80df7c403412a015f4c322fd08a0bdd>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -95,6 +95,10 @@ pub enum FeatureName {
     TypeConstMultipleBounds,
     TypeConstSuperBound,
     ClassConstDefault,
+    /// No-op: the upcast expression was removed. Kept as a recognized
+    /// name so configs that still list "upcast_expression" (e.g.
+    /// www/.hhconfig and www/.hhvmconfig.hdf) keep parsing. Remove once
+    /// www's config drops it.
     UpcastExpression,
     RequireConstraint,
     NewtypeSuperBounds,

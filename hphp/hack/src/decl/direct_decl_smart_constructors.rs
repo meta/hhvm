@@ -1588,8 +1588,8 @@ impl<'o, 't> DirectDeclSmartConstructors<'o, 't> {
                         | FunctionPointer(_) | Id(_) | Import(_) | Is(_) | KeyValCollection(_)
                         | Lfun(_) | List(_) | Lplaceholder(_) | Lvar(_) | MethodCaller(_)
                         | New(_) | ObjGet(_) | Omitted | Pair(_) | Pipe(_) | ReadonlyExpr(_)
-                        | Shape(_) | Tuple(_) | Upcast(_) | ValCollection(_) | Xml(_)
-                        | Yield(_) | Invalid(_) | Package(_) | Nameof(_) | DestructureShape(_)
+                        | Shape(_) | Tuple(_) | ValCollection(_) | Xml(_) | Yield(_)
+                        | Invalid(_) | Package(_) | Nameof(_) | DestructureShape(_)
                         | DestructureTuple(_) => None,
                     }
                 }
@@ -3215,7 +3215,6 @@ impl<'o, 't> FlattenSmartConstructors for DirectDeclSmartConstructors<'o, 't> {
             | TokenKind::Throw
             | TokenKind::Try
             | TokenKind::Unset
-            | TokenKind::Upcast
             | TokenKind::Use
             | TokenKind::Using
             | TokenKind::Var

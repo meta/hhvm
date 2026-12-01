@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<9f093ac34e40a024b72f272be00aaf7e>>
+// @generated SignedSource<<e721e0a13d589188dbb88aab2339c05c>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -1234,11 +1234,6 @@ pub enum Expr_<Ex, En> {
     ///     $foo as int
     ///     $foo ?as int
     As(Box<As_<Ex, En>>),
-    /// Upcast operator.
-    ///
-    ///     $foo : int
-    #[rust_to_ocaml(inline_tuple)]
-    Upcast(Box<(Expr<Ex, En>, Hint)>),
     /// Instantiation.
     ///
     ///     new Foo(1, 2);

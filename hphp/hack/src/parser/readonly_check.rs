@@ -193,11 +193,6 @@ fn rty_expr(context: &mut Context, expr: &Expr) -> Rty {
                 _ => rty_expr(context, exp),
             }
         }
-        Upcast(a) => {
-            // Readonlyness of inner expression
-            let (exp, _) = &**a;
-            rty_expr(context, exp)
-        }
         Eif(e) => {
             // $x ? a : b is readonly if either a or b are readonly
             let (cond, exp1_opt, exp2) = &**e;

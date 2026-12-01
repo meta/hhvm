@@ -739,7 +739,6 @@ let rec get_data_srcs_from_expr env ctx (tp, _, te) =
       | None -> DataSourceSet.empty)
       (get_data_srcs_from_expr env ctx e2)
   | As { expr = e; _ } -> get_data_srcs_from_expr env ctx e
-  | Upcast (e, _) -> get_data_srcs_from_expr env ctx e
   | Pair (_, e1, e2) ->
     DataSourceSet.union
       (get_data_srcs_from_expr env ctx e1)

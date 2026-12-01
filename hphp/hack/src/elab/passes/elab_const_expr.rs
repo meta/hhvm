@@ -96,8 +96,7 @@ impl Pass for ElabConstExprPass {
                 | Expr_::FunctionPointer(..)
                 | Expr_::Eif(..)
                 | Expr_::Tuple(..)
-                | Expr_::Shape(..)
-                | Expr_::Upcast(..) => Continue(()),
+                | Expr_::Shape(..) => Continue(()),
 
                 // -- markers --------------------------------------------------
                 Expr_::Invalid(..) | Expr_::Hole(..) => Continue(()),

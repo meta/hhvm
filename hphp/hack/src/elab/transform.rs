@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<ff8c6209d2878cce4bcf73068aeb63ff>>
+// @generated SignedSource<<85693e8db59a8dc15586073ef6d8d274>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -938,7 +938,6 @@ impl Transform for Expr_ {
             Expr_::Eif(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
             Expr_::Is(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
             Expr_::As(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
-            Expr_::Upcast(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
             Expr_::New(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
             Expr_::Efun(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),
             Expr_::Lfun(ref mut __binding_0) => __binding_0.transform(env, &mut pass.clone()),

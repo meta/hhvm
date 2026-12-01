@@ -1988,7 +1988,6 @@ fn p_expr_impl<'a>(
         IsExpression(c) => p_is_expr(&c.left_operand, &c.right_operand, env),
         AsExpression(c) => p_as_expr(&c.left_operand, &c.right_operand, env, false),
         NullableAsExpression(c) => p_as_expr(&c.left_operand, &c.right_operand, env, true),
-        UpcastExpression(c) => p_upcast_expr(&c.left_operand, &c.right_operand, env),
         AnonymousFunction(c) => p_anonymous_function(node, c, env),
         AwaitableCreationExpression(c) => p_awaitable_creation_expr(c, env, pos),
         XHPExpression(c) if c.open.is_xhp_open() => p_xhp_expr(c, env),
@@ -2908,10 +2907,6 @@ fn p_as_expr<'a>(left: S<'a>, right: S<'a>, env: &mut Env<'a>, is_nullable: bool
         is_nullable,
         enforce_deep: true,
     }))
-}
-
-fn p_upcast_expr<'a>(left: S<'a>, right: S<'a>, env: &mut Env<'a>) -> Result<Expr_> {
-    Ok(Expr_::mk_upcast(p_expr(left, env)?, p_hint(right, env)?))
 }
 
 fn p_use_var<'a>(n: S<'a>, e: &mut Env<'a>) -> Result<ast::CaptureLid> {
