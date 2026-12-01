@@ -263,7 +263,7 @@ let go_streaming_on_fd
     ~(progress_callback : string option -> unit) :
     (Exit_status.t * Telemetry.t) Lwt.t =
   let Client_env.{ max_errors; error_format; output_jsonl; _ } = args in
-  let errors_stream = Server_progress_lwt.watch_errors_file ~pid fd in
+  let diagnostics_stream = Server_progress_lwt.watch_errors_file ~pid fd in
   let start_time = Unix.gettimeofday () in
   let first_error_time = ref None in
   let latest_progress = ref None in
@@ -311,10 +311,10 @@ let go_streaming_on_fd
   let rec consume
       (diagnostics_info : DiagnosticsInfo.t) (printer : DiagnosticPrinter.t) :
       (DiagnosticsInfo.t * end_sentinel * DiagnosticPrinter.t) Lwt.t =
-    let%lwt diagnostics = Lwt_stream.get errors_stream in
+    let%lwt diagnostics = Lwt_stream.get diagnostics_stream in
     match diagnostics with
     | None ->
-      (* The contract of [errors_stream] (from [Server_progress_lwt.watch_errors_file]) is
+      (* The contract of [diagnostics_stream] (from [Server_progress_lwt.watch_errors_file]) is
          that it will always have a single [Some error] item as its last item, before the
          stream is closed and hence subsequent [Lwt_stream.get] return [None].
          If we're here, it means that contract has been violated. *)
@@ -330,14 +330,14 @@ let go_streaming_on_fd
           Telemetry.merge !errors_file_telemetry telemetry_item;
         update_partial_telemetry (DiagnosticsInfo.total_count diagnostics_info);
         consume diagnostics_info printer
-      | Server_progress.Errors { errors; timestamp = _ } ->
+      | Server_progress.Errors { errors = diagnostics_map; timestamp = _ } ->
         first_error_time :=
           Option.first_some !first_error_time (Some (Unix.gettimeofday ()));
         (* We'll clear the spinner, print diagnostics to stdout, flush stdout, and restore the spinner *)
         progress_callback None;
         let diagnostics =
           Relative_path.Map.map
-            errors
+            diagnostics_map
             ~f:(Filter_diagnostics.filter_with_hash error_filter)
         in
         let diagnostics_info =
