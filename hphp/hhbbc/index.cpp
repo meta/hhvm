@@ -17457,6 +17457,47 @@ protected:
     }
   };
 
+public:
+
+  // Index for the in-process ("local HHBBC") bottom-up walk. Unlike
+  // LocalIndex above, which covers a single bucket and is used by one
+  // worker, this holds every class in the program and is written
+  // concurrently.
+  struct LocalWalkIndex {
+    // All ClassInfos, not owned.
+    std::vector<ClassInfo2*> classInfos;
+    // All Classes, in the same order, not owned.
+    std::vector<php::Class*> classes;
+    // All func families
+    folly::ConcurrentHashMap<
+      FuncFamily2::Id,
+      std::unique_ptr<FuncFamily2>
+    > funcFamilies;
+    // Cache of the above mentioned func families
+    folly::ConcurrentHashMap<
+      MethInfoTuple,
+      FuncFamily2::Id,
+      MethInfoTupleHasher,
+      MethInfoTupleEquals
+    > funcFamilyCache;
+
+    ClassInfo2* classInfo(uint32_t pos) {
+      always_assert(pos < classInfos.size());
+      auto const c = classInfos[pos];
+      always_assert(c);
+      return c;
+    }
+
+    php::Class* cls(uint32_t pos) {
+      always_assert(pos < classes.size());
+      auto const c = classes[pos];
+      always_assert(c);
+      return c;
+    }
+  };
+
+protected:
+
   // Take all of the func families produced by this job and group them
   // together into FuncFamilyGroups. We produce both the
   // FuncFamilyGroups themselves, but also the associated ids in each
@@ -17754,8 +17795,9 @@ protected:
   }
 
   // Turn a FuncFamilyEntry into an equivalent Data::MethInfo.
+  template <typename I>
   static Data::MethInfo
-  meth_info_from_func_family_entry(LocalIndex& index,
+  meth_info_from_func_family_entry(I& index,
                                    const FuncFamilyEntry& entry) {
     Data::MethInfo info;
     info.complete = !entry.m_allIncomplete;
@@ -17846,92 +17888,105 @@ protected:
     return info;
   }
 
+  // Build the Data for a single class, to be folded into its parents.
+  //
+  // subtreeComplete: cinfo was already processed (e.g. a child from an earlier
+  // round or iteration), so its subtree-wide fields, such as whether any
+  // subclass is regular, can be trusted. If false, only the class's own
+  // information is used.
+  template <typename Index>
+  static Data build_data_for_class(Index& index,
+                                   const ClassInfo2* cinfo,
+                                   const php::Class& cls,
+                                   bool subtreeComplete) {
+    Data data;
+
+    // Use the method family table to build initial MethInfos (if
+    // the ClassInfo hasn't been processed this will be empty).
+    for (auto const& [name, entry] : cinfo->methodFamilies) {
+      data.methods.emplace(
+        name,
+        meth_info_from_func_family_entry(index, entry)
+      );
+    }
+
+
+    if constexpr (debug) {
+      for (auto const& [name, mte] : cinfo->methods) {
+        if (is_special_method_name(name)) continue;
+
+        // Every method should have a methodFamilies entry. If this
+        // method is AttrNoOverride, it shouldn't have a FuncFamily
+        // associated with it.
+        auto const it = cinfo->methodFamilies.find(name);
+        always_assert(it != end(cinfo->methodFamilies));
+
+        if (mte.attrs & AttrNoOverride) {
+          always_assert(
+            std::get_if<FuncFamilyEntry::BothSingle>(&it->second.m_meths) ||
+            std::get_if<FuncFamilyEntry::SingleAndNone>(&it->second.m_meths)
+          );
+        }
+      }
+    }
+
+    // Create a MethInfo for any missing methods as well.
+    for (auto const name : cinfo->missingMethods) {
+      assertx(!cinfo->methods.contains(name));
+      if (data.methods.contains(name)) continue;
+      // The MethInfo will be empty, and be marked as incomplete.
+      auto& info = data.methods[name];
+      info.complete = false;
+      if (cinfo->isRegularClass) info.regularComplete = false;
+    }
+
+    data.hasConstProp = cinfo->subHasConstProp;
+    data.hasReifiedGeneric = cinfo->subHasReifiedGeneric;
+
+    // If this is a mock class, any direct parent of this class
+    // should be marked as mocked.
+    if (cinfo->isMockClass) {
+      for (auto const p : cinfo->classGraph.directParents()) {
+        data.mockedClasses.emplace(p.name());
+      }
+    }
+    data.isSubMocked = cinfo->isMocked || cinfo->isSubMocked;
+
+    data.hasRegularClass = cinfo->isRegularClass;
+    data.hasRegularClassFull =
+      data.hasRegularClass || cinfo->classGraph.mightHaveRegularSubclass();
+    if (!data.hasRegularClass && subtreeComplete) {
+      data.hasRegularClass = data.hasRegularClassFull;
+    }
+
+    for (auto const& prop : cls.properties) {
+      if (!(prop.attrs & (AttrStatic|AttrPrivate|AttrNoImplicitNullable))) {
+        data.propsWithImplicitNullable.emplace(prop.name);
+      }
+    }
+
+    for (auto const& [n, info] : cinfo->propDeclInfo) {
+      auto& decls = data.propDeclInfo[n];
+      decls = info.subDecls;
+      if (info.decl) decls.emplace(info.decl);
+    }
+
+    if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
+      // Only AnalysisIndex reads cnsSubInfo, and in-process BuildSubclassLists
+      // never builds one, so only aggregate this information for the remote
+      // job.
+      data.cnsSubInfo = cinfo->cnsSubInfo;
+    }
+    return data;
+  }
+
   // Create a Data representing the single ClassInfo or split with the
   // name "clsname".
   static Data build_data(LocalIndex& index, SString clsname) {
     // Does this name represent a class?
     if (auto const cinfo = folly::get_default(index.classInfos, clsname)) {
-      // It's a class. We need to build a Data from what's in the
-      // ClassInfo. If the ClassInfo hasn't been processed already
-      // (it's a leaf or its the first round), the data will reflect
-      // just that class. However if the ClassInfo has been processed
-      // (it's a dependencies and it's past the first round), it will
-      // reflect any subclasses of that ClassInfo as well.
-      Data data;
-
-      // Use the method family table to build initial MethInfos (if
-      // the ClassInfo hasn't been processed this will be empty).
-      for (auto const& [name, entry] : cinfo->methodFamilies) {
-        data.methods.emplace(
-          name,
-          meth_info_from_func_family_entry(index, entry)
-        );
-      }
-
-      auto const& cls = index.cls(cinfo->name);
-
-      if constexpr (debug) {
-        for (auto const& [name, mte] : cinfo->methods) {
-          if (is_special_method_name(name)) continue;
-
-          // Every method should have a methodFamilies entry. If this
-          // method is AttrNoOverride, it shouldn't have a FuncFamily
-          // associated with it.
-          auto const it = cinfo->methodFamilies.find(name);
-          always_assert(it != end(cinfo->methodFamilies));
-
-          if (mte.attrs & AttrNoOverride) {
-            always_assert(
-              std::get_if<FuncFamilyEntry::BothSingle>(&it->second.m_meths) ||
-              std::get_if<FuncFamilyEntry::SingleAndNone>(&it->second.m_meths)
-            );
-          }
-        }
-      }
-
-      // Create a MethInfo for any missing methods as well.
-      for (auto const name : cinfo->missingMethods) {
-        assertx(!cinfo->methods.contains(name));
-        if (data.methods.contains(name)) continue;
-        // The MethInfo will be empty, and be marked as incomplete.
-        auto& info = data.methods[name];
-        info.complete = false;
-        if (cinfo->isRegularClass) info.regularComplete = false;
-      }
-
-      data.hasConstProp = cinfo->subHasConstProp;
-      data.hasReifiedGeneric = cinfo->subHasReifiedGeneric;
-
-      // If this is a mock class, any direct parent of this class
-      // should be marked as mocked.
-      if (cinfo->isMockClass) {
-        for (auto const p : cinfo->classGraph.directParents()) {
-          data.mockedClasses.emplace(p.name());
-        }
-      }
-      data.isSubMocked = cinfo->isMocked || cinfo->isSubMocked;
-
-      data.hasRegularClass = cinfo->isRegularClass;
-      data.hasRegularClassFull =
-        data.hasRegularClass || cinfo->classGraph.mightHaveRegularSubclass();
-      if (!data.hasRegularClass && index.leafs.contains(clsname)) {
-        data.hasRegularClass = data.hasRegularClassFull;
-      }
-
-      for (auto const& prop : cls.properties) {
-        if (!(prop.attrs & (AttrStatic|AttrPrivate|AttrNoImplicitNullable))) {
-          data.propsWithImplicitNullable.emplace(prop.name);
-        }
-      }
-
-      for (auto const& [n, info] : cinfo->propDeclInfo) {
-        auto& decls = data.propDeclInfo[n];
-        decls = info.subDecls;
-        if (info.decl) decls.emplace(info.decl);
-      }
-
-      data.cnsSubInfo = cinfo->cnsSubInfo;
-      return data;
+      return build_data_for_class(index, cinfo, index.cls(cinfo->name),
+                                  index.leafs.contains(clsname));
     }
 
     // It doesn't represent a class. It should represent a
@@ -18273,6 +18328,113 @@ protected:
     return id;
   }
 
+  // As above, but for the concurrent walk. The two differ only in how
+  // they reach the func-family tables: this one may race with other
+  // threads creating the same family, so the insert is allowed to lose.
+  static FuncFamily2::Id make_func_family(
+    LocalWalkIndex& index,
+    SString name,
+    Data::MethInfo info
+  ) {
+    assertx(
+      info.regularMeths.size() +
+      info.nonRegularPrivateMeths.size() +
+      info.nonRegularMeths.size() > 1
+    );
+
+    // Before doing the expensive sorting and hashing, see if this
+    // FuncFamily already exists. If so, just return the id.
+    {
+      auto const it = index.funcFamilyCache.find(
+        MethInfoTupleProxy{
+          &info.regularMeths,
+          &info.nonRegularPrivateMeths,
+          &info.nonRegularMeths
+        }
+      );
+      if (it != index.funcFamilyCache.end()) return it->second;
+    }
+
+    // TODO: The sort and SHA1 below compute FuncFamily2::Id, a content
+    // address that lets separate extern-worker jobs agree on a family's
+    // identity without communicating. Once every step that consumes func
+    // families runs locally, a family could be identified by something much
+    // cheaper, and both steps dropped.
+
+    // First sort the methods so they're in deterministic order.
+    std::vector<MethRef> regular{
+      begin(info.regularMeths), end(info.regularMeths)
+    };
+    std::vector<MethRef> nonRegularPrivate{
+      begin(info.nonRegularPrivateMeths), end(info.nonRegularPrivateMeths)
+    };
+    std::vector<MethRef> nonRegular{
+      begin(info.nonRegularMeths), end(info.nonRegularMeths)
+    };
+    std::sort(begin(regular), end(regular));
+    std::sort(begin(nonRegularPrivate), end(nonRegularPrivate));
+    std::sort(begin(nonRegular), end(nonRegular));
+
+    // Create the id by hashing the methods:
+    SHA1Hasher hasher;
+    {
+      auto const size1 = regular.size();
+      auto const size2 = nonRegularPrivate.size();
+      auto const size3 = nonRegular.size();
+      hasher.update((const char*)&size1, sizeof(size1));
+      hasher.update((const char*)&size2, sizeof(size2));
+      hasher.update((const char*)&size3, sizeof(size3));
+    }
+    for (auto const& m : regular) {
+      hasher.update(m.cls->data(), m.cls->size());
+      hasher.update((const char*)&m.idx, sizeof(m.idx));
+    }
+    for (auto const& m : nonRegularPrivate) {
+      hasher.update(m.cls->data(), m.cls->size());
+      hasher.update((const char*)&m.idx, sizeof(m.idx));
+    }
+    for (auto const& m : nonRegular) {
+      hasher.update(m.cls->data(), m.cls->size());
+      hasher.update((const char*)&m.idx, sizeof(m.idx));
+    }
+    auto const id = hasher.finish();
+
+    // The cache lookup above can miss while another thread is partway
+    // through creating the same family, so only build one if the id
+    // really is absent.
+    if (index.funcFamilies.find(id) == index.funcFamilies.end()) {
+      regular.shrink_to_fit();
+      nonRegularPrivate.shrink_to_fit();
+      nonRegular.shrink_to_fit();
+
+      auto ff = std::make_unique<FuncFamily2>();
+      ff->m_id = id;
+      ff->m_name = name;
+      ff->m_regular = std::move(regular);
+      ff->m_nonRegularPrivate = std::move(nonRegularPrivate);
+      ff->m_nonRegular = std::move(nonRegular);
+      ff->m_allStatic = std::move(info.allStatic);
+      ff->m_regularStatic = std::move(info.regularStatic);
+
+      // May lose to a thread that computed the same id first; insert()
+      // does not overwrite, so ours is discarded. Winner always populates the
+      // cache.
+      if (index.funcFamilies.insert(id, std::move(ff)).second) {
+        index.funcFamilyCache.emplace(
+          MethInfoTuple{
+            std::move(info.regularMeths),
+            std::move(info.nonRegularPrivateMeths),
+            std::move(info.nonRegularMeths)
+          },
+          id
+        );
+      }
+    }
+
+    return id;
+  }
+
+
   // Turn a FuncFamily::StaticInfo into an equivalent
   // FuncFamilyEntry::MethMetadata. The StaticInfo must be valid for a
   // single method.
@@ -18304,8 +18466,9 @@ protected:
   }
 
   // Translate a MethInfo into the appropriate FuncFamilyEntry
+  template <typename Index>
   static FuncFamilyEntry make_method_family_entry(
-    LocalIndex& index,
+    Index& index,
     SString name,
     Data::MethInfo info
   ) {
@@ -18376,6 +18539,307 @@ protected:
     return entry;
   }
 
+  // Apply a class's aggregated Data to its ClassInfo and php::Class.
+  template <typename Index>
+  static void publish(Index& index,
+                      ClassInfo2* cinfo,
+                      php::Class& cls,
+                      Data data) {
+    // These are just copied directly from Data.
+    cinfo->subHasConstProp = data.hasConstProp;
+    cinfo->subHasReifiedGeneric = data.hasReifiedGeneric;
+    // This class is mocked if its on the mocked classes list.
+    cinfo->isMocked = (bool)data.mockedClasses.contains(cinfo->name);
+    cinfo->isSubMocked = data.isSubMocked || cinfo->isMocked;
+    attribute_setter(cls.attrs, !cinfo->isSubMocked, AttrNoMock);
+
+    // We can use whether we saw regular/non-regular subclasses to
+    // infer if this class is overridden.
+    if (cinfo->classGraph.mightHaveRegularSubclass()) {
+      attribute_setter(cls.attrs, false, AttrNoOverrideRegular);
+      attribute_setter(cls.attrs, false, AttrNoOverride);
+    } else if (cinfo->classGraph.mightHaveNonRegularSubclass()) {
+      attribute_setter(cls.attrs, true, AttrNoOverrideRegular);
+      attribute_setter(cls.attrs, false, AttrNoOverride);
+    } else {
+      attribute_setter(cls.attrs, true, AttrNoOverrideRegular);
+      attribute_setter(cls.attrs, true, AttrNoOverride);
+    }
+
+    assertx(
+      IMPLIES(
+        cinfo->initialNoReifiedInit,
+        cls.attrs & AttrNoReifiedInit
+      )
+    );
+
+    attribute_setter(
+      cls.attrs,
+      [&] {
+        if (cinfo->initialNoReifiedInit) return true;
+        if (cinfo->parent) return false;
+        if (cls.attrs & AttrInterface) return true;
+        return !data.hasReifiedGeneric;
+      }(),
+      AttrNoReifiedInit
+    );
+
+    for (auto const& [n, decls] : data.propDeclInfo) {
+      auto& info = cinfo->propDeclInfo[n];
+      assertx(info.subDecls.empty());
+      // If there's no higher declaration, keep the entry (which we
+      // might have just created), but don't track subclasses any
+      // longer.
+      if (!info.decl) continue;
+      info.subDecls = decls;
+      info.subDecls.erase(info.decl);
+    }
+
+    if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
+      // Only AnalysisIndex reads cnsSubInfo, and in-process BuildSubclassLists
+      // never builds one, so only aggregate this information for the remote
+      // job.
+      cinfo->cnsSubInfo = std::move(data.cnsSubInfo);
+    }
+
+    for (auto& [name, mte] : cinfo->methods) {
+      if (is_special_method_name(name)) continue;
+
+      // Since this is the first time we're processing this class,
+      // all of the methods should be marked as AttrNoOverride.
+      assertx(mte.attrs & AttrNoOverride);
+      assertx(mte.noOverrideRegular());
+
+      auto& info = [&, name=name] () -> Data::MethInfo& {
+        auto it = data.methods.find(name);
+        always_assert(it != end(data.methods));
+        return it->second;
+      }();
+
+      auto const meth = mte.meth();
+
+      // Is this method overridden?
+      auto const noOverride = [&] {
+        // An incomplete method family is always overridden because
+        // the call could fail.
+        if (!info.complete) return false;
+        // If more than one method then no.
+        if (info.regularMeths.size() +
+            info.nonRegularPrivateMeths.size() +
+            info.nonRegularMeths.size() > 1) {
+          return false;
+        }
+        // NB: All of the below checks all return true. The
+        // different conditions are just for checking the right
+        // invariants.
+        if (info.regularMeths.empty()) {
+          // The (single) method isn't on a regular class. This
+          // class shouldn't have any regular classes (the set is
+          // complete so if we did, the method would have been on
+          // it). The (single) method must be on nonRegularMeths or
+          // nonRegularPrivateMeths.
+          assertx(!cinfo->isRegularClass);
+          if (info.nonRegularPrivateMeths.empty()) {
+            assertx(info.nonRegularMeths.contains(meth));
+            return true;
+          }
+          assertx(info.nonRegularMeths.empty());
+          assertx(info.nonRegularPrivateMeths.contains(meth));
+          return true;
+        }
+        assertx(info.nonRegularPrivateMeths.empty());
+        assertx(info.nonRegularMeths.empty());
+        assertx(info.regularMeths.contains(meth));
+        return true;
+      };
+
+      // Is this method overridden in a regular class? (weaker
+      // condition)
+      auto const noOverrideRegular = [&] {
+        // An incomplete method family is always overridden because
+        // the call could fail.
+        if (!info.regularComplete) return false;
+        // If more than one method then no. For the purposes of this
+        // check, non-regular but private methods are included.
+        if (info.regularMeths.size() +
+            info.nonRegularPrivateMeths.size() > 1) {
+          return false;
+        }
+        if (info.regularMeths.empty()) {
+          // The method isn't on a regular class. Like in
+          // noOverride(), the class shouldn't have any regular
+          // classes. If nonRegularPrivateMethos is empty, this
+          // means any possible override is non-regular, so we're
+          // good.
+          assertx(!cinfo->isRegularClass);
+          if (info.nonRegularPrivateMeths.empty()) return true;
+          return (bool)info.nonRegularPrivateMeths.contains(meth);
+        }
+        if (cinfo->isRegularClass) {
+          // If this class is regular, the method on this class
+          // should be marked as regular.
+          assertx(info.regularMeths.contains(meth));
+          return true;
+        }
+        // We know regularMeths is non-empty, and the size is at
+        // most one. If this method is the (only) one in
+        // regularMeths, it's not overridden by anything.
+        return (bool)info.regularMeths.contains(meth);
+      };
+
+      if (!noOverrideRegular()) {
+        mte.clearNoOverrideRegular();
+        attribute_setter(mte.attrs, false, AttrNoOverride);
+      } else if (!noOverride()) {
+        attribute_setter(mte.attrs, false, AttrNoOverride);
+      }
+
+      // Keep func attrs in sync
+      if (meth.cls->tsame(cinfo->name)) {
+        assertx(meth.idx < cls.methods.size());
+        auto& m = cls.methods[meth.idx];
+        attribute_setter(
+          m->attrs,
+          (bool)(mte.attrs & AttrNoOverride),
+          AttrNoOverride
+        );
+      }
+
+      auto& entry = cinfo->methodFamilies.at(name);
+      assertx(
+        std::get_if<FuncFamilyEntry::BothSingle>(&entry.m_meths) ||
+        std::get_if<FuncFamilyEntry::SingleAndNone>(&entry.m_meths)
+      );
+
+      if constexpr (debug) {
+        if (mte.attrs & AttrNoOverride) {
+          always_assert(info.complete);
+          always_assert(info.regularComplete);
+
+          if (cinfo->isRegularClass ||
+              cinfo->classGraph.mightHaveRegularSubclass()) {
+            always_assert(info.regularMeths.size() == 1);
+            always_assert(info.regularMeths.contains(meth));
+            always_assert(info.nonRegularPrivateMeths.empty());
+            always_assert(info.nonRegularMeths.empty());
+          } else {
+            // If this class isn't regular, it could still have a
+            // regular method which it inherited from a (regular)
+            // parent. There should only be one method across all the
+            // sets though.
+            always_assert(
+              info.regularMeths.size() +
+              info.nonRegularPrivateMeths.size() +
+              info.nonRegularMeths.size() == 1
+            );
+            always_assert(
+              info.regularMeths.contains(meth) ||
+              info.nonRegularPrivateMeths.contains(meth) ||
+              info.nonRegularMeths.contains(meth)
+            );
+          }
+
+          if (mte.hasPrivateAncestor() &&
+              (cinfo->isRegularClass ||
+               cinfo->classGraph.mightHaveRegularSubclass())) {
+            always_assert(info.privateAncestor);
+          } else {
+            always_assert(!info.privateAncestor);
+          }
+        } else {
+          always_assert(!(cls.attrs & AttrNoOverride));
+        }
+      }
+
+      // NB: Even if the method is AttrNoOverride, we might need to
+      // change the FuncFamilyEntry. This class could be non-regular
+      // and a child class could be regular. Even if the child class
+      // doesn't override the method, it changes it from non-regular
+      // to regular.
+      entry = make_method_family_entry(index, name, std::move(info));
+
+      if (mte.attrs & AttrNoOverride) {
+        // However, even if the entry changes with AttrNoOverride,
+        // it can only be these two cases.
+        always_assert(
+          std::get_if<FuncFamilyEntry::BothSingle>(&entry.m_meths) ||
+          std::get_if<FuncFamilyEntry::SingleAndNone>(&entry.m_meths)
+        );
+      }
+    }
+
+    /*
+     * Interfaces can cause monotonicity violations. Suppose we have two
+     * interfaces: I2 and I2. I1 declares a method named Foo. Every
+     * class which implements I2 also implements I1 (therefore I2
+     * implies I1). During analysis, a type is initially Obj<=I1 and we
+     * resolve a call to Foo using I1's func families. After further
+     * optimization, we narrow the type to Obj<=I2. Now when we go to
+     * resolve a call to Foo using I2's func families, we find
+     * nothing. Foo is declared in I1, not in I2, and interface methods
+     * are not inherited. We use the fall back name-only tables, which
+     * might give us a worse type than before. This is a monotonicity
+     * violation because refining the object type gave us worse
+     * analysis.
+     *
+     * To avoid this, we expand an interface's (and abstract class'
+     * which has similar issues) func families to include all methods
+     * defined by *all* of it's (regular) implementations. So, in the
+     * example above, we'd expand I2's func families to include Foo,
+     * since all of I2's implements should define a Foo method (since
+     * they also all implement I1).
+     *
+     * Any MethInfos which are part of the abstract class/interface
+     * method table has already been processed above. Any ones which
+     * haven't are candidates for the above expansion and must also
+     * be placed in the method families table. Note: we do not just
+     * restrict this to just abstract classes or interfaces. This
+     * class may be a child of an abstract class or interfaces and
+     * we need to propagate these "expanded" methods so they're
+     * available in the dependency when we actually process the
+     * abstract class/interface in a later round.
+     */
+    for (auto& [name, info] : data.methods) {
+      if (cinfo->methods.contains(name)) continue;
+      assertx(!is_special_method_name(name));
+      auto entry = make_method_family_entry(index, name, std::move(info));
+      always_assert(
+        cinfo->methodFamilies.emplace(name, std::move(entry)).second
+      );
+    }
+
+    for (auto& prop : cls.properties) {
+      if (bool(prop.attrs & AttrNoImplicitNullable) &&
+          !(prop.attrs & (AttrStatic | AttrPrivate))) {
+        attribute_setter(
+          prop.attrs,
+          !data.propsWithImplicitNullable.contains(prop.name),
+          AttrNoImplicitNullable
+        );
+      }
+
+      if (!(prop.attrs & AttrSystemInitialValue)) continue;
+      if (prop.val.m_type == KindOfUninit) {
+        assertx(prop.attrs & AttrLateInit);
+        continue;
+      }
+
+      prop.val = [&] {
+        if (!(prop.attrs & AttrNoImplicitNullable)) {
+          return make_tv<KindOfNull>();
+        }
+        // Give the 86reified_prop a special default value to
+        // avoid pessimizing the inferred type (we want it to
+        // always be a vec of a specific size).
+        if (prop.name == s_86reified_prop.get()) {
+          return get_default_value_of_reified_list(cls.userAttributes);
+        }
+        auto dv = prop.typeConstraints.defaultValue();
+        return dv ? dv.value() : make_tv<KindOfNull>();
+      }();
+    }
+  }
+
   // Calculate the data for each root (those which will we'll provide
   // outputs for) and update the ClassInfo or Split as appropriate.
   static void process_roots(
@@ -18388,298 +18852,8 @@ protected:
       // Process the children of this class and build a unified Data
       // for it.
       auto data = aggregate_data(index, cinfo->name);
-
-      // These are just copied directly from Data.
-      cinfo->subHasConstProp = data.hasConstProp;
-      cinfo->subHasReifiedGeneric = data.hasReifiedGeneric;
-
       auto& cls = index.cls(cinfo->name);
-
-      // This class is mocked if its on the mocked classes list.
-      cinfo->isMocked = (bool)data.mockedClasses.contains(cinfo->name);
-      cinfo->isSubMocked = data.isSubMocked || cinfo->isMocked;
-      attribute_setter(cls.attrs, !cinfo->isSubMocked, AttrNoMock);
-
-      // We can use whether we saw regular/non-regular subclasses to
-      // infer if this class is overridden.
-      if (cinfo->classGraph.mightHaveRegularSubclass()) {
-        attribute_setter(cls.attrs, false, AttrNoOverrideRegular);
-        attribute_setter(cls.attrs, false, AttrNoOverride);
-      } else if (cinfo->classGraph.mightHaveNonRegularSubclass()) {
-        attribute_setter(cls.attrs, true, AttrNoOverrideRegular);
-        attribute_setter(cls.attrs, false, AttrNoOverride);
-      } else {
-        attribute_setter(cls.attrs, true, AttrNoOverrideRegular);
-        attribute_setter(cls.attrs, true, AttrNoOverride);
-      }
-
-      assertx(
-        IMPLIES(
-          cinfo->initialNoReifiedInit,
-          cls.attrs & AttrNoReifiedInit
-        )
-      );
-
-      attribute_setter(
-        cls.attrs,
-        [&] {
-          if (cinfo->initialNoReifiedInit) return true;
-          if (cinfo->parent) return false;
-          if (cls.attrs & AttrInterface) return true;
-          return !data.hasReifiedGeneric;
-        }(),
-        AttrNoReifiedInit
-      );
-
-      for (auto const& [n, decls] : data.propDeclInfo) {
-        auto& info = cinfo->propDeclInfo[n];
-        assertx(info.subDecls.empty());
-        // If there's no higher declaration, keep the entry (which we
-        // might have just created), but don't track subclasses any
-        // longer.
-        if (!info.decl) continue;
-        info.subDecls = decls;
-        info.subDecls.erase(info.decl);
-      }
-
-      cinfo->cnsSubInfo = std::move(data.cnsSubInfo);
-
-      for (auto& [name, mte] : cinfo->methods) {
-        if (is_special_method_name(name)) continue;
-
-        // Since this is the first time we're processing this class,
-        // all of the methods should be marked as AttrNoOverride.
-        assertx(mte.attrs & AttrNoOverride);
-        assertx(mte.noOverrideRegular());
-
-        auto& info = [&, name=name] () -> Data::MethInfo& {
-          auto it = data.methods.find(name);
-          always_assert(it != end(data.methods));
-          return it->second;
-        }();
-
-        auto const meth = mte.meth();
-
-        // Is this method overridden?
-        auto const noOverride = [&] {
-          // An incomplete method family is always overridden because
-          // the call could fail.
-          if (!info.complete) return false;
-          // If more than one method then no.
-          if (info.regularMeths.size() +
-              info.nonRegularPrivateMeths.size() +
-              info.nonRegularMeths.size() > 1) {
-            return false;
-          }
-          // NB: All of the below checks all return true. The
-          // different conditions are just for checking the right
-          // invariants.
-          if (info.regularMeths.empty()) {
-            // The (single) method isn't on a regular class. This
-            // class shouldn't have any regular classes (the set is
-            // complete so if we did, the method would have been on
-            // it). The (single) method must be on nonRegularMeths or
-            // nonRegularPrivateMeths.
-            assertx(!cinfo->isRegularClass);
-            if (info.nonRegularPrivateMeths.empty()) {
-              assertx(info.nonRegularMeths.contains(meth));
-              return true;
-            }
-            assertx(info.nonRegularMeths.empty());
-            assertx(info.nonRegularPrivateMeths.contains(meth));
-            return true;
-          }
-          assertx(info.nonRegularPrivateMeths.empty());
-          assertx(info.nonRegularMeths.empty());
-          assertx(info.regularMeths.contains(meth));
-          return true;
-        };
-
-        // Is this method overridden in a regular class? (weaker
-        // condition)
-        auto const noOverrideRegular = [&] {
-          // An incomplete method family is always overridden because
-          // the call could fail.
-          if (!info.regularComplete) return false;
-          // If more than one method then no. For the purposes of this
-          // check, non-regular but private methods are included.
-          if (info.regularMeths.size() +
-              info.nonRegularPrivateMeths.size() > 1) {
-            return false;
-          }
-          if (info.regularMeths.empty()) {
-            // The method isn't on a regular class. Like in
-            // noOverride(), the class shouldn't have any regular
-            // classes. If nonRegularPrivateMethos is empty, this
-            // means any possible override is non-regular, so we're
-            // good.
-            assertx(!cinfo->isRegularClass);
-            if (info.nonRegularPrivateMeths.empty()) return true;
-            return (bool)info.nonRegularPrivateMeths.contains(meth);
-          }
-          if (cinfo->isRegularClass) {
-            // If this class is regular, the method on this class
-            // should be marked as regular.
-            assertx(info.regularMeths.contains(meth));
-            return true;
-          }
-          // We know regularMeths is non-empty, and the size is at
-          // most one. If this method is the (only) one in
-          // regularMeths, it's not overridden by anything.
-          return (bool)info.regularMeths.contains(meth);
-        };
-
-        if (!noOverrideRegular()) {
-          mte.clearNoOverrideRegular();
-          attribute_setter(mte.attrs, false, AttrNoOverride);
-        } else if (!noOverride()) {
-          attribute_setter(mte.attrs, false, AttrNoOverride);
-        }
-
-        // Keep func attrs in sync
-        if (meth.cls->tsame(cinfo->name)) {
-          assertx(meth.idx < cls.methods.size());
-          auto& m = cls.methods[meth.idx];
-          attribute_setter(
-            m->attrs,
-            (bool)(mte.attrs & AttrNoOverride),
-            AttrNoOverride
-          );
-        }
-
-        auto& entry = cinfo->methodFamilies.at(name);
-        assertx(
-          std::get_if<FuncFamilyEntry::BothSingle>(&entry.m_meths) ||
-          std::get_if<FuncFamilyEntry::SingleAndNone>(&entry.m_meths)
-        );
-
-        if constexpr (debug) {
-          if (mte.attrs & AttrNoOverride) {
-            always_assert(info.complete);
-            always_assert(info.regularComplete);
-
-            if (cinfo->isRegularClass ||
-                cinfo->classGraph.mightHaveRegularSubclass()) {
-              always_assert(info.regularMeths.size() == 1);
-              always_assert(info.regularMeths.contains(meth));
-              always_assert(info.nonRegularPrivateMeths.empty());
-              always_assert(info.nonRegularMeths.empty());
-            } else {
-              // If this class isn't regular, it could still have a
-              // regular method which it inherited from a (regular)
-              // parent. There should only be one method across all the
-              // sets though.
-              always_assert(
-                info.regularMeths.size() +
-                info.nonRegularPrivateMeths.size() +
-                info.nonRegularMeths.size() == 1
-              );
-              always_assert(
-                info.regularMeths.contains(meth) ||
-                info.nonRegularPrivateMeths.contains(meth) ||
-                info.nonRegularMeths.contains(meth)
-              );
-            }
-
-            if (mte.hasPrivateAncestor() &&
-                (cinfo->isRegularClass ||
-                 cinfo->classGraph.mightHaveRegularSubclass())) {
-              always_assert(info.privateAncestor);
-            } else {
-              always_assert(!info.privateAncestor);
-            }
-          } else {
-            always_assert(!(cls.attrs & AttrNoOverride));
-          }
-        }
-
-        // NB: Even if the method is AttrNoOverride, we might need to
-        // change the FuncFamilyEntry. This class could be non-regular
-        // and a child class could be regular. Even if the child class
-        // doesn't override the method, it changes it from non-regular
-        // to regular.
-        entry = make_method_family_entry(index, name, std::move(info));
-
-        if (mte.attrs & AttrNoOverride) {
-          // However, even if the entry changes with AttrNoOverride,
-          // it can only be these two cases.
-          always_assert(
-            std::get_if<FuncFamilyEntry::BothSingle>(&entry.m_meths) ||
-            std::get_if<FuncFamilyEntry::SingleAndNone>(&entry.m_meths)
-          );
-        }
-      }
-
-      /*
-       * Interfaces can cause monotonicity violations. Suppose we have two
-       * interfaces: I2 and I2. I1 declares a method named Foo. Every
-       * class which implements I2 also implements I1 (therefore I2
-       * implies I1). During analysis, a type is initially Obj<=I1 and we
-       * resolve a call to Foo using I1's func families. After further
-       * optimization, we narrow the type to Obj<=I2. Now when we go to
-       * resolve a call to Foo using I2's func families, we find
-       * nothing. Foo is declared in I1, not in I2, and interface methods
-       * are not inherited. We use the fall back name-only tables, which
-       * might give us a worse type than before. This is a monotonicity
-       * violation because refining the object type gave us worse
-       * analysis.
-       *
-       * To avoid this, we expand an interface's (and abstract class'
-       * which has similar issues) func families to include all methods
-       * defined by *all* of it's (regular) implementations. So, in the
-       * example above, we'd expand I2's func families to include Foo,
-       * since all of I2's implements should define a Foo method (since
-       * they also all implement I1).
-       *
-       * Any MethInfos which are part of the abstract class/interface
-       * method table has already been processed above. Any ones which
-       * haven't are candidates for the above expansion and must also
-       * be placed in the method families table. Note: we do not just
-       * restrict this to just abstract classes or interfaces. This
-       * class may be a child of an abstract class or interfaces and
-       * we need to propagate these "expanded" methods so they're
-       * available in the dependency when we actually process the
-       * abstract class/interface in a later round.
-       */
-      for (auto& [name, info] : data.methods) {
-        if (cinfo->methods.contains(name)) continue;
-        assertx(!is_special_method_name(name));
-        auto entry = make_method_family_entry(index, name, std::move(info));
-        always_assert(
-          cinfo->methodFamilies.emplace(name, std::move(entry)).second
-        );
-      }
-
-      for (auto& prop : cls.properties) {
-        if (bool(prop.attrs & AttrNoImplicitNullable) &&
-            !(prop.attrs & (AttrStatic | AttrPrivate))) {
-          attribute_setter(
-            prop.attrs,
-            !data.propsWithImplicitNullable.contains(prop.name),
-            AttrNoImplicitNullable
-          );
-        }
-
-        if (!(prop.attrs & AttrSystemInitialValue)) continue;
-        if (prop.val.m_type == KindOfUninit) {
-          assertx(prop.attrs & AttrLateInit);
-          continue;
-        }
-
-        prop.val = [&] {
-          if (!(prop.attrs & AttrNoImplicitNullable)) {
-            return make_tv<KindOfNull>();
-          }
-          // Give the 86reified_prop a special default value to
-          // avoid pessimizing the inferred type (we want it to
-          // always be a vec of a specific size).
-          if (prop.name == s_86reified_prop.get()) {
-            return get_default_value_of_reified_list(cls.userAttributes);
-          }
-          auto dv = prop.typeConstraints.defaultValue();
-          return dv ? dv.value() : make_tv<KindOfNull>();
-        }();
-      }
+      publish(index, cinfo.get(), cls, std::move(data));
     }
 
     // Splits just store the data directly. Since this split hasn't
