@@ -211,7 +211,7 @@ class Debugger {
   void RemoveBreakpoint(uint64_t addr) { breakpoints_.erase(addr); }
   // Return true if the address is the location of a breakpoint.
   bool IsBreakpoint(uint64_t addr) const {
-    return (breakpoints_.find(addr) != breakpoints_.end());
+    return (breakpoints_.contains(addr));
   }
   // Return true if the simulator pc is a breakpoint.
   bool IsAtBreakpoint() const;
