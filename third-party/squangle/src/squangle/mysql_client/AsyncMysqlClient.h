@@ -452,12 +452,6 @@ class AsyncMysqlClient : public MysqlClientBase {
 
   void cleanupCompletedOperations();
 
-  // event base running the event loop
-  folly::EventBase event_base_;
-
-  // thread_ is where loop() runs and most of the class does its work.
-  std::thread thread_;
-
   struct PendingOperations {
     // The client must keep a reference (via a shared_ptr) to any active
     // Operation as the op's creator may have released their reference.
@@ -509,6 +503,14 @@ class AsyncMysqlClient : public MysqlClientBase {
 
   std::shared_ptr<PerfCounters> perf_counters_;
   std::shared_ptr<StatsTrackerHandler> stats_tracker_handler_;
+
+  // Runs the event loop. Declared after every member its queued callbacks use:
+  // ~EventBase runs the callbacks still queued, so those members must still be
+  // alive.
+  folly::EventBase event_base_;
+
+  // thread_ is where loop() runs and most of the class does its work.
+  std::thread thread_;
 };
 
 // Don't these directly. Used to separate the Connection synchronization

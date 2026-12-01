@@ -18,6 +18,7 @@
 #include <folly/synchronization/Baton.h>
 
 #include <stdexcept>
+#include <thread>
 
 #include "squangle/mysql_client/AsyncConnectionPool.h"
 #include "squangle/mysql_client/AsyncMysqlClient.h"
@@ -142,6 +143,35 @@ TEST(EventBaseTaskExceptionPoolTest, ThrowFromQueuedPoolConnectRunIsContained) {
   op->wait();
 
   EXPECT_EQ(op->result(), OperationResult::TimedOut);
+}
+
+TEST(EventBaseTaskExceptionTeardownTest, QueuedCleanupRunsAtClientDestruction) {
+  std::shared_ptr<AsyncMysqlClient> client(
+      new AsyncMysqlClient(), AsyncMysqlClient::deleter);
+  auto* eventBase = client->getEventBase();
+
+  std::unique_ptr<Connection> conn = std::make_unique<MockAsyncConnection>(
+      *client,
+      std::make_shared<MysqlConnectionKey>("localhost", 3306, "db", "user"));
+  eventBase->runInEventBaseThreadAndWait([&] { conn->initialize(); });
+  auto op = Connection::beginQuery(std::move(conn), Query("SELECT 1"));
+  op->cancel();
+
+  // Completing the operation from a loop callback defers its removal task to
+  // the next loop pass, and the loop stops first. That task then runs while
+  // the client is destroyed, and must still see the client's state alive.
+  eventBase->runInEventBaseThreadAndWait([&] {
+    eventBase->runInLoop([&] { op->run(); });
+    eventBase->terminateLoopSoon();
+  });
+  while (eventBase->isRunning()) {
+    std::this_thread::yield();
+  }
+  EXPECT_EQ(op->result(), OperationResult::Cancelled);
+
+  op->releaseConnection().reset();
+  op.reset();
+  client.reset();
 }
 
 } // namespace
