@@ -344,7 +344,7 @@ ensure_system_dependencies() {
   local package_manager=""
   local common_packages=(
     autoconf automake bison bzip2 ca-certificates cmake diffutils file
-    flex gawk gzip libtool make meson ninja-build openssl patch python3 rsync
+    flex gawk gperf gzip libtool make meson ninja-build openssl patch python3 rsync
     tar unzip zip
   )
   local packages=()
