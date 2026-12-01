@@ -1479,6 +1479,7 @@ let to_rollout_flags (options : t) : Hack_event_logger.rollout_flags =
       ide_load_naming_table_on_disk = options.ide_load_naming_table_on_disk;
       ide_naming_table_update_threshold =
         options.ide_naming_table_update_threshold;
+      lwt_libev_engine = options.lwt_libev_engine;
       saved_state_rollouts = options.saved_state.Global_options.rollouts;
       warnings_default_all = options.warnings_default_all;
       watchman_enabled = options.watchman.enabled;
