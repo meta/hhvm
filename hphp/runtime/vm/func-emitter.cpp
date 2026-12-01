@@ -52,6 +52,7 @@ FuncEmitter::FuncEmitter(int sn, Id id, const StringData* n)
   , docComment(nullptr)
   , originalUnit(nullptr)
   , originalModuleName(nullptr)
+  , strictPackage(nullptr)
   , memoizePropName(nullptr)
   , memoizeGuardPropName(nullptr)
   , memoizeSharedPropIndex(0)
@@ -75,6 +76,7 @@ FuncEmitter::FuncEmitter(int sn, const StringData* n, PreClassEmitter* pce)
   , docComment(nullptr)
   , originalUnit(nullptr)
   , originalModuleName(nullptr)
+  , strictPackage(nullptr)
   , memoizePropName(nullptr)
   , memoizeGuardPropName(nullptr)
   , memoizeSharedPropIndex(0)
@@ -362,7 +364,8 @@ Func* FuncEmitter::create(Unit& unit, PreClass* preClass /* = NULL */) const {
     !coeffectRules.empty() ||
     (docComment && !docComment->empty()) ||
     (namedParamCount > 0) ||
-    requiresFromOriginalModule;
+    requiresFromOriginalModule ||
+    strictPackage != unit.strictPackage();
 
   f->m_shared.reset(
     needsExtendedSharedData
@@ -396,6 +399,7 @@ Func* FuncEmitter::create(Unit& unit, PreClass* preClass /* = NULL */) const {
     ex->m_originalModuleName =
       originalModuleName ? originalModuleName : PackedStringPtr(unit.moduleName());
     assertx(ex->m_originalModuleName);
+    ex->m_strictPackage = strictPackage;
   }
 
   std::vector<Func::ParamInfo> fParams = params;
@@ -794,6 +798,7 @@ void FuncEmitter::serdeMetaData(SerDe& sd) {
     (retUserType)
     (originalUnit)
     (originalModuleName)
+    (strictPackage)
     (coeffectRules)
     ;
 }

@@ -405,7 +405,7 @@ loader_paths = ["//loader/", "//loose/Loader.php", "//strict/loader/"]
   auto const strict = UnitEmitterAttributes::forAbsolutePath(
     root / "loose/../strict/C.php", options
   );
-  EXPECT_TRUE(strict.strictPackage);
+  EXPECT_EQ(strict.strictPackage, makeStaticString("strict"));
   EXPECT_TRUE(strict.raiseDynamicClassLoadError);
   EXPECT_FALSE(strict.loader);
 
@@ -418,20 +418,20 @@ loader_paths = ["//loader/", "//loose/Loader.php", "//strict/loader/"]
   auto const notice = UnitEmitterAttributes::forRepoRelativePath(
     "notice/C.php", options.flags()
   );
-  EXPECT_TRUE(notice.strictPackage);
+  EXPECT_EQ(notice.strictPackage, makeStaticString("notice"));
   EXPECT_FALSE(notice.raiseDynamicClassLoadError);
 
   auto const loose = UnitEmitterAttributes::forAbsolutePath(
     root / "strict/../loose/C.php", options
   );
-  EXPECT_FALSE(loose.strictPackage);
+  EXPECT_EQ(loose.strictPackage, nullptr);
   EXPECT_FALSE(loose.raiseDynamicClassLoadError);
   EXPECT_FALSE(loose.loader);
 
   auto const loader = UnitEmitterAttributes::forAbsolutePath(
     root / "loader/nested/C.php", options
   );
-  EXPECT_FALSE(loader.strictPackage);
+  EXPECT_EQ(loader.strictPackage, nullptr);
   EXPECT_TRUE(loader.loader);
   auto const isLoader = [&] (const char* path) {
     return UnitEmitterAttributes::forRepoRelativePath(
@@ -451,17 +451,15 @@ loader_paths = ["//loader/", "//loose/Loader.php", "//strict/loader/"]
 TEST(UnitEmitterAttributesTest, ParticipatesInUnitCacheKey) {
   auto const& options = RepoOptions::defaults().flags();
   auto const defaults = UnitEmitterAttributes::defaults();
-  auto const strict = UnitEmitterAttributes{true, false};
-  auto const enforced = UnitEmitterAttributes{true, true};
+  auto const key = [&] (UnitEmitterAttributes attributes) {
+    return mangleUnitSha1("source", "file.php", options, attributes);
+  };
+  auto const strict = UnitEmitterAttributes{makeStaticString("a"), false};
 
-  auto const base = mangleUnitSha1("source", "file.php", options, defaults);
-  EXPECT_NE(base, mangleUnitSha1("source", "file.php", options, strict));
-  EXPECT_NE(
-    mangleUnitSha1("source", "file.php", options, strict),
-    mangleUnitSha1("source", "file.php", options, enforced)
-  );
-  auto const loader = UnitEmitterAttributes{false, false, true};
-  EXPECT_NE(base, mangleUnitSha1("source", "file.php", options, loader));
+  EXPECT_NE(key(defaults), key(strict));
+  EXPECT_NE(key(strict), key({makeStaticString("a"), true}));
+  EXPECT_NE(key(strict), key({makeStaticString("b"), false}));
+  EXPECT_NE(key(defaults), key({nullptr, false, true}));
 }
 
 } // namespace

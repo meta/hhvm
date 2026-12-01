@@ -23,9 +23,11 @@ namespace HPHP {
 
 struct RepoOptions;
 struct RepoOptionsFlags;
+struct StringData;
 
 struct UnitEmitterAttributes {
-  bool strictPackage : 1 {false};
+  // The static name of the file's strict package; null when it's in none.
+  const StringData* strictPackage{nullptr};
   bool raiseDynamicClassLoadError : 1 {false};
   // The file is under a [strict_isolation] loader path.
   bool loader : 1 {false};

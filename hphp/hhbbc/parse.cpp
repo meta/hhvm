@@ -720,6 +720,7 @@ std::unique_ptr<php::Func> parse_func(ParseUnitState& puState,
   ret->srcInfo     = php::SrcInfo { fe.getLocation(),
                                     fe.docComment };
   ret->unit        = unit->filename;
+  ret->strictPackage = fe.strictPackage;
   ret->cls         = cls;
 
   ret->attrs       = static_cast<Attr>(
@@ -1189,6 +1190,7 @@ ParsedUnit parse_unit(const UnitEmitter& ue) {
   ret.unit->metaData       = ue.m_metaData;
   ret.unit->fileAttributes = ue.m_fileAttributes;
   ret.unit->moduleName     = ue.m_moduleName;
+  ret.unit->strictPackage  = ue.m_strictPackage;
   ret.unit->packageInfo    = ue.m_packageInfo;
   ret.unit->raiseStrictPackageDynamicClassLoadError =
     ue.m_raiseStrictPackageDynamicClassLoadError;

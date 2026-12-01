@@ -352,6 +352,8 @@ public:
   PackedStringPtr docComment;
   PackedStringPtr originalUnit;
   PackedStringPtr originalModuleName;
+  // The strict package of the unit that defined this function, if any.
+  PackedStringPtr strictPackage;
 
   UserAttributeMap userAttributes;
 

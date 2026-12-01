@@ -224,6 +224,7 @@ PackageInfo::FileStrictIsolation PackageInfo::strictIsolationForPath(
   auto const relativePath = relative->generic_string();
   FileStrictIsolation result;
   if (auto const package = pathToPackageName(relativePath)) {
+    result.package = *package;
     result.policy = resolvePackagePolicy(*package);
   }
   result.loader = !result.policy.strictIsolation && std::any_of(

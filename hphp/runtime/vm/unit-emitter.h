@@ -303,6 +303,7 @@ public:
   Location::Range m_fatalLoc;
   FatalOp m_fatalOp;
   PackedStringPtr m_moduleName{s_DEFAULT.get()};
+  PackedStringPtr m_strictPackage{nullptr};
   std::string m_fatalMsg;
   PackageInfo m_packageInfo;
 

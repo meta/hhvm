@@ -761,6 +761,12 @@ struct Func final {
   const StringData* moduleName() const;
 
   /*
+   * The strict package of the unit that defined this function; null when it's
+   * in none.
+   */
+  const StringData* strictPackage() const;
+
+  /*
    * Whether a function is called non-statically. Generally this means
    * isStatic(), but eg static closures are still called with a valid
    * this pointer.
@@ -1574,6 +1580,8 @@ private:
     // in the internal storage of
     // `m_localNames[0 : m_namedParamCount - 1]`.
     uint32_t m_namedParamCount;
+    // Differs from the unit's for a function HHBBC copied into another unit.
+    PackedStringPtr m_strictPackage;
   };
   static_assert(CheckSize<ExtendedSharedData, 224>(), "");
 

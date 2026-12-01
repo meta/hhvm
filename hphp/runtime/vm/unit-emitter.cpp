@@ -71,7 +71,7 @@ namespace {
 UnitEmitterAttributes attributesForFile(
     const PackageInfo::FileStrictIsolation& file) {
   return {
-    file.policy.strictIsolation,
+    file.policy.strictIsolation ? makeStaticString(file.package) : nullptr,
     file.policy.raiseDynamicClassLoadError,
     file.loader,
   };
@@ -102,13 +102,13 @@ UnitEmitterAttributes UnitEmitterAttributes::forRepoRelativePath(
 }
 
 std::string UnitEmitterAttributes::mangle() const {
-  return {
-    strictPackage ? '1' : '0',
-    '|',
+  // The package name goes last, so it can't run into the other fields.
+  return fmt::format(
+    "{}|{}|{}",
     raiseDynamicClassLoadError ? '1' : '0',
-    '|',
-    loader ? '1' : '0'
-  };
+    loader ? '1' : '0',
+    strictPackage ? strictPackage->data() : ""
+  );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -736,6 +736,8 @@ std::unique_ptr<Unit> UnitEmitter::create() const {
   u->m_sn = m_sn;
   u->m_origFilepath = m_filepath;
   u->m_moduleName = m_moduleName;
+  // Set before creating any function, which compares its package with this.
+  u->m_strictPackage = m_strictPackage;
   u->m_sha1 = m_sha1;
   u->m_bcSha1 = m_bcSha1;
   u->m_extension = m_extension;
@@ -917,6 +919,7 @@ void UnitEmitter::serde(SerDe& sd, bool lazy) {
         (m_moduleName)
         (m_packageInfo)
         (m_raiseStrictPackageDynamicClassLoadError)
+        (m_strictPackage)
         (m_symbol_refs)
         (m_bcSha1)
         (m_fatalUnit)
@@ -1205,7 +1208,10 @@ void applyUnitAttributes(UnitEmitter& ue,
     }
   }
   if (attributes.strictPackage) {
+    ue.m_strictPackage = attributes.strictPackage;
+    for (auto const& fe : ue.fevec()) fe->strictPackage = ue.m_strictPackage;
     for (auto const pce : ue.preclasses()) {
+      for (auto const fe : pce->methods()) fe->strictPackage = ue.m_strictPackage;
       // HHBBC clones trait closures into other units, so no closure is strict.
       if (pce->closureBody()) continue;
       pce->setAttrs(pce->attrs() | AttrInStrictPackage);

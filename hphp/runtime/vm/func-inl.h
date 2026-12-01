@@ -563,6 +563,11 @@ inline const StringData* Func::moduleName() const {
   return unit()->moduleName();
 }
 
+inline const StringData* Func::strictPackage() const {
+  if (auto const ex = extShared()) return ex->m_strictPackage;
+  return unit()->strictPackage();
+}
+
 inline bool Func::isStatic() const {
   return m_attrs & AttrStatic;
 }

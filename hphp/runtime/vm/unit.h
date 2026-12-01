@@ -224,6 +224,9 @@ public:
 
   bool shouldRaiseStrictPackageDynamicClassLoadError() const;
 
+  // The strict package the unit was compiled into; null when it's in none.
+  const StringData* strictPackage() const;
+
   /////////////////////////////////////////////////////////////////////////////
   // File paths.
 
@@ -640,6 +643,7 @@ private:
   UserAttributeMap m_fileAttributes;
   std::unique_ptr<FatalInfo> m_fatalInfo{nullptr};
   PackedStringPtr m_moduleName{makeStaticString(Module::DEFAULT)};
+  PackedStringPtr m_strictPackage{nullptr};
   std::vector<DeclDep> m_deps;
 
   mutable rds::Link<req::unique_ptr<req::dynamic_bitset>, rds::Mode::Normal>

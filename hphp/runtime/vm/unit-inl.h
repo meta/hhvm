@@ -80,6 +80,10 @@ inline bool Unit::shouldRaiseStrictPackageDynamicClassLoadError() const {
   return m_raiseStrictPackageDynamicClassLoadError;
 }
 
+inline const StringData* Unit::strictPackage() const {
+  return m_strictPackage;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 // File paths.
 

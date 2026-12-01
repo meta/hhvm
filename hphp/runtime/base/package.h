@@ -53,7 +53,8 @@ struct PackageInfo {
 
   // What strict isolation makes of one file.
   struct FileStrictIsolation {
-    // The policy of the file's package; the defaults when it has none.
+    // The file's package and its policy; empty and the defaults outside one.
+    std::string package;
     ResolvedPackagePolicy policy;
     // A [strict_isolation] loader path covers the file, which isn't in a
     // strict package.

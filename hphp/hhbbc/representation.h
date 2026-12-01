@@ -334,6 +334,9 @@ struct Func : FuncBase {
    * field will be set to the class that contains it.
    */
   LSString unit;
+  // The strict package of the unit that defined this function, kept when the
+  // function is copied into another unit.
+  LSString strictPackage{};
   Class* cls;
 
   /*
@@ -774,6 +777,7 @@ struct Unit {
   UserAttributeMap metaData;
   UserAttributeMap fileAttributes;
   LSString moduleName{nullptr};
+  LSString strictPackage{nullptr};
   LSString extName{nullptr};
   PackageInfo packageInfo;
   bool raiseStrictPackageDynamicClassLoadError{false};

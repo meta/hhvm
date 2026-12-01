@@ -997,6 +997,9 @@ void emit_finish_func(EmitUnitState& state, UnitEmitter& ue, FuncEmitter& fe,
   fe.originalUnit =
     func.originalUnit ? func.originalUnit : nullptr;
   fe.originalModuleName = func.originalModuleName;
+  // Only a function copied from another unit may have another package.
+  assertx(func.originalUnit || func.strictPackage == ue.m_strictPackage);
+  fe.strictPackage = func.strictPackage;
   fe.requiresFromOriginalModule = func.requiresFromOriginalModule;
   fe.isClosureBody = func.isClosureBody;
   fe.isAsync = func.isAsync;
@@ -1311,6 +1314,7 @@ std::unique_ptr<UnitEmitter> emit_unit(IIndex& index, php::Unit& unit) {
   ue->m_metaData = unit.metaData;
   ue->m_fileAttributes = unit.fileAttributes;
   ue->m_moduleName = unit.moduleName;
+  ue->m_strictPackage = unit.strictPackage;
   ue->m_softDeployedRepoOnly = unit.softDeployed;
   ue->m_raiseStrictPackageDynamicClassLoadError =
     unit.raiseStrictPackageDynamicClassLoadError;
