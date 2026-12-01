@@ -29,6 +29,7 @@
 #include <folly/container/F14Set.h>
 
 #include <bitset>
+#include <deque>
 #include <filesystem>
 #include <memory>
 #include <set>
