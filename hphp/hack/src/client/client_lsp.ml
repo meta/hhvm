@@ -443,10 +443,10 @@ let event_to_string (event : event) : string =
     -> begin
     match Relative_path.Map.choose_opt errors with
     | None -> "Errors_file(anomalous empty report)"
-    | Some (file, errors_in_file) ->
+    | Some (file, diagnostics_in_file) ->
       Printf.sprintf
         "Errors_file(%d errors in %s, ...)"
-        (List.length errors_in_file)
+        (List.length diagnostics_in_file)
         (Relative_path.suffix file)
   end
   | Errors_file
