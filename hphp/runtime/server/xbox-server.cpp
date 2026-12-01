@@ -16,7 +16,11 @@
 
 #include "hphp/runtime/server/xbox-server.h"
 
+#include <mutex>
+#include <shared_mutex>
+
 #include <folly/ScopeGuard.h>
+#include <folly/SharedMutex.h>
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/request-fanout-limit-wrapper.h"
 #include "hphp/runtime/ext/server/ext_server.h"
@@ -177,7 +181,11 @@ private:
 
 ///////////////////////////////////////////////////////////////////////////////
 
-static ReadWriteMutex s_dispatchMutex;
+static Mutex s_dispatchMutex;
+// Guards s_dispatcher writes and s_drainingThreadCount for
+// GetLiveThreadCount(), which runs on every IOGate decision and so must not
+// contend with TaskStart() on s_dispatchMutex.
+static folly::SharedMutex s_liveThreadCountMutex;
 static JobQueueDispatcher<XboxWorker> *s_dispatcher;
 static size_t s_drainingThreadCount{0};
 static ServiceData::CounterCallback* s_counters;
@@ -187,7 +195,8 @@ void XboxServer::Restart() {
 
   if (Cfg::Xbox::ServerInfoThreadCount > 0) {
     {
-      WriteLock l(s_dispatchMutex);
+      Lock l(s_dispatchMutex);
+      std::unique_lock liveLock{s_liveThreadCountMutex};
       s_dispatcher = new JobQueueDispatcher<XboxWorker>
         (Cfg::Xbox::ServerInfoThreadCount,
          Cfg::Xbox::ServerInfoThreadCount,
@@ -203,6 +212,7 @@ void XboxServer::Restart() {
          0,    // extraKb default
          Cfg::Xbox::ServerInfoThreadGroupSuffix
         );
+      liveLock.unlock();
       s_counters = new ServiceData::CounterCallback(
           [](ServiceData::CounterMap& counters) {
             // For the entire duration when the counters are registered, we make
@@ -236,18 +246,19 @@ void XboxServer::Stop() {
   JobQueueDispatcher<XboxWorker>* dispatcher = nullptr;
   size_t drainingCount = 0;
   {
-    WriteLock l(s_dispatchMutex);
+    Lock l(s_dispatchMutex);
     if (!s_dispatcher) return;
 
     dispatcher = s_dispatcher;
     drainingCount = dispatcher->getLiveThreadCount();
+    std::unique_lock liveLock{s_liveThreadCountMutex};
     s_drainingThreadCount += drainingCount;
     s_dispatcher = nullptr;
   }
 
   SCOPE_EXIT {
     delete dispatcher;
-    WriteLock l(s_dispatchMutex);
+    std::unique_lock liveLock{s_liveThreadCountMutex};
     s_drainingThreadCount -= drainingCount;
   };
   dispatcher->stop();
@@ -315,7 +326,7 @@ OptResource XboxServer::TaskStart(
     ServiceData::createTimeSeries("xbox_queued",
                                   { ServiceData::StatsType::COUNT });
   {
-    WriteLock l(s_dispatchMutex);
+    Lock l(s_dispatchMutex);
     if (s_dispatcher &&
         (s_dispatcher->getActiveWorker() <
          Cfg::Xbox::ServerInfoThreadCount ||
@@ -391,18 +402,18 @@ int XboxServer::TaskResult(XboxTransport *job, int timeout_ms, Variant *ret) {
 }
 
 int XboxServer::GetActiveWorkers() {
-  ReadLock l(s_dispatchMutex);
+  Lock l(s_dispatchMutex);
   return s_dispatcher ? s_dispatcher->getActiveWorker() : 0;
 }
 
 size_t XboxServer::GetLiveThreadCount() {
-  ReadLock l(s_dispatchMutex);
+  std::shared_lock l{s_liveThreadCountMutex};
   return s_drainingThreadCount +
     (s_dispatcher ? s_dispatcher->getLiveThreadCount() : 0);
 }
 
 int XboxServer::GetQueuedJobs() {
-  ReadLock l(s_dispatchMutex);
+  Lock l(s_dispatchMutex);
   return s_dispatcher ? s_dispatcher->getQueuedJobs() : 0;
 }
 

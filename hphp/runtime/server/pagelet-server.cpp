@@ -14,7 +14,11 @@
    +----------------------------------------------------------------------+
 */
 
+#include <mutex>
+#include <shared_mutex>
+
 #include <fmt/format.h>
+#include <folly/SharedMutex.h>
 
 #include "hphp/runtime/server/pagelet-server.h"
 
@@ -400,7 +404,10 @@ IMPLEMENT_RESOURCE_ALLOCATION(PageletTask)
 // implementing PageletServer
 
 static JobQueueDispatcher<PageletWorker> *s_dispatcher;
-static ReadWriteMutex s_dispatchMutex;
+static Mutex s_dispatchMutex;
+// Guards s_dispatcher writes for GetLiveThreadCount(), which runs on every
+// IOGate decision and so must not contend with TaskStart() on s_dispatchMutex.
+static folly::SharedMutex s_liveThreadCountMutex;
 static ServiceData::CounterCallback* s_counters;
 
 bool PageletServer::Enabled() {
@@ -411,13 +418,15 @@ void PageletServer::Restart() {
   Stop();
   if (Cfg::PageletServer::ThreadCount > 0) {
     {
-      WriteLock l(s_dispatchMutex);
+      Lock l(s_dispatchMutex);
+      std::unique_lock liveLock{s_liveThreadCountMutex};
       s_dispatcher = new JobQueueDispatcher<PageletWorker>
         (Cfg::PageletServer::ThreadCount,
          Cfg::PageletServer::ThreadCount,
          Cfg::PageletServer::ThreadDropCacheTimeoutSeconds,
          Cfg::PageletServer::ThreadDropStack,
          nullptr);
+      liveLock.unlock();
       s_dispatcher->setHugePageConfig(
         Cfg::PageletServer::HugeThreadCount,
         Cfg::Server::HugeStackSizeKb);
@@ -445,7 +454,8 @@ void PageletServer::Stop() {
     s_dispatcher->stop();
     delete s_counters;
     s_counters = nullptr;
-    WriteLock l(s_dispatchMutex);
+    Lock l(s_dispatchMutex);
+    std::unique_lock liveLock{s_liveThreadCountMutex};
     delete s_dispatcher;
     s_dispatcher = nullptr;
   }
@@ -466,7 +476,7 @@ OptResource PageletServer::TaskStart(
     ServiceData::createTimeSeries("pagelet_queued",
                                   { ServiceData::StatsType::COUNT });
   {
-    ReadLock l(s_dispatchMutex);
+    Lock l(s_dispatchMutex);
     if (!s_dispatcher) {
       return OptResource();
     }
@@ -485,7 +495,7 @@ OptResource PageletServer::TaskStart(
                                         get_uploaded_files(), files,
                                         timeoutSeconds);
   PageletTransport *job = task->getJob();
-  WriteLock l(s_dispatchMutex);
+  Lock l(s_dispatchMutex);
   if (s_dispatcher) {
     job->incRefCount(); // paired with worker's decRefCount()
 
@@ -536,7 +546,7 @@ int PageletServer::GetActiveWorker() {
 }
 
 size_t PageletServer::GetLiveThreadCount() {
-  ReadLock l(s_dispatchMutex);
+  std::shared_lock l{s_liveThreadCountMutex};
   return s_dispatcher ? s_dispatcher->getLiveThreadCount() : 0;
 }
 
