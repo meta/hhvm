@@ -10121,6 +10121,62 @@ assign_hierarchical_work(std::vector<SString> roots,
   );
 }
 
+/*
+ * Create a FuncFamilyEntry for the give method. This
+ * FuncFamilyEntry assumes that the method is AttrNoOverride, and
+ * hence reflects just this method. The method isn't necessarily
+ * actually AttrNoOverride, but if not, it will be updated in
+ * BuildSubclassListJob (that job needs the initial entries).
+ */
+static FuncFamilyEntry make_initial_func_family_entry(
+  const php::Class& cls,
+  const php::Func& meth,
+  const MethTabEntry& mte
+) {
+  FuncFamilyEntry entry;
+  entry.m_allIncomplete = false;
+  entry.m_regularIncomplete = false;
+  entry.m_privateAncestor = is_regular_class(cls) && mte.hasPrivateAncestor();
+
+  FuncFamilyEntry::MethMetadata meta;
+
+  for (size_t i = 0; i < meth.params.size(); ++i) {
+    meta.m_prepKinds.emplace_back(func_param_prep(&meth, i));
+  }
+  // Any param beyond the size of m_paramPreps is implicitly
+  // TriBool::No, so we can drop trailing entries which are
+  // TriBool::No.
+  while (!meta.m_prepKinds.empty()) {
+    auto& back = meta.m_prepKinds.back();
+    if (back.inOut != TriBool::No || back.readonly != TriBool::No) break;
+    meta.m_prepKinds.pop_back();
+  }
+  meta.m_numInOut = func_num_inout(&meth);
+  meta.m_nonVariadicParams = numNVArgs(meth);
+  meta.m_coeffectRules = meth.coeffectRules;
+  meta.m_requiredCoeffects = meth.requiredCoeffects;
+  meta.m_isReadonlyReturn = meth.isReadonlyReturn;
+  meta.m_isReadonlyThis = meth.isReadonlyThis;
+  meta.m_supportsAER = func_supports_AER(&meth);
+  meta.m_isReified = meth.isReified;
+  meta.m_caresAboutDyncalls = (dyn_call_error_level(&meth) > 0);
+  meta.m_builtin = meth.attrs & AttrBuiltin;
+  meta.m_hasNamedParams = meth.hasNamedParams;
+
+  if (is_regular_class(cls)) {
+    entry.m_meths =
+      FuncFamilyEntry::BothSingle{mte.meth(), std::move(meta), false};
+  } else if (bool(mte.attrs & AttrPrivate) && mte.topLevel()) {
+    entry.m_meths =
+      FuncFamilyEntry::BothSingle{mte.meth(), std::move(meta), true};
+  } else {
+    entry.m_meths =
+      FuncFamilyEntry::SingleAndNone{mte.meth(), std::move(meta)};
+  }
+
+  return entry;
+}
+
 //////////////////////////////////////////////////////////////////////
 // Class flattening:
 
@@ -10921,62 +10977,6 @@ private:
     for (auto const& [_, cls] : classes) always_assert(!uses.at(cls));
     std::reverse(ordered.begin(), ordered.end());
     return ordered;
-  }
-
-  /*
-   * Create a FuncFamilyEntry for the give method. This
-   * FuncFamilyEntry assumes that the method is AttrNoOverride, and
-   * hence reflects just this method. The method isn't necessarily
-   * actually AttrNoOverride, but if not, it will be updated in
-   * BuildSubclassListJob (that job needs the initial entries).
-   */
-  static FuncFamilyEntry make_initial_func_family_entry(
-    const php::Class& cls,
-    const php::Func& meth,
-    const MethTabEntry& mte
-  ) {
-    FuncFamilyEntry entry;
-    entry.m_allIncomplete = false;
-    entry.m_regularIncomplete = false;
-    entry.m_privateAncestor = is_regular_class(cls) && mte.hasPrivateAncestor();
-
-    FuncFamilyEntry::MethMetadata meta;
-
-    for (size_t i = 0; i < meth.params.size(); ++i) {
-      meta.m_prepKinds.emplace_back(func_param_prep(&meth, i));
-    }
-    // Any param beyond the size of m_paramPreps is implicitly
-    // TriBool::No, so we can drop trailing entries which are
-    // TriBool::No.
-    while (!meta.m_prepKinds.empty()) {
-      auto& back = meta.m_prepKinds.back();
-      if (back.inOut != TriBool::No || back.readonly != TriBool::No) break;
-      meta.m_prepKinds.pop_back();
-    }
-    meta.m_numInOut = func_num_inout(&meth);
-    meta.m_nonVariadicParams = numNVArgs(meth);
-    meta.m_coeffectRules = meth.coeffectRules;
-    meta.m_requiredCoeffects = meth.requiredCoeffects;
-    meta.m_isReadonlyReturn = meth.isReadonlyReturn;
-    meta.m_isReadonlyThis = meth.isReadonlyThis;
-    meta.m_supportsAER = func_supports_AER(&meth);
-    meta.m_isReified = meth.isReified;
-    meta.m_caresAboutDyncalls = (dyn_call_error_level(&meth) > 0);
-    meta.m_builtin = meth.attrs & AttrBuiltin;
-    meta.m_hasNamedParams = meth.hasNamedParams;
-
-    if (is_regular_class(cls)) {
-      entry.m_meths =
-        FuncFamilyEntry::BothSingle{mte.meth(), std::move(meta), false};
-    } else if (bool(mte.attrs & AttrPrivate) && mte.topLevel()) {
-      entry.m_meths =
-        FuncFamilyEntry::BothSingle{mte.meth(), std::move(meta), true};
-    } else {
-      entry.m_meths =
-        FuncFamilyEntry::SingleAndNone{mte.meth(), std::move(meta)};
-    }
-
-    return entry;
   }
 
   static std::unique_ptr<ClassInfo2> make_info(const LocalIndex& index,
@@ -16944,6 +16944,41 @@ struct BuildSubclassListJob {
   }
   static void fini() { ClassGraph::destroy(); }
 
+  static SString cinfo_name(const ClassInfo2& c) { return c.name; }
+  static SString cinfo_name(const ClassInfo& c) {return c.cls->name; }
+
+  // The remote job reads these from the fields flatten stored on
+  // ClassInfo2. ClassInfo lacks them, so local build subclass lists
+  // computes them from the class.
+  static bool cinfo_is_regular_class(const ClassInfo2& c,
+                                     const php::Class&) {
+    return c.isRegularClass;
+  }
+  static bool cinfo_is_regular_class(const ClassInfo&,
+                                     const php::Class& cls) {
+    return is_regular_class(cls);
+  }
+  static bool cinfo_is_mock_class(const ClassInfo2& c, const php::Class&) {
+    return c.isMockClass;
+  }
+  static bool cinfo_is_mock_class(const ClassInfo&, const php::Class& cls) {
+    return is_mock_class(&cls);
+  }
+  static bool cinfo_initial_no_reified_init(const ClassInfo2& c,
+                                            const php::Class&) {
+    return c.initialNoReifiedInit;
+  }
+  static bool cinfo_initial_no_reified_init(const ClassInfo&,
+                                            const php::Class& cls) {
+    return initial_no_reified_init(cls);
+  }
+  static bool cinfo_has_parent(const ClassInfo2& c, const php::Class&) {
+    return c.parent != nullptr;
+  }
+  static bool cinfo_has_parent(const ClassInfo&, const php::Class& cls) {
+    return cls.parentName != nullptr;
+  }
+
   // Aggregated data for some group of classes. The data can either
   // come from a split node, or inferred from a group of classes.
   struct Data {
@@ -17468,7 +17503,7 @@ public:
   // concurrently.
   struct LocalWalkIndex {
     // All ClassInfos, not owned.
-    std::vector<ClassInfo2*> classInfos;
+    std::vector<ClassInfo*> classInfos;
     // All Classes, in the same order, not owned.
     std::vector<php::Class*> classes;
     // All func families
@@ -17483,8 +17518,10 @@ public:
       MethInfoTupleHasher,
       MethInfoTupleEquals
     > funcFamilyCache;
+    // Each class' method families, indexed like classInfos.
+    std::vector<SStringToOneT<FuncFamilyEntry>> methodFamilies;
 
-    ClassInfo2* classInfo(uint32_t pos) {
+    ClassInfo* classInfo(uint32_t pos) {
       always_assert(pos < classInfos.size());
       auto const c = classInfos[pos];
       always_assert(c);
@@ -17545,11 +17582,13 @@ public:
   // concurrent mode.
   static void process_classes(LocalWalkIndex& localIndex,
                               const SubclassMetadata& subclassMeta,
+                              const std::vector<SStringSet>& missingMethods,
                               StructuredLogEntry* sample) {
     trace_time totalTime{"build_subclass_lists_local totalTime", sample};
     always_assert(subclassMeta.all.size() == subclassMeta.meta.size());
     always_assert(localIndex.classInfos.size() == subclassMeta.all.size());
     always_assert(localIndex.classes.size() == subclassMeta.all.size());
+    always_assert(missingMethods.size() == subclassMeta.all.size());
 
     {
       trace_time t{"build_subclass_lists_local setComplete", sample};
@@ -17623,6 +17662,40 @@ public:
       if (!unprocessedChildren[idx]) ++leafCount;
     }
 
+    std::vector<uint8_t> subHasReifiedGeneric(total);
+    for(size_t idx = 0; idx < total; ++idx) {
+      subHasReifiedGeneric[idx] = localIndex.cls(idx)->userAttributes.contains(
+        s___Reified.get()
+      );
+    }
+
+    // Each class starts with a single-method family per method, assuming it
+    // isn't overridden; publish widens them as the subtrees fold in. Remote
+    // flatten seeds ClassInfo2::methodFamilies the same way.
+    localIndex.methodFamilies = parallel::gen(
+      total,
+      [&] (size_t idx) {
+        SStringToOneT<FuncFamilyEntry> families;
+        auto const& cls = *localIndex.cls(idx);
+        for (auto const& [name, mte] : localIndex.classInfo(idx)->methods) {
+          if (is_special_method_name(name)) continue;
+          // The method may be inherited, so find the class that defines it.
+          auto const ref = mte.meth();
+          auto const it = subclassMeta.meta.find(ref.cls);
+          always_assert(it != end(subclassMeta.meta));
+          auto const& defCls = *localIndex.cls(it->second.idx);
+          assertx(ref.idx < defCls.methods.size());
+          auto const& meth = *defCls.methods[ref.idx];
+          always_assert(
+            families.emplace(
+              name, make_initial_func_family_entry(cls, meth, mte)
+            ).second
+          );
+        }
+        return families;
+      }
+    );
+
     // Only classes with children get published, so if there are none there
     // is nothing to walk.
     if (leafCount == total) return;
@@ -17682,7 +17755,9 @@ public:
 
     auto const completeClass = [&](uint32_t idx, Data data) {
       subPropsWithImplicitNullable[idx] = data.propsWithImplicitNullable;
-      publish(localIndex, localIndex.classInfo(idx), *localIndex.cls(idx), std::move(data));
+      subHasReifiedGeneric[idx] = data.hasReifiedGeneric;
+      publish(localIndex, localIndex.classInfo(idx), *localIndex.cls(idx),
+              std::move(data), localIndex.methodFamilies[idx]);
       // Add ready parents to the queue
       for (auto k = parentOff[idx]; k < parentOff[idx + 1]; ++k) {
         auto parentIdx = parentEdges[k];
@@ -17711,7 +17786,10 @@ public:
       for (auto c = slice.begin; c < slice.end; ++c) {
         auto const childIdx = childEdges[c];
         auto childData = build_data(localIndex, childIdx, true,
-                                    subPropsWithImplicitNullable[childIdx]);
+                                    subPropsWithImplicitNullable[childIdx],
+                                    subHasReifiedGeneric[childIdx],
+                                    localIndex.methodFamilies[childIdx],
+                                    missingMethods[childIdx]);
         if (c == slice.begin) {
           // Don't merge with a default Data as this can be destructive for
           // boolean fields.
@@ -17729,12 +17807,19 @@ public:
 
     auto processClass = [&](uint32_t idx) {
       auto data = build_data(localIndex, idx, false,
-                             subPropsWithImplicitNullable[idx]);
+                             subPropsWithImplicitNullable[idx],
+                             subHasReifiedGeneric[idx],
+                             localIndex.methodFamilies[idx],
+                             missingMethods[idx]);
       always_assert(childOff[idx + 1] > childOff[idx]);
 
       auto const processChild = [&](uint32_t c) {
         auto const childIdx = childEdges[c];
-        auto childData = build_data(localIndex, childIdx, true, subPropsWithImplicitNullable[childIdx]);
+        auto childData = build_data(localIndex, childIdx, true,
+                                    subPropsWithImplicitNullable[childIdx],
+                                    subHasReifiedGeneric[childIdx],
+                                    localIndex.methodFamilies[childIdx],
+                                    missingMethods[childIdx]);
         update_data(data, std::move(childData));
       };
 
@@ -18222,23 +18307,46 @@ protected:
     return info;
   }
 
-  // Build the Data for a single class, to be folded into its parents.
+  // hackc sets AttrNoReifiedInit exactly when a class has no parent and
+  // defines its own 86reifiedinit. Flatten overwrites the attr, but HHBBC
+  // never adds or removes 86reifiedinit, so the original value can be
+  // recovered from the class.
+  static bool initial_no_reified_init(const php::Class& cls) {
+    if (cls.parentName) return false;
+    return std::any_of(
+      begin(cls.methods),
+      end(cls.methods),
+      [] (const std::unique_ptr<php::Func>& f) {
+        return f->name == s_86reifiedinit.get();
+      }
+    );
+  }
+
+  // Build the Data for a single class, to be folded into its parents. Shared
+  // by the remote job and local build subclass lists.
   //
   // subtreeComplete: cinfo was already processed (e.g. a child from an earlier
   // round or iteration), so its subtree-wide fields, such as whether any
   // subclass is regular, can be trusted. If false, only the class's own
   // information is used.
-  template <typename Index>
+  template <typename Index, typename CInfo>
   static Data build_data_for_class(Index& index,
-                                   const ClassInfo2* cinfo,
+                                   const CInfo* cinfo,
                                    const php::Class& cls,
                                    bool subtreeComplete,
-                                   const SStringSet& subPropsWithImplicitNullable) {
+                                   const SStringSet& subPropsWithImplicitNullable,
+                                   bool subHasReifiedGeneric,
+                                   const SStringToOneT<FuncFamilyEntry>& methodFamilies,
+                                   const SStringSet& missingMethods) {
+    // The remote job always works on ClassInfo2; the in-process walk takes
+    // ClassInfo.
+    static_assert(std::is_same_v<Index, LocalWalkIndex> ||
+                  std::is_same_v<CInfo, ClassInfo2>);
     Data data;
 
     // Use the method family table to build initial MethInfos (if
     // the ClassInfo hasn't been processed this will be empty).
-    for (auto const& [name, entry] : cinfo->methodFamilies) {
+    for (auto const& [name, entry] : methodFamilies) {
       data.methods.emplace(
         name,
         meth_info_from_func_family_entry(index, entry)
@@ -18253,8 +18361,8 @@ protected:
         // Every method should have a methodFamilies entry. If this
         // method is AttrNoOverride, it shouldn't have a FuncFamily
         // associated with it.
-        auto const it = cinfo->methodFamilies.find(name);
-        always_assert(it != end(cinfo->methodFamilies));
+        auto const it = methodFamilies.find(name);
+        always_assert(it != end(methodFamilies));
 
         if (mte.attrs & AttrNoOverride) {
           always_assert(
@@ -18266,28 +18374,28 @@ protected:
     }
 
     // Create a MethInfo for any missing methods as well.
-    for (auto const name : cinfo->missingMethods) {
+    for (auto const name : missingMethods) {
       assertx(!cinfo->methods.contains(name));
       if (data.methods.contains(name)) continue;
       // The MethInfo will be empty, and be marked as incomplete.
       auto& info = data.methods[name];
       info.complete = false;
-      if (cinfo->isRegularClass) info.regularComplete = false;
+      if (cinfo_is_regular_class(*cinfo, cls)) info.regularComplete = false;
     }
 
     data.hasConstProp = cinfo->subHasConstProp;
-    data.hasReifiedGeneric = cinfo->subHasReifiedGeneric;
+    data.hasReifiedGeneric = subHasReifiedGeneric;
 
     // If this is a mock class, any direct parent of this class
     // should be marked as mocked.
-    if (cinfo->isMockClass) {
+    if (cinfo_is_mock_class(*cinfo, cls)) {
       for (auto const p : cinfo->classGraph.directParents()) {
         data.mockedClasses.emplace(p.name());
       }
     }
     data.isSubMocked = cinfo->isMocked || cinfo->isSubMocked;
 
-    data.hasRegularClass = cinfo->isRegularClass;
+    data.hasRegularClass = cinfo_is_regular_class(*cinfo, cls);
     data.hasRegularClassFull =
       data.hasRegularClass || cinfo->classGraph.mightHaveRegularSubclass();
     if (!data.hasRegularClass && subtreeComplete) {
@@ -18322,29 +18430,38 @@ protected:
       );
     }
 
-    for (auto const& [n, info] : cinfo->propDeclInfo) {
-      auto& decls = data.propDeclInfo[n];
-      decls = info.subDecls;
-      if (info.decl) decls.emplace(info.decl);
-    }
-
     if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
-      // Only AnalysisIndex reads cnsSubInfo, and in-process BuildSubclassLists
-      // never builds one, so only aggregate this information for the remote
-      // job.
+      // Only AnalysisIndex reads cnsSubInfo and propDeclInfo, the in-process
+      // BuildSubclassLists never builds one, so only aggregate this
+      // information for the remote job.
       data.cnsSubInfo = cinfo->cnsSubInfo;
+      // propDeclInfo's subDecls are only used by AnalysisIndex. The local
+      // (in-process) path never uses them.
+      for (auto const& [n, info] : cinfo->propDeclInfo) {
+        auto& decls = data.propDeclInfo[n];
+        decls = info.subDecls;
+        if (info.decl) decls.emplace(info.decl);
+      }
     }
     return data;
   }
 
   // Create a Data representing the single ClassInfo or split with the
-  // name "clsname".
+  // name "clsname". Used by the remote build subclass lists job.
   static Data build_data(LocalIndex& index, SString clsname) {
     static const SStringSet kEmpty;
     // Does this name represent a class?
     if (auto const cinfo = folly::get_default(index.classInfos, clsname)) {
-      return build_data_for_class(index, cinfo, index.cls(cinfo->name),
-                                  index.leafs.contains(clsname), kEmpty);
+      return build_data_for_class(
+        index,
+        cinfo,
+        index.cls(cinfo->name),
+        index.leafs.contains(clsname),
+        kEmpty,
+        cinfo->subHasReifiedGeneric,
+        cinfo->methodFamilies,
+        cinfo->missingMethods
+      );
     }
 
     // It doesn't represent a class. It should represent a
@@ -18362,9 +18479,20 @@ protected:
   }
 
   static Data build_data(LocalWalkIndex& index, uint32_t idx, bool isChild,
-                         const SStringSet& subPropsWithImplicitNullable) {
-    return build_data_for_class(index, index.classInfo(idx), *index.cls(idx),
-                                isChild, subPropsWithImplicitNullable);
+                         const SStringSet& subPropsWithImplicitNullable,
+                         bool subHasReifiedGeneric,
+                         const SStringToOneT<FuncFamilyEntry>& methodFamilies,
+                         const SStringSet& missingMethods) {
+    return build_data_for_class(
+      index,
+      index.classInfo(idx),
+      *index.cls(idx),
+      isChild,
+      subPropsWithImplicitNullable,
+      subHasReifiedGeneric,
+      methodFamilies,
+      missingMethods
+    );
   }
 
   static void update_data(Data& data, Data childData) {
@@ -18904,16 +19032,23 @@ protected:
   }
 
   // Apply a class's aggregated Data to its ClassInfo and php::Class.
-  template <typename Index>
+  template <typename Index, typename CInfo>
   static void publish(Index& index,
-                      ClassInfo2* cinfo,
+                      CInfo* cinfo,
                       php::Class& cls,
-                      Data data) {
+                      Data data,
+                      SStringToOneT<FuncFamilyEntry>& methodFamilies) {
+    // The remote job always works on ClassInfo2; the in-process walk takes
+    // ClassInfo.
+    static_assert(std::is_same_v<Index, LocalWalkIndex> ||
+                  std::is_same_v<CInfo, ClassInfo2>);
     // These are just copied directly from Data.
     cinfo->subHasConstProp = data.hasConstProp;
-    cinfo->subHasReifiedGeneric = data.hasReifiedGeneric;
+    if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
+      cinfo->subHasReifiedGeneric = data.hasReifiedGeneric;
+    }
     // This class is mocked if its on the mocked classes list.
-    cinfo->isMocked = (bool)data.mockedClasses.contains(cinfo->name);
+    cinfo->isMocked = (bool)data.mockedClasses.contains(cinfo_name(*cinfo));
     cinfo->isSubMocked = data.isSubMocked || cinfo->isMocked;
     attribute_setter(cls.attrs, !cinfo->isSubMocked, AttrNoMock);
 
@@ -18930,9 +19065,18 @@ protected:
       attribute_setter(cls.attrs, true, AttrNoOverride);
     }
 
+    // Remote still carries these on ClassInfo2; check that computing them
+    // from the class agrees.
+    if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
+      assertx(initial_no_reified_init(cls) == cinfo->initialNoReifiedInit);
+      assertx(is_regular_class(cls) == cinfo->isRegularClass);
+      assertx(is_mock_class(&cls) == cinfo->isMockClass);
+      assertx((cls.parentName != nullptr) == (cinfo->parent != nullptr));
+    }
+
     assertx(
       IMPLIES(
-        cinfo->initialNoReifiedInit,
+        cinfo_initial_no_reified_init(*cinfo, cls),
         cls.attrs & AttrNoReifiedInit
       )
     );
@@ -18940,23 +19084,25 @@ protected:
     attribute_setter(
       cls.attrs,
       [&] {
-        if (cinfo->initialNoReifiedInit) return true;
-        if (cinfo->parent) return false;
+        if (cinfo_initial_no_reified_init(*cinfo, cls)) return true;
+        if (cinfo_has_parent(*cinfo, cls)) return false;
         if (cls.attrs & AttrInterface) return true;
         return !data.hasReifiedGeneric;
       }(),
       AttrNoReifiedInit
     );
 
-    for (auto const& [n, decls] : data.propDeclInfo) {
-      auto& info = cinfo->propDeclInfo[n];
-      assertx(info.subDecls.empty());
-      // If there's no higher declaration, keep the entry (which we
-      // might have just created), but don't track subclasses any
-      // longer.
-      if (!info.decl) continue;
-      info.subDecls = decls;
-      info.subDecls.erase(info.decl);
+    if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
+      for (auto const& [n, decls] : data.propDeclInfo) {
+        auto& info = cinfo->propDeclInfo[n];
+        assertx(info.subDecls.empty());
+        // If there's no higher declaration, keep the entry (which we
+        // might have just created), but don't track subclasses any
+        // longer.
+        if (!info.decl) continue;
+        info.subDecls = decls;
+        info.subDecls.erase(info.decl);
+      }
     }
 
     if constexpr (!std::is_same_v<Index, LocalWalkIndex>) {
@@ -19002,7 +19148,7 @@ protected:
           // complete so if we did, the method would have been on
           // it). The (single) method must be on nonRegularMeths or
           // nonRegularPrivateMeths.
-          assertx(!cinfo->isRegularClass);
+          assertx(!cinfo_is_regular_class(*cinfo, cls));
           if (info.nonRegularPrivateMeths.empty()) {
             assertx(info.nonRegularMeths.contains(meth));
             return true;
@@ -19035,11 +19181,11 @@ protected:
           // classes. If nonRegularPrivateMethos is empty, this
           // means any possible override is non-regular, so we're
           // good.
-          assertx(!cinfo->isRegularClass);
+          assertx(!cinfo_is_regular_class(*cinfo, cls));
           if (info.nonRegularPrivateMeths.empty()) return true;
           return (bool)info.nonRegularPrivateMeths.contains(meth);
         }
-        if (cinfo->isRegularClass) {
+        if (cinfo_is_regular_class(*cinfo, cls)) {
           // If this class is regular, the method on this class
           // should be marked as regular.
           assertx(info.regularMeths.contains(meth));
@@ -19059,7 +19205,7 @@ protected:
       }
 
       // Keep func attrs in sync
-      if (meth.cls->tsame(cinfo->name)) {
+      if (meth.cls->tsame(cinfo_name(*cinfo))) {
         assertx(meth.idx < cls.methods.size());
         auto& m = cls.methods[meth.idx];
         attribute_setter(
@@ -19069,7 +19215,7 @@ protected:
         );
       }
 
-      auto& entry = cinfo->methodFamilies.at(name);
+      auto& entry = methodFamilies.at(name);
       assertx(
         std::get_if<FuncFamilyEntry::BothSingle>(&entry.m_meths) ||
         std::get_if<FuncFamilyEntry::SingleAndNone>(&entry.m_meths)
@@ -19080,7 +19226,7 @@ protected:
           always_assert(info.complete);
           always_assert(info.regularComplete);
 
-          if (cinfo->isRegularClass ||
+          if (cinfo_is_regular_class(*cinfo, cls) ||
               cinfo->classGraph.mightHaveRegularSubclass()) {
             always_assert(info.regularMeths.size() == 1);
             always_assert(info.regularMeths.contains(meth));
@@ -19104,7 +19250,7 @@ protected:
           }
 
           if (mte.hasPrivateAncestor() &&
-              (cinfo->isRegularClass ||
+              (cinfo_is_regular_class(*cinfo, cls) ||
                cinfo->classGraph.mightHaveRegularSubclass())) {
             always_assert(info.privateAncestor);
           } else {
@@ -19168,7 +19314,7 @@ protected:
       assertx(!is_special_method_name(name));
       auto entry = make_method_family_entry(index, name, std::move(info));
       always_assert(
-        cinfo->methodFamilies.emplace(name, std::move(entry)).second
+        methodFamilies.emplace(name, std::move(entry)).second
       );
     }
 
@@ -19217,7 +19363,7 @@ protected:
       // for it.
       auto data = aggregate_data(index, cinfo->name);
       auto& cls = index.cls(cinfo->name);
-      publish(index, cinfo.get(), cls, std::move(data));
+      publish(index, cinfo.get(), cls, std::move(data), cinfo->methodFamilies);
     }
 
     // Splits just store the data directly. Since this split hasn't
