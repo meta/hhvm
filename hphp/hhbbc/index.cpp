@@ -1575,6 +1575,9 @@ struct ClassGraph {
   void flattenTraitInto(ClassGraph);
   void setCInfo(ClassInfo&);
   void setRegOnlyEquivs() const;
+  // Same as calling setRegOnlyEquivs on each ClassInfo's graph, but
+  // calculates the equivalents in parallel.
+  static void setRegOnlyEquivs(const std::vector<std::unique_ptr<ClassInfo>>&);
   void finalizeParents();
   void reset();
 
@@ -4690,6 +4693,33 @@ struct ClassInfo {
    */
   bool hasReifiedParent{false};
 };
+
+void ClassGraph::setRegOnlyEquivs(
+  const std::vector<std::unique_ptr<ClassInfo>>& cinfos
+) {
+  assertx(!table().locking);
+  auto const equivs = parallel::map(
+    cinfos,
+    [] (const std::unique_ptr<ClassInfo>& cinfo) -> std::pair<Node*, Node*> {
+      auto const n = cinfo->classGraph.this_;
+      assertx(n);
+      assertx(!n->isMissing());
+      if (n->isRegular() || n->isConservative()) return {nullptr, nullptr};
+      assertx(n->hasCompleteChildren());
+      auto const equiv = calcRegOnlyEquiv(*n, calcSubclassOf(*n, false));
+      if (!equiv || equiv == n || findParent(*equiv, *n)) {
+        return {nullptr, nullptr};
+      }
+      return {n, equiv};
+    }
+  );
+  // The table isn't safe to insert into concurrently.
+  for (auto const [n, equiv] : equivs) {
+    if (!n) continue;
+    auto const [it, s] = table().regOnlyEquivs.emplace(n, equiv);
+    always_assert(s || it->second == equiv);
+  }
+}
 
 /*
  * Known information about an instantiable class.
@@ -8024,6 +8054,58 @@ void compute_iface_vtables(IndexData& index,
   for (auto& [cls, slot] : index.ifaceSlotMap) {
     slot = slotsPermute[slot];
   }
+}
+
+// What the flatten jobs record for compute_iface_vtables, but from the local
+// Index's complete class graph.
+std::vector<InterfaceConflicts> local_interface_conflicts(
+  const IndexData& index
+) {
+  trace_time tracer{"local interface conflicts", index.sample};
+  tracer.ignore_client_stats();
+
+  auto const classInterfaces = parallel::map(
+    index.allClassInfos,
+    [] (const std::unique_ptr<ClassInfo>& cinfo) {
+      std::vector<SString> names;
+      if (cinfo->cls->attrs &
+          (AttrInterface | AttrTrait | AttrEnum | AttrEnumClass)) {
+        return names;
+      }
+      for (auto const i : cinfo->classGraph.interfaces()) {
+        names.emplace_back(i.name());
+      }
+      return names;
+    }
+  );
+
+  std::vector<InterfaceConflicts> out;
+  TSStringToOneT<size_t> ifaceIdx;
+  std::vector<std::vector<uint32_t>> implementers;
+  for (uint32_t c = 0; c < classInterfaces.size(); ++c) {
+    for (auto const name : classInterfaces[c]) {
+      auto const [it, emplaced] = ifaceIdx.emplace(name, out.size());
+      if (emplaced) {
+        out.emplace_back().name = name;
+        implementers.emplace_back();
+      }
+      implementers[it->second].emplace_back(c);
+    }
+  }
+
+  parallel::for_each(
+    out,
+    [&] (InterfaceConflicts& iface) {
+      auto const& classes = implementers[ifaceIdx.at(iface.name)];
+      iface.usage = classes.size();
+      for (auto const c : classes) {
+        for (auto const other : classInterfaces[c]) {
+          if (other != iface.name) iface.conflicts.emplace(other);
+        }
+      }
+    }
+  );
+  return out;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -20451,6 +20533,36 @@ struct InitTypesJob {
     );
   }
 
+  // Like run, but over every class and func of the local Index at once.
+  // Regular classes need no pruning of their method families here, since
+  // convert_method_families never gives them expansion entries.
+  static void process_local(IndexData& index) {
+    ClassGraph::setRegOnlyEquivs(index.allClassInfos);
+
+    parallel::for_each(
+      index.allClassInfos,
+      [&] (std::unique_ptr<ClassInfo>& cinfo) {
+        auto& cls = *index.classes.at(cinfo->cls->name);
+        unresolve_missing(index, cls);
+        set_bad_initial_prop_values(index, cls, *cinfo);
+        for (auto const& func : cls.methods) {
+          auto const finfo = func_info(index, func.get());
+          assertx(finfo->returnTy.is(BInitCell));
+          finfo->returnTy = initial_return_type(index, *func);
+        }
+      }
+    );
+    parallel::for_each(
+      index.program->funcs,
+      [&] (std::unique_ptr<php::Func>& func) {
+        unresolve_missing(index, *func);
+        auto const finfo = func_info(index, func.get());
+        assertx(finfo->returnTy.is(BInitCell));
+        finfo->returnTy = initial_return_type(index, *func);
+      }
+    );
+  }
+
 private:
 
   struct LocalIndex {
@@ -20459,10 +20571,24 @@ private:
     FSStringToOneT<FuncInfo2*> funcInfos;
   };
 
-  static void unresolve_missing(const LocalIndex& index, TypeConstraint& tc) {
+  static ClassInfo2* find_cinfo(const LocalIndex& index, SString name) {
+    return folly::get_default(index.classInfos, name);
+  }
+  static ClassInfo* find_cinfo(const IndexData& index, SString name) {
+    return folly::get_default(index.classInfo, name);
+  }
+  static php::Class* find_cls(const LocalIndex& index, SString name) {
+    return folly::get_default(index.classes, name);
+  }
+  static php::Class* find_cls(const IndexData& index, SString name) {
+    return folly::get_default(index.classes, name);
+  }
+
+  template <typename I>
+  static void unresolve_missing(const I& index, TypeConstraint& tc) {
     if (!tc.isSubObject()) return;
     auto const name = tc.clsName();
-    if (index.classInfos.contains(name)) return;
+    if (find_cinfo(index, name)) return;
     FTRACE(
       4, "Unresolving type-constraint for '{}' because it does not exist\n",
       name
@@ -20470,7 +20596,8 @@ private:
     tc.unresolve();
   }
 
-  static void unresolve_missing(const LocalIndex& index, php::Func& func) {
+  template <typename I>
+  static void unresolve_missing(const I& index, php::Func& func) {
     auto const UNUSED bump = trace_bump(func, Trace::hhbbc_index);
     for (auto& p : func.params) {
       p.typeConstraints.forEachMutable([&](TypeConstraint& tc) {
@@ -20483,7 +20610,8 @@ private:
     });
   }
 
-  static void unresolve_missing(const LocalIndex& index, php::Class& cls) {
+  template <typename I>
+  static void unresolve_missing(const I& index, php::Class& cls) {
     auto const UNUSED bump = trace_bump(cls, Trace::hhbbc_index);
     if (cls.attrs & AttrEnum) unresolve_missing(index, cls.enumBaseTy);
     for (auto& meth : cls.methods) unresolve_missing(index, *meth);
@@ -20494,49 +20622,55 @@ private:
     }
   }
 
-  static Type initial_return_type(const LocalIndex& index,
-                                  const php::Func& f) {
-    auto const UNUSED bump = trace_bump(f, Trace::hhbbc_index);
-
-    auto const ensure = [&] (res::Class c) {
-      auto const onFunc = [&] (SString n) {
-        auto const finfo = folly::get_default(index.funcInfos, n);
-        always_assert(finfo);
-        if (!finfo->auxClassGraphs) {
-          finfo->auxClassGraphs = std::make_unique<AuxClassGraphs>();
-        }
-        finfo->auxClassGraphs->withChildren.emplace(c.graph());
-      };
-
-      auto const onCls = [&] (SString n) {
-        auto const cinfo = folly::get_default(index.classInfos, n);
-        always_assert(cinfo);
-        if (cinfo->classGraph == c.graph()) return;
-        cinfo->auxClassGraphs.withChildren.emplace(c.graph());
-      };
-
-      if (f.cls) {
-        auto const cls = folly::get_default(index.classes, f.cls->name);
-        always_assert(cls);
-        if (cls->closureContextCls) {
-          onCls(cls->closureContextCls);
-        } else if (cls->closureDeclFunc) {
-          onFunc(cls->closureDeclFunc);
-        } else {
-          onCls(f.cls->name);
-        }
-      } else {
-        onFunc(f.name);
+  // The jobs only have the class graphs they're given, so record the ones the
+  // return type needs.
+  static void ensure_aux_graph(const LocalIndex& index,
+                               const php::Func& f,
+                               res::Class c) {
+    auto const onFunc = [&] (SString n) {
+      auto const finfo = folly::get_default(index.funcInfos, n);
+      always_assert(finfo);
+      if (!finfo->auxClassGraphs) {
+        finfo->auxClassGraphs = std::make_unique<AuxClassGraphs>();
       }
+      finfo->auxClassGraphs->withChildren.emplace(c.graph());
     };
+
+    auto const onCls = [&] (SString n) {
+      auto const cinfo = folly::get_default(index.classInfos, n);
+      always_assert(cinfo);
+      if (cinfo->classGraph == c.graph()) return;
+      cinfo->auxClassGraphs.withChildren.emplace(c.graph());
+    };
+
+    if (f.cls) {
+      auto const cls = folly::get_default(index.classes, f.cls->name);
+      always_assert(cls);
+      if (cls->closureContextCls) {
+        onCls(cls->closureContextCls);
+      } else if (cls->closureDeclFunc) {
+        onFunc(cls->closureDeclFunc);
+      } else {
+        onCls(f.cls->name);
+      }
+    } else {
+      onFunc(f.name);
+    }
+  }
+
+  template <typename I>
+  static Type initial_return_type(const I& index, const php::Func& f) {
+    auto const UNUSED bump = trace_bump(f, Trace::hhbbc_index);
 
     auto ty = return_type_from_constraints(
       f,
       [&] (SString name) -> Optional<res::Class> {
-        if (auto const ci = folly::get_default(index.classInfos, name)) {
+        if (auto const ci = find_cinfo(index, name)) {
           auto const c = res::Class::get(*ci);
           assertx(c.isComplete());
-          ensure(c);
+          if constexpr (std::is_same_v<I, LocalIndex>) {
+            ensure_aux_graph(index, f, c);
+          }
           return c;
         }
         return std::nullopt;
@@ -20545,7 +20679,7 @@ private:
         if (!f.cls) return std::nullopt;
         auto const& cls = [&] () -> const php::Class& {
           if (!f.cls->closureContextCls) return *f.cls;
-          auto const c = folly::get_default(index.classes, f.cls->closureContextCls);
+          auto const c = find_cls(index, f.cls->closureContextCls);
           always_assert_flog(
             c,
             "When processing return-type for {}, "
@@ -20562,12 +20696,17 @@ private:
       }
     );
     FTRACE(3, "Initial return type for {}: {}\n", func_fullname(f), show(ty));
-    return serialize_classes(std::move(ty));
+    if constexpr (std::is_same_v<I, LocalIndex>) {
+      return serialize_classes(std::move(ty));
+    } else {
+      return ty;
+    }
   }
 
-  static void set_bad_initial_prop_values(const LocalIndex& index,
+  template <typename I, typename CI>
+  static void set_bad_initial_prop_values(const I& index,
                                           php::Class& cls,
-                                          ClassInfo2& cinfo) {
+                                          CI& cinfo) {
     Trace::Bump _{
       Trace::hhbbc_index, kSystemLibBump, is_systemlib_part(cls.unit)
     };
@@ -20602,7 +20741,7 @@ private:
             tc,
             initial,
             [&] (SString name) -> Optional<res::Class> {
-              if (auto const ci = folly::get_default(index.classInfos, name)) {
+              if (auto const ci = find_cinfo(index, name)) {
                 auto const c = res::Class::get(*ci);
                 assertx(c.isComplete());
                 return c;
@@ -20612,8 +20751,7 @@ private:
             [&] () -> Optional<Type> {
               auto const& ctx = [&] () -> const php::Class& {
                 if (!cls.closureContextCls) return cls;
-                auto const c =
-                  folly::get_default(index.classes, cls.closureContextCls);
+                auto const c = find_cls(index, cls.closureContextCls);
                 always_assert_flog(
                   c,
                   "When processing bad initial prop values for {}, "
@@ -21222,6 +21360,19 @@ void init_types(IndexData& index, InitTypesMetadata meta) {
   );
 
   coro::blockingWait(coro::collectAllRange(std::move(tasks)));
+}
+
+// The local Index's init_types. Flattening already did the unit fixups, and
+// building subclass lists already made the name-only func families.
+void init_types_local(IndexData& index) {
+  trace_time tracer{"init types local", index.sample};
+  tracer.ignore_client_stats();
+
+  auto oldLogLevel = Cfg::Eval::LogTsameCollisions;
+  Cfg::Eval::LogTsameCollisions = 0;
+  SCOPE_EXIT { Cfg::Eval::LogTsameCollisions = oldLogLevel; };
+
+  InitTypesJob::process_local(index);
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -24031,6 +24182,8 @@ Index::Index(php::Program program,
   auto output = flatten_classes_local(*m_data);
   if (flattenOutput) *flattenOutput = output;
   build_subclass_lists_local(*m_data, std::move(output.missingMethods));
+  init_types_local(*m_data);
+  compute_iface_vtables(*m_data, local_interface_conflicts(*m_data));
 }
 
 // Defined here so IndexData is a complete type for the unique_ptr
