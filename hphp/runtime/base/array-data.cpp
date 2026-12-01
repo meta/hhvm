@@ -73,13 +73,15 @@ size_t hashArrayPortion(const ArrayData* arr) {
       switch (v.m_type) {
         case KindOfNull:
           break;
-        case KindOfBoolean:
-        case KindOfInt64:
-        case KindOfDouble:
         case KindOfString:
         case KindOfVec:
         case KindOfDict:
         case KindOfKeyset:
+          assertx(!v.m_data.pcnt->isRefCounted());
+          [[fallthrough]];
+        case KindOfBoolean:
+        case KindOfInt64:
+        case KindOfDouble:
         case KindOfEnumClassLabel:
           hash = folly::hash::hash_combine(hash, v.m_data.num);
           break;

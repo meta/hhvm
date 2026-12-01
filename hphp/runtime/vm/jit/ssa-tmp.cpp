@@ -93,10 +93,12 @@ Variant SSATmp::variantVal() const {
     case KindOfDouble:
       return dblVal();
     case KindOfString:
+      assertx(!strVal()->isRefCounted());
       return Variant{strVal(), Variant::PersistentStrInit{}};
     case KindOfVec:
     case KindOfDict:
     case KindOfKeyset:
+      assertx(!arrLikeVal()->isRefCounted());
       return Variant{arrLikeVal(), dt, Variant::PersistentArrInit{}};
     case KindOfClass:
       return Variant{const_cast<Class*>(clsVal())};

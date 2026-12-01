@@ -163,7 +163,6 @@ void TypedValue::serde(BlobDecoder& decoder,
       decoder(s, makeStatic);
       assertx(s);
       assertx(IMPLIES(makeStatic, s->isStatic()));
-      if (!makeStatic) m_type = KindOfString;
       m_data.pstr = const_cast<StringData*>(s);
       break;
     }
@@ -173,7 +172,6 @@ void TypedValue::serde(BlobDecoder& decoder,
       decoder(a, makeStatic);
       assertx(a && a->isVecType());
       assertx(IMPLIES(makeStatic, a->isStatic()));
-      if (!makeStatic) m_type = KindOfVec;
       m_data.parr = const_cast<ArrayData*>(a);
       break;
     }
@@ -183,7 +181,6 @@ void TypedValue::serde(BlobDecoder& decoder,
       decoder(a, makeStatic);
       assertx(a && a->isKeysetType());
       assertx(IMPLIES(makeStatic, a->isStatic()));
-      if (!makeStatic) m_type = KindOfKeyset;
       m_data.parr = const_cast<ArrayData*>(a);
       break;
     }
@@ -193,7 +190,6 @@ void TypedValue::serde(BlobDecoder& decoder,
       decoder(a, makeStatic);
       assertx(a && a->isDictType());
       assertx(IMPLIES(makeStatic, a->isStatic()));
-      if (!makeStatic) m_type = KindOfDict;
       m_data.parr = const_cast<ArrayData*>(a);
       break;
     }
