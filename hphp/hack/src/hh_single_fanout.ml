@@ -212,7 +212,7 @@ let compute_fanout_and_resolve_deps
     (ctx : Provider_context.t)
     (options : options)
     files_with_changes
-    (errors : Diagnostics.t)
+    (diagnostics : Diagnostics.t)
     (old_naming_table, old_symbols_to_files)
     (new_naming_table, new_symbols_to_files)
     (dep_to_symbol_map : _ Typing_deps.Dep.variant Typing_deps.DepMap.t) :
@@ -262,21 +262,21 @@ let compute_fanout_and_resolve_deps
      * does not need recheck. *)
     get_files_for_symbols to_recheck_symbols new_symbols_to_files
   in
-  let to_recheck_files_due_to_errors =
+  let to_recheck_files_due_to_diagnostics =
     let files_to_recheck_if_errors =
       get_files_for_symbols to_recheck_if_errors_symbols old_symbols_to_files
     in
-    let files_with_errors = Diagnostics.get_failed_files errors in
-    Relative_path.Set.inter files_to_recheck_if_errors files_with_errors
+    let files_with_diagnostics = Diagnostics.get_failed_files diagnostics in
+    Relative_path.Set.inter files_to_recheck_if_errors files_with_diagnostics
     |> Server_incremental.add_files_with_stale_errors
          ctx
          ~reparsed:files_with_changes
-         errors
+         diagnostics
   in
   let fanout =
-    Relative_path.Set.union to_recheck to_recheck_files_due_to_errors
+    Relative_path.Set.union to_recheck to_recheck_files_due_to_diagnostics
   in
-  print_fanout (to_recheck_symbols, to_recheck_files_due_to_errors);
+  print_fanout (to_recheck_symbols, to_recheck_files_due_to_diagnostics);
   fanout
 
 module FileSystem = struct
@@ -407,16 +407,16 @@ let make_naming_table
 (** Type check given files. Create the dependency graph as a side effect. *)
 let type_check_make_depgraph ctx options (files : Relative_path.Set.t) :
     Diagnostics.t =
-  let errors =
+  let diagnostics =
     Relative_path.Set.fold
       files
       ~init:Diagnostics.empty
-      ~f:(fun file errors_acc ->
+      ~f:(fun file diagnostics_acc ->
         let full_ast = Ast_provider.get_ast ctx file ~full:true in
-        let (errors, _tasts) =
+        let (diagnostics, _tasts) =
           Typing_check_job.calc_errors_and_tast ctx file ~full_ast
         in
-        Diagnostics.merge errors_acc errors)
+        Diagnostics.merge diagnostics_acc diagnostics)
   in
   if options.debug then (
     Printf.printf "DEPENDENCY GRAPH:\n";
@@ -427,13 +427,13 @@ let type_check_make_depgraph ctx options (files : Relative_path.Set.t) :
   commit_dep_edges ();
   if options.show_errors then (
     Printf.printf "Errors in checked files:\n";
-    match Diagnostics.get_sorted_diagnostic_list errors with
+    match Diagnostics.get_sorted_diagnostic_list diagnostics with
     | [] -> Printf.printf "No errors\n"
-    | errors ->
-      Diagnostics.convert_errors_to_string ~include_filename:true errors
+    | diagnostics ->
+      Diagnostics.convert_errors_to_string ~include_filename:true diagnostics
       |> List.iter ~f:(fun error -> Printf.printf "%s\n" error)
   );
-  errors
+  diagnostics
 
 (** Build the naming table and typecheck the base file to create the depgraph.
   Only the naming table is returned. The reverse naming table and depgraph are
@@ -443,8 +443,8 @@ let process_pre_changes ctx options (files : Relative_path.Set.t) :
   (* TODO builtins and hhi stuff *)
   let defs_per_file = parse_defs ctx files in
   let naming_table = make_naming_table ctx options defs_per_file in
-  let errors = type_check_make_depgraph ctx options files in
-  (errors, naming_table)
+  let diagnostics = type_check_make_depgraph ctx options files in
+  (diagnostics, naming_table)
 
 (** Process changed files and return the list of files with changes:
   - make those files available to the typecheck via the file provider
@@ -483,12 +483,12 @@ let go (test_file : string) options =
   let files =
     FileSystem.provide_files_before base |> Relative_path.Set.of_list
   in
-  let (errors, naming_table) = process_pre_changes ctx options files in
-  let (_end_repo, _end_naming_table, _errors) =
+  let (diagnostics, naming_table) = process_pre_changes ctx options files in
+  let (_end_repo, _end_naming_table, _diagnostics) =
     List.fold
       changes
-      ~init:(base, naming_table, errors)
-      ~f:(fun (repo, naming_table, errors) repo_change ->
+      ~init:(base, naming_table, diagnostics)
+      ~f:(fun (repo, naming_table, diagnostics) repo_change ->
         if options.debug then Printf.printf "Applying repo change\n";
         let (repo, deleted) =
           Multifile.States.apply_repo_change repo repo_change
@@ -511,13 +511,13 @@ let go (test_file : string) options =
             ctx
             options
             files_with_changes
-            errors
+            diagnostics
             naming_table
             new_naming_table
             dep_to_symbol_map
         in
-        let errors = type_check_make_depgraph ctx options fanout in
-        (repo, new_naming_table, errors))
+        let diagnostics = type_check_make_depgraph ctx options fanout in
+        (repo, new_naming_table, diagnostics))
   in
   ()
 
