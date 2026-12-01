@@ -1215,7 +1215,8 @@ let test_check_connect_failure () : bool Lwt.t =
   in
   Lwt.return_true
 
-let assert_errors ~expected ~(actual : Diagnostics.finalized_diagnostic list) =
+let assert_diagnostics
+    ~expected ~(actual : Diagnostics.finalized_diagnostic list) =
   let expected = List.sort expected ~compare:compare_simple_diagnostic in
   let actual =
     List.fold actual ~init:[] ~f:(fun acc err ->
@@ -1248,7 +1249,7 @@ let test_filter_warnings () : bool =
         Filter_diagnostics.Ignored_files (Str.regexp "abc");
       ]
   in
-  let errors =
+  let diagnostics =
     make_diagnostics
       [
         (12001, "a", "SketchyEquality in non-ignored file. Show");
@@ -1261,7 +1262,7 @@ let test_filter_warnings () : bool =
       ]
     |> Diagnostics.sort_and_finalize
   in
-  let actual = Filter_diagnostics.filter error_filter errors in
+  let actual = Filter_diagnostics.filter error_filter diagnostics in
   let expected =
     [
       (12001, "a", "SketchyEquality in non-ignored file. Show");
@@ -1269,7 +1270,7 @@ let test_filter_warnings () : bool =
       (4110, "gen/", "non-warning in generated file. Show");
     ]
   in
-  assert_errors ~expected ~actual;
+  assert_diagnostics ~expected ~actual;
   true
 
 let test_filter_warnings_generated () : bool =
@@ -1283,7 +1284,7 @@ let test_filter_warnings_generated () : bool =
         Filter_diagnostics.Generated_files_on;
       ]
   in
-  let errors =
+  let diagnostics =
     make_diagnostics
       [
         (12001, "defgh", "warning in ignored file. Hide");
@@ -1296,7 +1297,7 @@ let test_filter_warnings_generated () : bool =
       ]
     |> Diagnostics.sort_and_finalize
   in
-  let actual = Filter_diagnostics.filter error_filter errors in
+  let actual = Filter_diagnostics.filter error_filter diagnostics in
   let expected =
     [
       (12004, "abcd", "unrelated. show");
@@ -1304,7 +1305,7 @@ let test_filter_warnings_generated () : bool =
       (12004, "gen/", "warning in generated file with -Wgenerated. Show");
     ]
   in
-  assert_errors ~expected ~actual;
+  assert_diagnostics ~expected ~actual;
   true
 
 let test_client_connect_server_exit_should_abort () =

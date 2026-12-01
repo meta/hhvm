@@ -9,17 +9,18 @@
 open Hh_prelude
 open Asserter
 
-let show_errors
-    (errors : (Diagnostics.finalized_diagnostic * int) list Relative_path.Map.t)
-    : string =
+let show_diagnostics
+    (diagnostics :
+      (Diagnostics.finalized_diagnostic * int) list Relative_path.Map.t) :
+    string =
   let counts =
-    errors
+    diagnostics
     |> Relative_path.Map.bindings
-    |> List.map ~f:(fun (path, errors) ->
+    |> List.map ~f:(fun (path, diagnostics) ->
            Printf.sprintf
              "%s=%d"
              (Relative_path.suffix path)
-             (List.length errors))
+             (List.length diagnostics))
     |> String.concat ~sep:","
   in
   Printf.sprintf "Errors [%s]" counts
@@ -32,7 +33,8 @@ let show_read_result = function
       msg
   | Server_progress.ErrorsRead.RItem item ->
     (match item with
-    | Server_progress.Errors { errors; timestamp = _ } -> show_errors errors
+    | Server_progress.Errors { errors; timestamp = _ } ->
+      show_diagnostics errors
     | Server_progress.Telemetry telemetry ->
       let key =
         match Telemetry.to_yojson telemetry with
