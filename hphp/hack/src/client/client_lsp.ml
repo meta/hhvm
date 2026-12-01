@@ -3615,7 +3615,7 @@ let handle_errors_file_item
       Relative_path.Map.fold
         errors
         ~init:lenv.Run_env.uris_with_standalone_diagnostics
-        ~f:(fun path file_errors acc ->
+        ~f:(fun path file_diagnostics acc ->
           let path = Relative_path.to_absolute path in
           let uri = path_string_to_lsp_uri path ~default_path:path in
           if UriSet.mem uri lenv.Run_env.uris_with_unsaved_changes then
@@ -3626,16 +3626,18 @@ let handle_errors_file_item
               when Float.(existing_timestamp > start_time) ->
               acc
             | _ ->
-              let file_errors =
-                Filter_diagnostics.filter_with_hash error_filter file_errors
+              let file_diagnostics =
+                Filter_diagnostics.filter_with_hash
+                  error_filter
+                  file_diagnostics
               in
               (* We do not precompute additional diagnostic information (like
-                 where to display additional LSP visual hints) for errors
+                 where to display additional LSP visual hints) for diagnostics
                  received from the server. They will in general only be received
                  for closed files anyways. *)
               let diagnostics =
                 List.map
-                  file_errors
+                  file_diagnostics
                   ~f:
                     Client_ide_message
                     .diagnostic_of_finalized_error_without_related_hints
