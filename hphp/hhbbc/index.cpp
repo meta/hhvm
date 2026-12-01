@@ -17007,6 +17007,46 @@ struct BuildSubclassListJob {
       // Whether any of the methods has a private ancestor.
       bool privateAncestor{false};
 
+      // "Promote" each of o's MethRefs if it's in a superior status
+      // there, and combine the StaticInfos. The flags are left to the
+      // caller.
+      void merge(MethInfo&& o) {
+        for (auto const& meth : o.regularMeths) {
+          if (regularMeths.contains(meth)) continue;
+          regularMeths.emplace(meth);
+          nonRegularPrivateMeths.erase(meth);
+          nonRegularMeths.erase(meth);
+        }
+        for (auto const& meth : o.nonRegularPrivateMeths) {
+          if (regularMeths.contains(meth) ||
+              nonRegularPrivateMeths.contains(meth)) {
+            continue;
+          }
+          nonRegularPrivateMeths.emplace(meth);
+          nonRegularMeths.erase(meth);
+        }
+        for (auto const& meth : o.nonRegularMeths) {
+          if (regularMeths.contains(meth) ||
+              nonRegularPrivateMeths.contains(meth) ||
+              nonRegularMeths.contains(meth)) {
+            continue;
+          }
+          nonRegularMeths.emplace(meth);
+        }
+
+        auto const mergeStatic = [] (Optional<FuncFamily2::StaticInfo>& dst,
+                                     Optional<FuncFamily2::StaticInfo>& src) {
+          if (!src) return;
+          if (!dst) {
+            dst = std::move(*src);
+          } else {
+            *dst |= *src;
+          }
+        };
+        mergeStatic(allStatic, o.allStatic);
+        mergeStatic(regularStatic, o.regularStatic);
+      }
+
       template <typename SerDe> void serde(SerDe& sd) {
         sd(regularMeths, std::less<MethRef>{})
           (nonRegularPrivateMeths, std::less<MethRef>{})
@@ -17988,50 +18028,10 @@ protected:
                               SString name) {
       auto const it = cinfo->methodFamilies.find(name);
       always_assert(it != end(cinfo->methodFamilies));
-      auto entryInfo = meth_info_from_func_family_entry(index, it->second);
-
       auto& info = infos[name];
       info.complete = false;
       info.regularComplete = false;
-
-      for (auto const& meth : entryInfo.regularMeths) {
-        if (info.regularMeths.contains(meth)) continue;
-        info.regularMeths.emplace(meth);
-        info.nonRegularPrivateMeths.erase(meth);
-        info.nonRegularMeths.erase(meth);
-      }
-      for (auto const& meth : entryInfo.nonRegularPrivateMeths) {
-        if (info.regularMeths.contains(meth) ||
-            info.nonRegularPrivateMeths.contains(meth)) {
-          continue;
-        }
-        info.nonRegularPrivateMeths.emplace(meth);
-        info.nonRegularMeths.erase(meth);
-      }
-      for (auto const& meth : entryInfo.nonRegularMeths) {
-        if (info.regularMeths.contains(meth) ||
-            info.nonRegularPrivateMeths.contains(meth) ||
-            info.nonRegularMeths.contains(meth)) {
-          continue;
-        }
-        info.nonRegularMeths.emplace(meth);
-      }
-
-      // Merge any StaticInfo entries we have for this method.
-      if (entryInfo.allStatic) {
-        if (!info.allStatic) {
-          info.allStatic = std::move(*entryInfo.allStatic);
-        } else {
-          *info.allStatic |= *entryInfo.allStatic;
-        }
-      }
-      if (entryInfo.regularStatic) {
-        if (!info.regularStatic) {
-          info.regularStatic = std::move(*entryInfo.regularStatic);
-        } else {
-          *info.regularStatic |= *entryInfo.regularStatic;
-        }
-      }
+      info.merge(meth_info_from_func_family_entry(index, it->second));
     };
 
     // First process the roots. These methods might be overridden or
@@ -18505,31 +18505,7 @@ protected:
 
         if (auto const childInfo =
             folly::get_ptr(childData.methods, name)) {
-          // There's a MethInfo with that name in the
-          // child. "Promote" the MethRefs if they're in a superior
-          // status in the child.
-          for (auto const& meth : childInfo->regularMeths) {
-            if (info.regularMeths.contains(meth)) continue;
-            info.regularMeths.emplace(meth);
-            info.nonRegularPrivateMeths.erase(meth);
-            info.nonRegularMeths.erase(meth);
-          }
-          for (auto const& meth : childInfo->nonRegularPrivateMeths) {
-            if (info.regularMeths.contains(meth) ||
-                info.nonRegularPrivateMeths.contains(meth)) {
-              continue;
-            }
-            info.nonRegularPrivateMeths.emplace(meth);
-            info.nonRegularMeths.erase(meth);
-          }
-          for (auto const& meth : childInfo->nonRegularMeths) {
-            if (info.regularMeths.contains(meth) ||
-                info.nonRegularPrivateMeths.contains(meth) ||
-                info.nonRegularMeths.contains(meth)) {
-              continue;
-            }
-            info.nonRegularMeths.emplace(meth);
-          }
+          // There's a MethInfo with that name in the child.
           info.complete &= childInfo->complete;
           if (childData.hasRegularClassFull) {
             info.regularComplete &= childInfo->regularComplete;
@@ -18538,22 +18514,7 @@ protected:
             assertx(childInfo->regularComplete);
             assertx(!childInfo->privateAncestor);
           }
-
-          if (childInfo->allStatic) {
-            if (!info.allStatic) {
-              info.allStatic = std::move(*childInfo->allStatic);
-            } else {
-              *info.allStatic |= *childInfo->allStatic;
-            }
-          }
-          if (childInfo->regularStatic) {
-            if (!info.regularStatic) {
-              info.regularStatic = std::move(*childInfo->regularStatic);
-            } else {
-              *info.regularStatic |= *childInfo->regularStatic;
-            }
-          }
-
+          info.merge(std::move(*childInfo));
           return false;
         }
 
@@ -20749,44 +20710,7 @@ struct AggregateNameOnlyJob: public BuildSubclassListJob {
       info.regularComplete = false;
 
       for (auto const& entry : entries) {
-        auto entryInfo = meth_info_from_func_family_entry(index, entry);
-        for (auto const& meth : entryInfo.regularMeths) {
-          if (info.regularMeths.contains(meth)) continue;
-          info.regularMeths.emplace(meth);
-          info.nonRegularPrivateMeths.erase(meth);
-          info.nonRegularMeths.erase(meth);
-        }
-        for (auto const& meth : entryInfo.nonRegularPrivateMeths) {
-          if (info.regularMeths.contains(meth) ||
-              info.nonRegularPrivateMeths.contains(meth)) {
-            continue;
-          }
-          info.nonRegularPrivateMeths.emplace(meth);
-          info.nonRegularMeths.erase(meth);
-        }
-        for (auto const& meth : entryInfo.nonRegularMeths) {
-          if (info.regularMeths.contains(meth) ||
-              info.nonRegularPrivateMeths.contains(meth) ||
-              info.nonRegularMeths.contains(meth)) {
-            continue;
-          }
-          info.nonRegularMeths.emplace(meth);
-        }
-
-        if (entryInfo.allStatic) {
-          if (!info.allStatic) {
-            info.allStatic = std::move(*entryInfo.allStatic);
-          } else {
-            *info.allStatic |= *entryInfo.allStatic;
-          }
-        }
-        if (entryInfo.regularStatic) {
-          if (!info.regularStatic) {
-            info.regularStatic = std::move(*entryInfo.regularStatic);
-          } else {
-            *info.regularStatic |= *entryInfo.regularStatic;
-          }
-        }
+        info.merge(meth_info_from_func_family_entry(index, entry));
       }
 
       meta.nameOnly.emplace_back(
