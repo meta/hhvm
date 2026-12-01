@@ -800,8 +800,11 @@ let print_elapsed fn desc ~start_time =
     elapsed_ms
 
 let check_file
-    ctx (errors : Diagnostics.t) files_info ~profile_type_check_multi ~memtrace
-    : Diagnostics.t =
+    ctx
+    (diagnostics : Diagnostics.t)
+    files_info
+    ~profile_type_check_multi
+    ~memtrace : Diagnostics.t =
   let profiling = Option.is_some profile_type_check_multi in
   if profiling then
     Relative_path.Map.iter files_info ~f:(fun fn (_fileinfo : File_info.t) ->
@@ -828,28 +831,28 @@ let check_file
     (result, timings)
   in
   let rec go n timings : Diagnostics.t * _ =
-    let (errors, timings) =
+    let (diagnostics, timings) =
       Relative_path.Map.fold
         files_info
-        ~f:(fun fn _fileinfo (errors, timings) ->
+        ~f:(fun fn _fileinfo (diagnostics, timings) ->
           let full_ast = Ast_provider.get_ast ctx fn ~full:true in
-          let ((new_errors, _tast), timings) =
+          let ((new_diagnostics, _tast), timings) =
             add_timing fn timings
             @@ lazy (Typing_check_job.calc_errors_and_tast ctx fn ~full_ast)
           in
-          (Diagnostics.merge errors new_errors, timings))
-        ~init:(errors, timings)
+          (Diagnostics.merge diagnostics new_diagnostics, timings))
+        ~init:(diagnostics, timings)
     in
     if n > 1 then
       go (n - 1) timings
     else
-      (errors, timings)
+      (diagnostics, timings)
   in
   let n_of_times_to_typecheck =
     max 1 (Option.value ~default:1 profile_type_check_multi)
   in
   let timings = Relative_path.Map.empty in
-  let (errors, timings) = go n_of_times_to_typecheck timings in
+  let (diagnostics, timings) = go n_of_times_to_typecheck timings in
   let print_elapsed_cpu_time fn samples =
     let mean = mean samples in
     Printf.printf
@@ -861,7 +864,7 @@ let check_file
   in
   if profiling then Relative_path.Map.iter timings ~f:print_elapsed_cpu_time;
   Option.iter tracer ~f:Memtrace.stop_tracing;
-  errors
+  diagnostics
 
 let create_nasts ctx files_info =
   let build_nast fn _ =
@@ -875,7 +878,7 @@ let create_nasts ctx files_info =
   Relative_path.Map.mapi ~f:build_nast files_info
 
 (** This is an almost-pure function which returns what we get out of parsing.
-The only side-effect it has is on the global errors list and the AST provider. *)
+The only side-effect it has is on the global diagnostics list and the AST provider. *)
 let parse_and_name ctx files_contents =
   Relative_path.Map.mapi files_contents ~f:(fun fn contents ->
       (* Get parse errors. *)
@@ -899,10 +902,10 @@ let parse_and_name ctx files_contents =
       | None -> failwith "no file contents"
       | Some decls -> Direct_decl_utils.decls_to_fileinfo fn decls)
 
-(** This function is used for gathering naming and parsing errors,
+(** This function is used for gathering naming and parsing diagnostics,
 and the side-effect of updating the global reverse naming table (and
-picking up duplicate-name errors along the way), and for the side effect
-of updating the decl heap (and picking up decling errors along the way). *)
+picking up duplicate-name diagnostics along the way), and for the side effect
+of updating the decl heap (and picking up decling diagnostics along the way). *)
 let parse_name_and_decl ctx files_contents =
   Diagnostics.do_ (fun () ->
       let files_info = parse_and_name ctx files_contents in
@@ -955,17 +958,17 @@ let compute_tasts_by_name ?(drop_fixmed = true) ctx files_info interesting_files
     Diagnostics.do_ ~drop_fixmed (fun () ->
         compute_nasts ctx files_info interesting_files)
   in
-  let errors_and_tasts =
+  let diagnostics_and_tasts =
     Relative_path.Map.mapi nasts ~f:(fun fn full_ast ->
         Typing_check_job.calc_errors_and_tast ctx ~drop_fixmed fn ~full_ast)
   in
-  let tasts = Relative_path.Map.map ~f:snd errors_and_tasts in
-  let tast_errors =
-    Relative_path.Map.values errors_and_tasts |> List.map ~f:fst
+  let tasts = Relative_path.Map.map ~f:snd diagnostics_and_tasts in
+  let tast_diagnostics =
+    Relative_path.Map.values diagnostics_and_tasts |> List.map ~f:fst
   in
 
   ( List.fold
-      (nast_errors :: tast_errors)
+      (nast_errors :: tast_diagnostics)
       ~init:Diagnostics.empty
       ~f:Diagnostics.merge,
     tasts )
@@ -1066,20 +1069,20 @@ let find_ide_range_exn src : Ide_api_types.range =
  * Compute TASTs for some files, then expand all type variables.
  *)
 let compute_tasts_expand_types ctx files_info interesting_files =
-  let (errors, tasts) = compute_tasts ctx files_info interesting_files in
+  let (diagnostics, tasts) = compute_tasts ctx files_info interesting_files in
   let tasts = Relative_path.Map.map tasts ~f:(Tast_expand.expand_program ctx) in
-  (errors, tasts)
+  (diagnostics, tasts)
 
 let decl_parse_typecheck_and_then ctx files_contents f =
   let (parse_errors, files_info) = parse_name_and_decl ctx files_contents in
-  let (errors, _tasts) =
+  let (diagnostics, _tasts) =
     compute_tasts_expand_types ctx files_info files_contents
   in
-  let errors = Diagnostics.merge parse_errors errors in
-  if Diagnostics.has_no_errors errors then
+  let diagnostics = Diagnostics.merge parse_errors diagnostics in
+  if Diagnostics.has_no_errors diagnostics then
     f files_info
   else
-    print_diagnostics_if_present errors
+    print_diagnostics_if_present diagnostics
 
 let print_nasts ~should_print_position nasts filenames =
   List.iter filenames ~f:(fun filename ->
