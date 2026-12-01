@@ -3163,14 +3163,14 @@ let do_codeAction
   let (document, range, file_path) =
     location_of_code_action_request editor_open_files params
   in
-  let%lwt (actions, errors_opt) =
+  let%lwt (actions, diagnostics_opt) =
     ide_rpc
       ide_service
       ~tracking_id
       ~ref_unblocked_time
       (Client_ide_message.Code_action (document, range))
   in
-  Lwt.return (actions, file_path, errors_opt)
+  Lwt.return (actions, file_path, diagnostics_opt)
 
 let do_codeAction_resolve
     (ide_service : Client_ide_service.t)
@@ -4689,7 +4689,7 @@ let handle_client_message
     (* textDocument/codeAction request *)
     | (Running renv, RequestMessage (id, CodeActionRequest params)) ->
       let%lwt () = cancel_if_stale client timestamp short_timeout in
-      let%lwt (result, _file_path, errors_opt) =
+      let%lwt (result, _file_path, diagnostics_opt) =
         do_codeAction
           ide_service
           tracking_id
@@ -4702,9 +4702,9 @@ let handle_client_message
         id
         (CodeActionResult (result, params));
       begin
-        match errors_opt with
+        match diagnostics_opt with
         | None -> ()
-        | Some _errors ->
+        | Some _diagnostics ->
           let uri =
             params.CodeActionRequest.textDocument.TextDocumentIdentifier.uri
           in
