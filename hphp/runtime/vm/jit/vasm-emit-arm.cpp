@@ -2509,7 +2509,7 @@ void lower(const VLS& e, vasm_opc& i, Vlabel b, size_t z) {      \
 Y(cmpbim, cmpbi, loadb, lowerVptrByte)
 Y(cmplim, cmpli, loadl, lowerVptrLong)
 Y(cmpbm, cmpb, loadb, lowerVptrByte)
-Y(cmpwm, cmpw, loadb, lowerVptrByte)
+Y(cmpwm, cmpw, loadw, lowerVptrWord)
 Y(cmplm, cmpl, loadl, lowerVptrLong)
 Y(cmpqim, cmpqi, load, lowerVptrQuad)
 Y(cmpqm, cmpq, load, lowerVptrQuad)

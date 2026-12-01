@@ -223,6 +223,53 @@ TEST(Vasm, Move128ARM) {
   });
 }
 
+TEST(Vasm, CompareWordMemory) {
+  using Compare = bool (*)(const uint16_t*, const uint16_t*);
+  for (auto const cc : {CC_E, CC_NE, CC_B, CC_BE, CC_A, CC_AE,
+                       CC_L, CC_LE, CC_G, CC_GE}) {
+    for (auto const offset : {0, 256, 8192}) {
+      SCOPED_TRACE(static_cast<int>(cc));
+      SCOPED_TRACE(offset);
+      test_function<Compare>([&] (Vout& v) {
+        auto const rhs = v.makeReg();
+        auto const sf = v.makeReg();
+        v << loadw{rarg(1)[0], rhs};
+        v << cmpwm{rhs, rarg(0)[offset], sf};
+        v << setcc{cc, sf, rret()};
+        v << ret{RegSet{rret()}};
+        optimize(v.unit(), abi(CodeKind::Helper), true);
+      }, [&] (Compare compare) {
+        uint16_t memory[4097]{};
+        for (uint16_t lhs : {0, 1, 0xff, 0x100, 0x101, 0x7fff,
+                             0x8000, 0xffff}) {
+          memory[offset / sizeof(uint16_t)] = lhs;
+          for (uint16_t rhs : {0, 1, 0xff, 0x100, 0x101, 0x7fff,
+                               0x8000, 0xffff}) {
+            SCOPED_TRACE(lhs);
+            SCOPED_TRACE(rhs);
+            auto const expected = [&] {
+              switch (cc) {
+                case CC_E:  return lhs == rhs;
+                case CC_NE: return lhs != rhs;
+                case CC_B:  return lhs < rhs;
+                case CC_BE: return lhs <= rhs;
+                case CC_A:  return lhs > rhs;
+                case CC_AE: return lhs >= rhs;
+                case CC_L:  return int16_t(lhs) < int16_t(rhs);
+                case CC_LE: return int16_t(lhs) <= int16_t(rhs);
+                case CC_G:  return int16_t(lhs) > int16_t(rhs);
+                case CC_GE: return int16_t(lhs) >= int16_t(rhs);
+                default: not_reached();
+              }
+            }();
+            ASSERT_EQ(compare(memory, &rhs), expected);
+          }
+        }
+      });
+    }
+  }
+}
+
 TEST(Vasm, PrintVptr) {
   auto v0 = Vreg{Vreg::V0};
   auto v1 = Vreg{Vreg::V0 + 1};
