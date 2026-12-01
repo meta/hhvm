@@ -369,6 +369,8 @@ module Hhconf : sig
 
   val ide_parser_cache : string
 
+  val lwt_libev_engine : string
+
   val ide_symbolindex_search_provider : string
 
   val symbolindex_quiet : string

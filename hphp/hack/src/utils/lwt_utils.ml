@@ -13,11 +13,12 @@ exception WrappedException of Exception.t
 
 (** Use this instead of [Lwt_main.run] to ensure that the right engine is set, and to
     improve stack traces. *)
-let run_main f =
-  (* TODO: Lwt defaults to libev when it's installed. Historically, it wasn't installed
-     and so we haven't tested it. Here we explicitly choose to use select instead, but
-     should test libev. *)
-  Lwt_engine.set (new Lwt_engine.select);
+let run_main ~use_libev_engine f =
+  if use_libev_engine then
+    Lwt_engine.set
+      (new Lwt_engine.libev ~backend:Lwt_engine.Ev_backend.epoll ())
+  else
+    Lwt_engine.set (new Lwt_engine.select);
   try
     Lwt_main.run
       (try%lwt f () with

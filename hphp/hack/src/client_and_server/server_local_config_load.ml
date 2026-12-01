@@ -130,6 +130,7 @@ let default =
     ide_file_watcher_max_changed_files = 1000;
     ide_load_naming_table_on_disk = true;
     ide_naming_table_update_threshold = 1000;
+    lwt_libev_engine = false;
     dump_tast_hashes = false;
     dump_tasts = [];
     hack_warnings = true;
@@ -1109,6 +1110,13 @@ let load_
       ~default:default.ide_naming_table_update_threshold
       config
   in
+  let lwt_libev_engine =
+    bool_if_min_version
+      Config_keys.Hhconf.lwt_libev_engine
+      ~default:default.lwt_libev_engine
+      ~current_version
+      config
+  in
   let dump_tast_hashes =
     bool_
       Config_keys.Hhconfig.dump_tast_hashes
@@ -1357,6 +1365,7 @@ let load_
     ide_file_watcher_max_changed_files;
     ide_load_naming_table_on_disk;
     ide_naming_table_update_threshold;
+    lwt_libev_engine;
     dump_tast_hashes;
     dump_tasts;
     hack_warnings;

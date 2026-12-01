@@ -339,4 +339,5 @@ type daemon_args = {
   shm_handle: Shared_mem.handle;
   client_lsp_log_fn: string;
   error_filter: Filter_diagnostics.Filter.t;
+  lwt_libev_engine: bool;
 }

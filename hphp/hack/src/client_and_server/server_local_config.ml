@@ -401,6 +401,7 @@ type t = {
       (** POC: @nzthomas - allow ClientIdeDaemon to grab any naming table from disk before trying Watchman / Manifold *)
   ide_naming_table_update_threshold: int;
       (** POC: @nzthomas, if clientIDEDaemon is loading a naming table from disk instead of Manifold, set a globalrev distance threshold *)
+  lwt_libev_engine: bool;
   dump_tast_hashes: bool;
       (** Dump tast hashes into /tmp/hh_server/tast_hashes *)
   dump_tasts: string list;

@@ -410,6 +410,8 @@ module Hhconf = struct
 
   let ide_parser_cache = hhconf_key "ide_parser_cache"
 
+  let lwt_libev_engine = hhconf_key "lwt_libev_engine"
+
   let ide_symbolindex_search_provider =
     hhconf_key "ide_symbolindex_search_provider"
 

@@ -1486,6 +1486,7 @@ let daemon_main
        shm_handle;
        error_filter;
        client_lsp_log_fn = _;
+       lwt_libev_engine;
      } :
       Client_ide_message.daemon_args)
     (channels : ('a, 'b) Daemon.channel_pair) : unit =
@@ -1523,7 +1524,7 @@ let daemon_main
       | _ -> ());
   try
     dbg_set_activity ~key:"main" "run_main";
-    ( Lwt_utils.run_main @@ fun () ->
+    ( Lwt_utils.run_main ~use_libev_engine:lwt_libev_engine @@ fun () ->
       (* MAIN ACTION HERE *)
       serve ~in_fd ~out_fd ~error_filter );
     dbg_set_activity ~key:"main" "done";
@@ -1540,7 +1541,7 @@ let daemon_main
     (match exn with
     | Unix.Unix_error (Unix.EINVAL, "select", _) ->
       (* T297266104: the Lwt select engine fails once a watched fd number
-         exceeds FD_SETSIZE. *)
+         reaches FD_SETSIZE (currently 1024). *)
       Client_ide_utils.log_bug "fatal Unix.select EINVAL" ~e ~telemetry:true;
       Stdlib.exit Exit_status.(exit_code IDE_select_error)
     | _ -> ())

@@ -4997,6 +4997,7 @@ let main
         shm_handle;
         client_lsp_log_fn = log_filename;
         error_filter;
+        lwt_libev_engine = local_config.Server_local_config.lwt_libev_engine;
       }
   in
   background_status_refresher ide_service;

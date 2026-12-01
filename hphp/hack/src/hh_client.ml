@@ -202,21 +202,27 @@ let exec_command_with_config
         Client_check.main check_env config local_config ~init_proc_stack
         (* never returns; does [Exit.exit] itself *)
       | Client_command.CStart env ->
-        Lwt_utils.run_main (fun () -> Client_start.main env)
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
+            Client_start.main env)
       | Client_command.CStop env ->
-        Lwt_utils.run_main (fun () -> Client_stop.main env)
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
+            Client_stop.main env)
       | Client_command.CRestart env ->
-        Lwt_utils.run_main (fun () -> Client_restart.main env)
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
+            Client_restart.main env)
       | Client_command.CLsp args ->
-        Lwt_utils.run_main (fun () ->
+        Lwt_utils.run_main
+          ~use_libev_engine:local_config.Server_local_config.lwt_libev_engine
+          (fun () ->
             Client_lsp.main args ~init_id ~config ~local_config ~init_proc_stack)
       | Client_command.CRage env ->
-        Lwt_utils.run_main (fun () -> Client_rage.main env local_config)
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
+            Client_rage.main env local_config)
       | Client_command.CSavedStateProjectMetadata env ->
-        Lwt_utils.run_main (fun () ->
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_saved_state_project_metadata.main env local_config)
       | Client_command.CDownloadSavedState env ->
-        Lwt_utils.run_main (fun () ->
+        Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_download_saved_state.main env local_config)
     in
     Exit.exit exit_status

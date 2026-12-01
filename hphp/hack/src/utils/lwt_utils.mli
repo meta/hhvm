@@ -6,8 +6,9 @@
  *)
 
 (** Use this instead of [Lwt_main.run] to ensure that the right engine is set, and to
-    improve stack traces. *)
-val run_main : (unit -> 'a Lwt.t) -> 'a
+    improve stack traces. The engine is libev's epoll backend if [use_libev_engine],
+    otherwise select. *)
+val run_main : use_libev_engine:bool -> (unit -> 'a Lwt.t) -> 'a
 
 (** Drop-in replacement for [Unix.select] that works even when the Lwt main loop
 is running (i.e. your function has [Lwt_main.run] somewhere higher up in the
