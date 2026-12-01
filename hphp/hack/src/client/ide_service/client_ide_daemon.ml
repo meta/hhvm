@@ -607,14 +607,14 @@ let update_file_ctx (istate : istate) (document : Client_ide_message.document) :
     * Provider_context.entry
     * Diagnostics.t option ref =
   let istate = restore_hhi_root_if_necessary istate in
-  let (iopen_files, entry, published_errors) =
+  let (iopen_files, entry, published_diagnostics) =
     update_file istate.iopen_files document
   in
   let ctx = make_singleton_ctx istate.icommon entry in
-  ({ istate with iopen_files }, ctx, entry, published_errors)
+  ({ istate with iopen_files }, ctx, entry, published_diagnostics)
 
-(** We avoid showing typing errors if there are parsing errors. *)
-let get_user_facing_errors
+(** We avoid showing typing diagnostics if there are parsing errors. *)
+let get_user_facing_diagnostics
     ~(ctx : Provider_context.t) ~error_filter ~(entry : Provider_context.entry)
     : Diagnostics.t =
   let (_, ast_errors) =
@@ -623,13 +623,16 @@ let get_user_facing_errors
       ~entry
   in
   if Diagnostics.has_no_errors ast_errors then
-    let { Tast_provider.Compute_tast_and_errors.diagnostics = all_errors; _ } =
+    let {
+      Tast_provider.Compute_tast_and_errors.diagnostics = all_diagnostics;
+      _;
+    } =
       Tast_provider.compute_tast_and_errors_quarantined
         ~ctx
         ~entry
         ~error_filter
     in
-    all_errors
+    all_diagnostics
   else
     ast_errors
 
@@ -645,7 +648,7 @@ let get_diagnostics_for_path (istate : istate) (path : Relative_path.t) :
     match (disk_content_opt, cached_entry_opt) with
     | (None, _) ->
       (* if the disk file is absent (e.g. it was deleted prior to the user closing it),
-         then we naturally can't compute errors for it. *)
+         then we naturally can't compute diagnostics for it. *)
       None
     | ( Some disk_content,
         Some
@@ -661,12 +664,12 @@ let get_diagnostics_for_path (istate : istate) (path : Relative_path.t) :
           } )
       when String.equal disk_content str ->
       (* file on disk was the same as what we currently have in the entry, and
-         the entry very likely already has errors computed for it, so as an optimization
-         we'll re-use errors from that entry. *)
+         the entry very likely already has diagnostics computed for it, so as an optimization
+         we'll re-use diagnostics from that entry. *)
       Some entry
     | (Some disk_content, _) ->
       (* file on disk is different from what we have in the entry, e.g. because the
-         user closed a modified file, so compute errors from the disk content. *)
+         user closed a modified file, so compute diagnostics from the disk content. *)
       Some
         (Provider_context.make_entry
            ~path
@@ -674,13 +677,13 @@ let get_diagnostics_for_path (istate : istate) (path : Relative_path.t) :
   in
   match entry_opt with
   | None ->
-    (* file couldn't be read off disk (maybe absent); therefore, by definition, no errors *)
+    (* file couldn't be read off disk (maybe absent); therefore, by definition, no diagnostics *)
     Diagnostics.empty
   | Some entry ->
-    (* Here we'll get either cached errors from the cached entry, or will recompute errors
-       from the partially cached entry, or will compute errors from the file on disk. *)
+    (* Here we'll get either cached diagnostics from the cached entry, or will recompute diagnostics
+       from the partially cached entry, or will compute diagnostics from the file on disk. *)
     let ctx = make_singleton_ctx istate.icommon entry in
-    get_user_facing_errors ~ctx ~error_filter:istate.error_filter ~entry
+    get_user_facing_diagnostics ~ctx ~error_filter:istate.error_filter ~entry
 
 let path_to_relative_path path =
   path |> Path.to_string |> Relative_path.create_detect_prefix
@@ -783,18 +786,18 @@ let handle_request
       Ok [] )
   | (Initialized istate, Did_close file_path) ->
     let path = path_to_relative_path file_path in
-    let errors =
+    let diagnostics_list =
       Diagnostics.get_sorted_diagnostic_list
         (get_diagnostics_for_path istate path)
     in
-    let error_hashes =
-      List.map errors ~f:(fun err ->
+    let diagnostic_hashes =
+      List.map diagnostics_list ~f:(fun err ->
           ( User_diagnostic.to_absolute err,
             User_diagnostic.hash_diagnostic_for_saved_state err ))
     in
     let diagnostics =
       List.map
-        error_hashes
+        diagnostic_hashes
         ~f:
           Client_ide_message.diagnostic_of_finalized_error_without_related_hints
     in
@@ -807,26 +810,26 @@ let handle_request
     let dstate = open_or_change_file_during_init dstate path file_contents in
     (During_init dstate, Ok ())
   | (Initialized istate, Did_open_or_change document) ->
-    let (iopen_files, _entry, _errors) =
+    let (iopen_files, _entry, _diagnostics) =
       update_file istate.iopen_files document
     in
     (Initialized { istate with iopen_files }, Ok ())
   (* Pull diagnostics *)
   | (Initialized istate, Diagnostics document) ->
-    let (istate, ctx, entry, published_errors_ref) =
+    let (istate, ctx, entry, published_diagnostics_ref) =
       update_file_ctx istate document
     in
-    let errors =
-      get_user_facing_errors ~ctx ~error_filter:istate.error_filter ~entry
+    let diagnostics =
+      get_user_facing_diagnostics ~ctx ~error_filter:istate.error_filter ~entry
     in
-    published_errors_ref := Some errors;
-    let errors = Diagnostics.get_sorted_diagnostic_list errors in
-    let error_hashes =
-      List.map errors ~f:(fun err ->
+    published_diagnostics_ref := Some diagnostics;
+    let diagnostics_list = Diagnostics.get_sorted_diagnostic_list diagnostics in
+    let diagnostic_hashes =
+      List.map diagnostics_list ~f:(fun err ->
           ( User_diagnostic.to_absolute err,
             User_diagnostic.hash_diagnostic_for_saved_state err ))
     in
-    let diagnostics = Ide_diagnostics.convert ~ctx ~entry error_hashes in
+    let diagnostics = Ide_diagnostics.convert ~ctx ~entry diagnostic_hashes in
     (Initialized istate, Ok diagnostics)
   (* Document Symbol *)
   | (During_init dstate, Document_symbol document) ->
@@ -896,7 +899,7 @@ let handle_request
             let (istate, single_file_positions) =
               List.fold
                 ~f:(fun (istate, accum) document ->
-                  let (istate, ctx, _entry, _errors) =
+                  let (istate, ctx, _entry, _diagnostics) =
                     update_file_ctx istate document
                   in
                   let stringified_path =
@@ -937,7 +940,7 @@ let handle_request
     (Initialized istate, Ok result)
     (* textDocument/rename *)
   | (Initialized istate, Rename (document, pos, new_name, document_list)) ->
-    let (istate, ctx, entry, _errors) = update_file_ctx istate document in
+    let (istate, ctx, entry, _diagnostics) = update_file_ctx istate document in
     let (istate, result) =
       Provider_utils.respect_but_quarantine_unsaved_changes ~ctx ~f:(fun () ->
           match
@@ -970,7 +973,7 @@ let handle_request
             let (istate, single_file_patches) =
               List.fold
                 ~f:(fun (istate, accum) document ->
-                  let (istate, ctx, _entry, _errors) =
+                  let (istate, ctx, _entry, _diagnostics) =
                     update_file_ctx istate document
                   in
                   let filename =
@@ -1097,7 +1100,7 @@ let handle_request
             let (istate, single_file_refs) =
               List.fold
                 ~f:(fun (istate, accum) document ->
-                  let (istate, ctx, _entry, _errors) =
+                  let (istate, ctx, _entry, _diagnostics) =
                     update_file_ctx istate document
                   in
                   let stringified_path =
@@ -1216,7 +1219,7 @@ let handle_request
     (Initialized istate, Ok close_tag)
   (* Code actions (refactorings, quickfixes) *)
   | (Initialized istate, Code_action (document, range)) ->
-    let (istate, ctx, entry, published_errors_ref) =
+    let (istate, ctx, entry, published_diagnostics_ref) =
       update_file_ctx istate document
     in
 
@@ -1229,40 +1232,41 @@ let handle_request
             ~range)
     in
 
-    (* We'll take this opportunity to make sure we've returned the latest errors.
-       Why only return errors from didOpen,didChange,didClose,codeAction, and not also all
-       the other methods like "hover" which might have recomputed TAST+errors? -- simplicity,
+    (* We'll take this opportunity to make sure we've returned the latest diagnostics.
+       Why only return diagnostics from didOpen,didChange,didClose,codeAction, and not also all
+       the other methods like "hover" which might have recomputed TAST+diagnostics? -- simplicity,
        mainly -- it's simpler to perform+handle this logic in just a few places rather than
        everywhere, and also because codeAction is called so frequently (e.g. upon changing
        tabs) that it's the best opportunity we have. *)
-    let errors =
-      get_user_facing_errors ~ctx ~error_filter:istate.error_filter ~entry
+    let diagnostics =
+      get_user_facing_diagnostics ~ctx ~error_filter:istate.error_filter ~entry
     in
-    let errors_opt =
-      match !published_errors_ref with
-      | Some published_errors when phys_equal published_errors errors ->
-        (* If the previous errors we returned are physically equal, that's an indication
-           that the entry's TAST+errors hasn't been recomputed since last we returned errors
+    let diagnostics_opt =
+      match !published_diagnostics_ref with
+      | Some published_diagnostics
+        when phys_equal published_diagnostics diagnostics ->
+        (* If the previous diagnostics we returned are physically equal, that's an indication
+           that the entry's TAST+diagnostics hasn't been recomputed since last we returned diagnostics
            back to clientLsp, so no need to do anything.
            And we actively WANT to do nothing in this case, since codeAction is called so frequently --
-           e.g. every time the caret moves -- and we wouldn't want errors to be republished that
+           e.g. every time the caret moves -- and we wouldn't want diagnostics to be republished that
            frequently. *)
         None
       | Some _
       | None ->
-        (* [Some _] -> This case indicates either that we'd previously returned errors back to clientLsp
-           but the TAST+errors has changed since then, e.g. maybe the TAST+errors were invalidated
-           due to a decl change, and some other action like hover recomputed the TAST+errors but
-           didn't return them to clientLsp (because hover doesn't return errors), and so it's
+        (* [Some _] -> This case indicates either that we'd previously returned diagnostics back to clientLsp
+           but the TAST+diagnostics has changed since then, e.g. maybe the TAST+diagnostics were invalidated
+           due to a decl change, and some other action like hover recomputed the TAST+diagnostics but
+           didn't return them to clientLsp (because hover doesn't return diagnostics), and so it's
            fallen to us to send them back. Note: only didOpen,didChange,didClose,codeAction
-           ever return errors back to clientLsp. *)
-        (* [None] -> This case indicates that we don't have a record of previous errors returned back to clientLsp.
-           Might happen because a decl change invalidated TAST+errors and we are the first action since
+           ever return diagnostics back to clientLsp. *)
+        (* [None] -> This case indicates that we don't have a record of previous diagnostics returned back to clientLsp.
+           Might happen because a decl change invalidated TAST+diagnostics and we are the first action since
            the decl change. Or because for some reason didOpen didn't arrive prior to codeAction. *)
-        published_errors_ref := Some errors;
-        Some (Diagnostics.sort_and_finalize errors)
+        published_diagnostics_ref := Some diagnostics;
+        Some (Diagnostics.sort_and_finalize diagnostics)
     in
-    (Initialized istate, Ok (results, errors_opt))
+    (Initialized istate, Ok (results, diagnostics_opt))
   (* Code action resolve (refactorings, quickfixes) *)
   | ( Initialized istate,
       Code_action_resolve { document; range; resolve_title; use_snippet_edits }

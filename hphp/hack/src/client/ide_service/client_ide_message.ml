@@ -188,17 +188,17 @@ type _ t =
       (** Handles "textDocument/codeActions" LSP messages.
 
       Also, we take this as a handy opportunity to send updated [Diagnostics.t]
-      to clientLsp so it can publish them. We return [None] if the TAST+errors
+      to clientLsp so it can publish them. We return [None] if the TAST+diagnostics
       haven't changed since they were last sent to clientLsp (through didOpen,
       didChange, didClose or an earlier codeAction), and [Some] if they have
       been changed.
 
-      Why send errors in code-action? It's for the scenario where file A.PHP
+      Why send diagnostics in code-action? It's for the scenario where file A.PHP
       is open, file B.PHP changes on disk (e.g. due to user saving it), which
-      invalidates the TAST+errors of A.PHP, and we might therefore need to send
-      updated errors. For efficiency we chose to do this lazily when the user
+      invalidates the TAST+diagnostics of A.PHP, and we might therefore need to send
+      updated diagnostics. For efficiency we chose to do this lazily when the user
       interacts with A.PHP or switches tab to it, rather than doing every single
-      open file up-front. We could have sent updated errors on every single action,
+      open file up-front. We could have sent updated diagnostics on every single action,
       e.g. hover and go-to-def. But settled for now on only doing it for codeAction
       because this is called so frequently by VSCode (when you switch tab, and every
       time the caret moves) in the hope that this will be a good balance of simple
