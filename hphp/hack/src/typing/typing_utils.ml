@@ -762,20 +762,23 @@ let get_shape_splat_concrete_supertypes env ty =
 let run_on_intersection :
     'env -> f:('env -> locl_ty -> 'env * 'a) -> locl_ty list -> 'env * 'a list =
  fun env ~f tyl ->
-  let (env, resl_errors) =
+  let (env, resl_diagnostics) =
     List.map_env env tyl ~f:(fun env ty ->
-        let (errors, (env, result)) = Diagnostics.do_ @@ fun () -> f env ty in
-        (env, (result, errors)))
+        let (diagnostics, (env, result)) =
+          Diagnostics.do_ @@ fun () -> f env ty
+        in
+        (env, (result, diagnostics)))
   in
 
   let valid_resl =
-    List.filter resl_errors ~f:(fun (_, err) -> Diagnostics.has_no_errors err)
+    List.filter resl_diagnostics ~f:(fun (_, diagnostics) ->
+        Diagnostics.has_no_errors diagnostics)
     |> List.map ~f:fst
   in
   (* Always merge warnings from all branches so they're not lost *)
-  List.iter resl_errors ~f:(fun (_, err) ->
+  List.iter resl_diagnostics ~f:(fun (_, diagnostics) ->
       let warnings_only =
-        Diagnostics.filter err ~f:(fun _path error ->
+        Diagnostics.filter diagnostics ~f:(fun _path error ->
             match error.User_diagnostic.severity with
             | User_diagnostic.Warning _ -> true
             | User_diagnostic.Err -> false)
@@ -785,9 +788,10 @@ let run_on_intersection :
     if not (List.is_empty valid_resl) then
       valid_resl
     else (
-      List.iter resl_errors ~f:(fun (_, err) ->
-          Diagnostics.merge_into_current (Diagnostics.filter_out_warnings err));
-      List.map ~f:fst resl_errors
+      List.iter resl_diagnostics ~f:(fun (_, diagnostics) ->
+          Diagnostics.merge_into_current
+            (Diagnostics.filter_out_warnings diagnostics));
+      List.map ~f:fst resl_diagnostics
     )
   in
   (env, resl)
