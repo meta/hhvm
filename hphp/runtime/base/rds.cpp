@@ -118,7 +118,9 @@ PreAssignmentMap s_persistent_preassign;
 PreAssignmentMap s_local_preassign;
 PreAssignmentMap s_normal_preassign;
 
-[[maybe_unused]] __thread bool s_settingPreAssignments{false};
+#ifndef NDEBUG
+__thread bool s_settingPreAssignments{false};
+#endif
 
 __thread std::atomic<bool> s_hasFullInit{false};
 
@@ -697,8 +699,10 @@ void processInit() {
       Cfg::Eval::ReorderRDS &&
       !Cfg::Jit::SerdesFile.empty() &&
       jit::mcgen::retranslateAllEnabled()) {
+#ifndef NDEBUG
     s_settingPreAssignments = true;
     SCOPE_EXIT { s_settingPreAssignments = false; };
+#endif
     if (isJitDeserializing()) {
       jit::deserializeProfData(Cfg::Jit::SerdesFile, 1, true);
     } else if (isJitSerializing() &&

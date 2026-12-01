@@ -45,7 +45,9 @@ static ExtensionRegistryUninitializer s_extension_registry_uninitializer;
 using OrderedExtensionVector = std::vector<Extension*>;
 static OrderedExtensionVector s_ordered;
 
-[[maybe_unused]] static bool s_sorted = false;
+#ifndef NDEBUG
+static bool s_sorted = false;
+#endif
 static bool s_initialized = false;
 
 static OrderedExtensionVector sortDependencies(const ExtensionMap& map);
@@ -143,7 +145,9 @@ void moduleLoad(const IniSetting::Map& ini, Hdf hdf) {
   }
 
   s_ordered = sortDependencies(*s_exts);
+#ifndef NDEBUG
   s_sorted = true;
+#endif
 }
 
 void moduleInit() {
@@ -213,7 +217,9 @@ void moduleShutdown() {
   }
   s_exts->clear();
   s_ordered.clear();
+#ifndef NDEBUG
   s_sorted = false;
+#endif
   s_initialized = false;
 }
 

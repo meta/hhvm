@@ -133,7 +133,6 @@ static char **debugger_completion(const char *text, int start, int end) {
 static rl_hook_func_t *old_rl_startup_hook = nullptr;
 
 static int saved_history_line_to_use = -1;
-[[maybe_unused]] static int last_saved_history_line = -1;
 
 static bool history_full() {
   return (history_is_stifled() && history_length >= history_max_entries);
@@ -146,7 +145,6 @@ static int set_saved_history() {
 
   if (saved_history_line_to_use >= 0) {
    rl_get_previous_history(history_length - saved_history_line_to_use, 0);
-   last_saved_history_line = saved_history_line_to_use;
   }
   saved_history_line_to_use = -1;
   rl_startup_hook = old_rl_startup_hook;
