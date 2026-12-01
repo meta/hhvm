@@ -1742,10 +1742,10 @@ let handle_mode
   | Ide_diagnostics ->
     let path = expect_single_file () in
     let (ctx, entry) = Provider_context.add_entry_if_missing ~ctx ~path in
-    let (errors, _tasts) =
+    let (diagnostics, _tasts) =
       compute_tasts_expand_types ctx files_info files_contents
     in
-    Ide_diagnostics_cli_lib.run ctx entry errors
+    Ide_diagnostics_cli_lib.run ctx entry diagnostics
   | Ide_signature_help ->
     let path = expect_single_file () in
     let (ctx, entry) = Provider_context.add_entry_if_missing ~ctx ~path in
@@ -1792,17 +1792,17 @@ let handle_mode
       nasts
       (Relative_path.Map.keys files_contents)
   | Dump_tast ->
-    let (errors, tasts) =
+    let (diagnostics, tasts) =
       compute_tasts_expand_types ctx files_info files_contents
     in
-    print_diagnostics_if_present (Diagnostics.merge parse_errors errors);
+    print_diagnostics_if_present (Diagnostics.merge parse_errors diagnostics);
     print_tasts ~should_print_position tasts ctx
   | Dump_dynamic_inference { as_data } ->
     let ctx =
       Provider_context.map_tcopt ctx ~f:(fun tcopt ->
           Global_options.{ tcopt with tco_dynamic_inference = true })
     in
-    let (_errors, tasts) = compute_tasts ctx files_info files_contents in
+    let (_diagnostics, tasts) = compute_tasts ctx files_info files_contents in
     Relative_path.Map.iter tasts ~f:(fun _fn tast ->
         let Equal = Tast_env.eq_typing_env in
         let print_json json =
@@ -1983,7 +1983,7 @@ let handle_mode
               let (parse_errors, individual_file_info) =
                 parse_name_and_decl ctx files_contents
               in
-              let errors =
+              let diagnostics =
                 check_file
                   ctx
                   parse_errors
@@ -1991,16 +1991,16 @@ let handle_mode
                   ~profile_type_check_multi
                   ~memtrace
               in
-              write_diagnostics_list error_format errors oc max_errors)
+              write_diagnostics_list error_format diagnostics oc max_errors)
         );
         Sys.rename tmp_path out_path)
   | Errors ->
     (* Don't typecheck builtins *)
-    let errors =
+    let diagnostics =
       check_file ctx parse_errors files_info ~profile_type_check_multi ~memtrace
     in
-    print_diagnostics_list error_format errors max_errors;
-    if Diagnostics.has_errors errors then exit 2
+    print_diagnostics_list error_format diagnostics max_errors;
+    if Diagnostics.has_errors diagnostics then exit 2
   | Get_member class_and_member_id ->
     let (cid, mid) =
       match Str.split (Str.regexp "::") class_and_member_id with
@@ -2140,13 +2140,13 @@ let handle_mode
   | Apply_quickfixes ->
     let path = expect_single_file () in
     let (ctx, _entry) = Provider_context.add_entry_if_missing ~ctx ~path in
-    let (errors, _) =
+    let (diagnostics, _) =
       compute_tasts ~drop_fixmed:false ctx files_info files_contents
     in
     let src = Relative_path.Map.find files_contents path in
 
     let quickfixes =
-      Diagnostics.get_diagnostic_list ~drop_fixmed:false errors
+      Diagnostics.get_diagnostic_list ~drop_fixmed:false diagnostics
       |> List.map ~f:(fun e ->
              (* If an error has multiple possible quickfixes, take the first. *)
              List.hd (User_diagnostic.quickfixes e))
@@ -2174,11 +2174,11 @@ let handle_mode
     (* Print the source code after applying all these quickfixes. *)
     Printf.printf "\n%s" (Eager_quickfix_test_util.apply_all ~src eagers)
   | CountImpreciseTypes ->
-    let (errors, tasts) =
+    let (diagnostics, tasts) =
       compute_tasts_expand_types ctx files_info files_contents
     in
-    if Diagnostics.has_errors errors then (
-      print_diagnostics error_format errors max_errors;
+    if Diagnostics.has_errors diagnostics then (
+      print_diagnostics error_format diagnostics max_errors;
       Printf.printf
         "Did not count imprecise types because there are typing errors.";
       exit 2
@@ -2193,8 +2193,8 @@ let handle_mode
       let json = Count_imprecise_types.json_of_results results in
       Printf.printf "%s" (Yojson.Safe.to_string json)
   | RunSimpliHack ->
-    let (errors, tasts) = compute_tasts ctx files_info files_contents in
-    print_diagnostics_list error_format errors max_errors;
+    let (diagnostics, tasts) = compute_tasts ctx files_info files_contents in
+    print_diagnostics_list error_format diagnostics max_errors;
     Relative_path.Map.iter tasts ~f:(fun fn tast ->
         let prompts = Simplihack_prompt.find ctx tast in
         Printf.printf "%s\n" @@ Relative_path.to_absolute fn;
@@ -2213,11 +2213,14 @@ let handle_mode
             in
             Printf.printf "  %s\n" result))
   | Map_reduce_mode ->
-    let (errors, tasts) = compute_tasts_by_name ctx files_info files_contents in
-    print_diagnostics_if_present (Diagnostics.merge parse_errors errors);
+    let (diagnostics, tasts) =
+      compute_tasts_by_name ctx files_info files_contents
+    in
+    print_diagnostics_if_present (Diagnostics.merge parse_errors diagnostics);
     let mapped =
       Relative_path.Map.elements tasts
-      |> List.map ~f:(fun (fn, tasts) -> Map_reduce.map ctx fn tasts errors)
+      |> List.map ~f:(fun (fn, tasts) ->
+             Map_reduce.map ctx fn tasts diagnostics)
     in
     let reduced =
       List.fold mapped ~init:Map_reduce.empty ~f:Map_reduce.reduce
@@ -2424,7 +2427,7 @@ let decl_and_run_mode
   let (naming_and_parsing_errors, files_info) =
     parse_name_and_decl ctx to_decl
   in
-  let errors =
+  let diagnostics =
     Diagnostics.merge package_config_errors naming_and_parsing_errors
   in
   let error_format = Diagnostics.format_or_default error_format in
@@ -2435,7 +2438,7 @@ let decl_and_run_mode
     builtins
     files_contents
     files_info
-    errors
+    diagnostics
     max_errors
     error_format
     batch_mode
