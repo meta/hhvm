@@ -34,7 +34,7 @@ val get_old_and_new_defs_in_files :
   Decl_compare.VersionedNames.t Relative_path.Map.t
 
 (** If the only things that would change about file analysis are positions,
-    we're not going to recheck it, and positions in its error list might
+    we're not going to recheck it, and positions in its diagnostics list might
     become stale. Look if any of those positions refer to files that have
     actually changed and add them to files to recheck.
 
@@ -43,7 +43,7 @@ val get_old_and_new_defs_in_files :
 
   @param diagnostics     Current global diagnostic list
 *)
-val add_files_with_stale_errors :
+val add_files_with_stale_diagnostics :
   Provider_context.t ->
   reparsed:Relative_path.Set.t ->
   Diagnostics.t ->

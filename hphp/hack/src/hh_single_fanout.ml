@@ -268,7 +268,7 @@ let compute_fanout_and_resolve_deps
     in
     let files_with_diagnostics = Diagnostics.get_failed_files diagnostics in
     Relative_path.Set.inter files_to_recheck_if_errors files_with_diagnostics
-    |> Server_incremental.add_files_with_stale_errors
+    |> Server_incremental.add_files_with_stale_diagnostics
          ctx
          ~reparsed:files_with_changes
          diagnostics
