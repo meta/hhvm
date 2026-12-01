@@ -61,7 +61,7 @@ function get_class_vars(string $class_name): mixed;
  *   instance.
  */
 <<__Native("NoRecording")>>
-function get_class(readonly HH\object $object)[]: classname<mixed>;
+function get_class(readonly HH\object $object)[]: string;
 
 /**
  * Returns an array with the name of the defined classes
@@ -215,13 +215,13 @@ function trait_exists(string $traitname,
 /**
  * Checks if the enum exists
  *
- * @param classname $enumname -
+ * @param class_or_classname $enumname -
  * @param bool $autoload -
  *
  * @return bool - Returns TRUE if enum exists, FALSE if not
  */
 <<__Native>>
-function enum_exists(classname<mixed> $enumname,
+function enum_exists(HH\class_or_classname<mixed> $enumname,
                       bool $autoload = true)[]: bool;
 
 /**

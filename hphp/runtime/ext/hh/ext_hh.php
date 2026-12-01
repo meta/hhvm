@@ -217,7 +217,7 @@ function dynamic_fun_force(string $name)[]: mixed;
 function dynamic_class_meth_force(class<mixed> $cls, string $meth)[]: mixed;
 
 <<__Native>>
-function class_to_classname(readonly class_or_classname<mixed> $cn)[]: classname<mixed>;
+function class_to_classname(readonly class_or_classname<mixed> $cn)[]: string;
 
 <<__Native("NoRecording")>>
 function get_class_from_object(readonly object $o)[]: class<mixed>;

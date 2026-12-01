@@ -213,9 +213,8 @@ Variant HHVM_FUNCTION(get_class_vars, const OptString& className) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-Variant HHVM_FUNCTION(get_class, const Object& object) {
-  return Variant{object->getVMClass()->name(),
-                 Variant::PersistentStrInit{}};
+String HHVM_FUNCTION(get_class, const Object& object) {
+  return String::assertNonNull(object->getVMClass()->name());
 }
 
 Variant HHVM_FUNCTION(get_parent_class, const Variant& object) {

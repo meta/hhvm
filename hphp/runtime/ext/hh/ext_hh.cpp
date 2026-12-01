@@ -1422,19 +1422,14 @@ Class* getClass(TypedValue cls) {
 
 }
 
-TypedValue HHVM_FUNCTION(class_to_classname, TypedValue cls) {
+String HHVM_FUNCTION(class_to_classname, TypedValue cls) {
   switch (cls.m_type) {
     case KindOfString:
-      // The cls parameter is owned by the NativeImpl wrapper
-      // <<__Native>> function class_to_classname($cls)
-      // and it is dec-reffed when the wrapper returns, so
-      // we need to inc-ref it here to keep the returned value alive.
-      tvIncRefCountable(cls);
-      return cls;
+      return String::assertNonNull(cls.m_data.pstr);
     case KindOfClass:
-      return make_tv<KindOfString>(cls.m_data.pclass->name());
+      return String::assertNonNull(cls.m_data.pclass->name());
     case KindOfLazyClass:
-      return make_tv<KindOfString>(cls.m_data.plazyclass.name());
+      return String::assertNonNull(cls.m_data.plazyclass.name());
     default:
       SystemLib::throwInvalidArgumentExceptionObject(
         fmt::format(
