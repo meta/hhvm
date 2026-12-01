@@ -30,7 +30,7 @@ let go
     }
   in
 
-  let (errors, _tasts) =
+  let (diagnostics, _tasts) =
     Server_status_single.go
       workers
       file_names
@@ -78,10 +78,10 @@ let go
                (User_diagnostic.hash_diagnostic_for_saved_state err)) );
       ]
   in
-  let errors = Diagnostics.drop_fixmed_errors_in_files errors in
-  let file_to_errors = Diagnostics.as_map errors in
-  let file_to_error_json =
-    Relative_path.Map.map ~f:(List.map ~f:error_to_json) file_to_errors
+  let diagnostics = Diagnostics.drop_fixmed_errors_in_files diagnostics in
+  let file_to_diagnostics = Diagnostics.as_map diagnostics in
+  let file_to_diagnostic_json =
+    Relative_path.Map.map ~f:(List.map ~f:error_to_json) file_to_diagnostics
   in
   let compute_file_telemetry fn =
     let relpath = Relative_path.create_detect_prefix fn in
@@ -93,7 +93,7 @@ let go
          ~key:"diagnostics"
          ~value:
            (`List
-             (Relative_path.Map.find_opt file_to_error_json relpath
+             (Relative_path.Map.find_opt file_to_diagnostic_json relpath
              |> Option.value ~default:[]))
   in
   Telemetry.create ()
