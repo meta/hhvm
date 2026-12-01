@@ -17616,6 +17616,9 @@ protected:
 
 public:
 
+  // One name-only func family entry per method name, sorted by name.
+  using NameOnlyFamilies = std::vector<std::pair<SString, FuncFamilyEntry>>;
+
   // Walk every class bottom-up, folding each one's children into it and
   // publishing the result. localIndex must hold every class in subclassMeta.all,
   // in that order, and the class graph they belong to must be live and out of
@@ -17624,14 +17627,14 @@ public:
                               const SubclassMetadata& subclassMeta,
                               const std::vector<SStringSet>& missingMethods,
                               StructuredLogEntry* sample) {
-    trace_time totalTime{"build_subclass_lists_local totalTime", sample};
+    trace_time tracer{"build subclass lists local process classes", sample};
     always_assert(subclassMeta.all.size() == subclassMeta.meta.size());
     always_assert(localIndex.classInfos.size() == subclassMeta.all.size());
     always_assert(localIndex.classes.size() == subclassMeta.all.size());
     always_assert(missingMethods.size() == subclassMeta.all.size());
 
     {
-      trace_time t{"build_subclass_lists_local setComplete", sample};
+      trace_time t{"build subclass lists local set complete", sample};
       for (auto const& cinfo : localIndex.classInfos) {
         if (cinfo->classGraph.hasCompleteChildren() ||
             cinfo->classGraph.isConservative()) {
@@ -17668,7 +17671,7 @@ public:
     std::vector<uint32_t> childEdges;
     std::vector<uint32_t> parentEdges;
     {
-      trace_time t{"build_subclass_lists_local BuildAdjList", sample};
+      trace_time t{"build subclass lists local adjacency list", sample};
       childEdges.reserve(totalEdges);
       parentEdges.reserve(totalEdges);
 
@@ -17912,7 +17915,7 @@ public:
 
     // Walk the graph
     {
-      trace_time t{"build_subclass_lists_local aggregateAndPublish", sample};
+      trace_time t{"build subclass lists local aggregate and publish", sample};
       parallel::thread_pool pool;
 
       pool.run(
@@ -18072,6 +18075,49 @@ protected:
     }
     return entries;
   }
+
+public:
+
+  // Like the remote version above, but over every class at once. Returns one
+  // name-only func family entry per method name, sorted by name.
+  static NameOnlyFamilies make_name_only_method_entries(LocalWalkIndex& index) {
+    SStringToOneT<std::vector<uint32_t>> methodNameToClassIdxs;
+    for (uint32_t idx = 0; idx < index.classInfos.size(); ++idx) {
+      for (auto const& [name, mte] : index.classInfo(idx)->methods) {
+        if (!mte.firstName()) continue;
+        if (!has_name_only_func_family(name)) continue;
+        methodNameToClassIdxs[name].emplace_back(idx);
+      }
+    }
+
+    std::vector<SString> sorted;
+    sorted.reserve(methodNameToClassIdxs.size());
+    for (auto const& [name, _] : methodNameToClassIdxs) {
+      sorted.emplace_back(name);
+    }
+    std::sort(begin(sorted), end(sorted), string_data_lt{});
+
+    return parallel::map(
+      sorted,
+      [&] (SString name) {
+        Data::MethInfo info;
+        info.complete = false;
+        info.regularComplete = false;
+        for (auto const idx : methodNameToClassIdxs.at(name)) {
+          auto const& families = index.methodFamilies[idx];
+          auto const it = families.find(name);
+          always_assert(it != end(families));
+          info.merge(meth_info_from_func_family_entry(index, it->second));
+        }
+        return std::make_pair(
+          name,
+          make_method_family_entry(index, name, std::move(info))
+        );
+      }
+    );
+  }
+
+protected:
 
   // From the information present in the inputs, calculate a mapping
   // of classes and splits to their children (which can be other
@@ -22550,6 +22596,36 @@ void make_func_infos_local(IndexData& index,
   );
 }
 
+// The direct parents build subclass lists folds a class into: the declared
+// base and interfaces, plus each used trait, or that trait's parents if it
+// was flattened into the class.
+std::vector<SString> local_subclass_parents(const IndexData& index,
+                                            const ClassInfo& cinfo) {
+  auto const& cls = *cinfo.cls;
+
+  std::vector<SString> parents;
+  if (cls.parentName) parents.emplace_back(cls.parentName);
+  for (auto const i : cls.interfaceNames) parents.emplace_back(i);
+
+  auto const flattened = cinfo.classGraph.usedTraits().empty();
+  for (auto const t : cls.usedTraitNames) {
+    if (!flattened) {
+      parents.emplace_back(t);
+      continue;
+    }
+    for (auto const p : index.classInfo.at(t)->classGraph.directParents()) {
+      parents.emplace_back(p.name());
+    }
+  }
+
+  std::sort(begin(parents), end(parents), string_data_lt_type{});
+  parents.erase(
+    std::unique(begin(parents), end(parents), string_data_tsame{}),
+    end(parents)
+  );
+  return parents;
+}
+
 // Lazily builds the FuncFamily for a FuncFamily2, with and without its
 // non-regular methods. Doesn't own the FuncFamily2.
 struct FFState {
@@ -23052,75 +23128,73 @@ void convert_method_families(IndexData& index,
   cinfo.methodFamiliesAux.shrink_to_fit();
 }
 
-void add_name_only_method_family(IndexData& index,
-                                 SString name,
-                                 const FuncFamilyEntry& entry,
-                                 const FFStateMap& ffState) {
-  match(
+IndexData::MethodFamilyEntry
+make_name_only_method_family(IndexData& index,
+                             const FuncFamilyEntry& entry,
+                             const FFStateMap& ffState) {
+  return match<IndexData::MethodFamilyEntry>(
     entry.m_meths,
     [&] (const FuncFamilyEntry::BothFF& e) {
       auto const it = ffState.find(e.m_ff);
       assertx(it != end(ffState));
 
       FuncFamilyOrSingle f{ it->second->notExpanded(index), true };
-      index.methodFamilies.emplace(
-        name,
-        IndexData::MethodFamilyEntry { f, f }
-      );
+      return IndexData::MethodFamilyEntry { f, f };
     },
     [&] (const FuncFamilyEntry::FFAndSingle& e) {
       auto const it = ffState.find(e.m_ff);
       assertx(it != end(ffState));
 
-      index.methodFamilies.emplace(
-        name,
-        IndexData::MethodFamilyEntry {
-          FuncFamilyOrSingle {
-            it->second->notExpanded(index),
-            true
-          },
-          FuncFamilyOrSingle {
-            func_from_meth_ref(index, e.m_regular),
-            true
-          }
+      return IndexData::MethodFamilyEntry {
+        FuncFamilyOrSingle {
+          it->second->notExpanded(index),
+          true
+        },
+        FuncFamilyOrSingle {
+          func_from_meth_ref(index, e.m_regular),
+          true
         }
-      );
+      };
     },
     [&] (const FuncFamilyEntry::FFAndNone& e) {
       auto const it = ffState.find(e.m_ff);
       assertx(it != end(ffState));
 
-      index.methodFamilies.emplace(
-        name,
-        IndexData::MethodFamilyEntry {
-          FuncFamilyOrSingle {
-            it->second->notExpanded(index),
-            true
-          },
-          FuncFamilyOrSingle {}
-        }
-      );
+      return IndexData::MethodFamilyEntry {
+        FuncFamilyOrSingle {
+          it->second->notExpanded(index),
+          true
+        },
+        FuncFamilyOrSingle {}
+      };
     },
     [&] (const FuncFamilyEntry::BothSingle& e) {
       FuncFamilyOrSingle f{ func_from_meth_ref(index, e.m_all), true };
-      index.methodFamilies.emplace(
-        name,
-        IndexData::MethodFamilyEntry { f, f }
-      );
+      return IndexData::MethodFamilyEntry { f, f };
     },
     [&] (const FuncFamilyEntry::SingleAndNone& e) {
-      index.methodFamilies.emplace(
-        name,
-        IndexData::MethodFamilyEntry {
-          FuncFamilyOrSingle {
-            func_from_meth_ref(index, e.m_all),
-            true
-          },
-          FuncFamilyOrSingle {}
-        }
-      );
+      return IndexData::MethodFamilyEntry {
+        FuncFamilyOrSingle {
+          func_from_meth_ref(index, e.m_all),
+          true
+        },
+        FuncFamilyOrSingle {}
+      };
     },
-    [&] (const FuncFamilyEntry::None&) { always_assert(false); }
+    [&] (const FuncFamilyEntry::None&) -> IndexData::MethodFamilyEntry {
+      always_assert(false);
+      not_reached();
+    }
+  );
+}
+
+void add_name_only_method_family(IndexData& index,
+                                 SString name,
+                                 const FuncFamilyEntry& entry,
+                                 const FFStateMap& ffState) {
+  index.methodFamilies.emplace(
+    name,
+    make_name_only_method_family(index, entry, ffState)
   );
 }
 
@@ -23170,6 +23244,109 @@ void link_func_families(IndexData& index) {
       }
     }
   );
+}
+
+// In-process build subclass lists over the ClassInfos built by
+// flatten_classes_local.
+void build_subclass_lists_local(
+  IndexData& index,
+  TSStringToOneT<SStringSet> missingMethods
+) {
+  trace_time tracer{"build subclass lists local", index.sample};
+
+  SubclassMetadata subclassMeta;
+  for (auto const& [name, _] : index.classInfo) {
+    if (is_closure_name(name) || is_closure_base(name)) continue;
+    subclassMeta.all.emplace_back(name);
+  }
+  std::sort(begin(subclassMeta.all), end(subclassMeta.all),
+            string_data_lt_type{});
+
+  auto parents = parallel::map(
+    subclassMeta.all,
+    [&] (SString name) {
+      return local_subclass_parents(index, *index.classInfo.at(name));
+    }
+  );
+  subclassMeta.meta.reserve(subclassMeta.all.size());
+  for (size_t i = 0; i < subclassMeta.all.size(); ++i) {
+    auto const name = subclassMeta.all[i];
+    for (auto const p : parents[i]) {
+      subclassMeta.meta[p].children.emplace_back(name);
+    }
+    auto& meta = subclassMeta.meta[name];
+    meta.idx = i;
+    meta.parents = std::move(parents[i]);
+  }
+  always_assert(subclassMeta.meta.size() == subclassMeta.all.size());
+
+  auto const n = subclassMeta.all.size();
+  BuildSubclassListJob::LocalWalkIndex localIndex;
+  localIndex.classInfos = parallel::gen(
+    n,
+    [&] (size_t i) -> ClassInfo* {
+      return index.classInfo.at(subclassMeta.all[i]);
+    }
+  );
+  localIndex.classes = parallel::gen(
+    n,
+    [&] (size_t i) -> php::Class* {
+      return index.classes.at(subclassMeta.all[i]);
+    }
+  );
+  auto walkMissingMethods = parallel::gen(
+    n,
+    [&] (size_t i) {
+      auto const it = missingMethods.find(subclassMeta.all[i]);
+      if (it == end(missingMethods)) return SStringSet{};
+      return std::move(it->second);
+    }
+  );
+
+  BuildSubclassListJob::process_classes(
+    localIndex, subclassMeta, walkMissingMethods, index.sample
+  );
+  auto const nameOnly =
+    BuildSubclassListJob::make_name_only_method_entries(localIndex);
+
+  // Convert the FuncFamily2s in localIndex.funcFamilies into FuncFamilys and
+  // set them in each ClassInfo's methodFamilies.
+  FFStateMap ffState;
+  for (auto const& [id, ff] : localIndex.funcFamilies) {
+    always_assert(ffState.emplace(id, std::make_unique<FFState>(*ff)).second);
+  }
+
+  parallel::for_each(
+    index.allClassInfos,
+    [&] (std::unique_ptr<ClassInfo>& cinfo) {
+      clear_overridden_methods(index, *cinfo);
+      cinfo->classGraph.setCInfo(*cinfo);
+      // Closures aren't in the walk.
+      auto const meta = folly::get_ptr(subclassMeta.meta, cinfo->cls->name);
+      if (!meta) return;
+      auto& families = localIndex.methodFamilies[meta->idx];
+      convert_method_families(index, *cinfo, families, ffState);
+      SStringToOneT<FuncFamilyEntry>{}.swap(families);
+      decltype(meta->children){}.swap(meta->children);
+      decltype(meta->parents){}.swap(meta->parents);
+    }
+  );
+
+  auto families = parallel::map(
+    nameOnly,
+    [&] (const std::pair<SString, FuncFamilyEntry>& p) {
+      return make_name_only_method_family(index, p.second, ffState);
+    }
+  );
+  always_assert(index.methodFamilies.empty());
+  index.methodFamilies.reserve(nameOnly.size());
+  for (size_t i = 0; i < nameOnly.size(); ++i) {
+    index.methodFamilies.emplace(nameOnly[i].first, std::move(families[i]));
+  }
+  ffState.clear();
+
+  // Add each FuncFamily to the FuncInfo::families of its funcs.
+  link_func_families(index);
 }
 
 // Switch to "local" mode, in which all calculations are expected to
@@ -23852,7 +24029,8 @@ Index::Index(php::Program program,
   add_program_to_index(*m_data, false);
   initialize_method_no_override_attrs(*m_data->program);
   auto output = flatten_classes_local(*m_data);
-  if (flattenOutput) *flattenOutput = std::move(output);
+  if (flattenOutput) *flattenOutput = output;
+  build_subclass_lists_local(*m_data, std::move(output.missingMethods));
 }
 
 // Defined here so IndexData is a complete type for the unique_ptr
