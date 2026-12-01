@@ -24184,6 +24184,7 @@ Index::Index(php::Program program,
   build_subclass_lists_local(*m_data, std::move(output.missingMethods));
   init_types_local(*m_data);
   compute_iface_vtables(*m_data, local_interface_conflicts(*m_data));
+  check_local_invariants(*m_data);
 }
 
 // Defined here so IndexData is a complete type for the unique_ptr

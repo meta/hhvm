@@ -1599,14 +1599,31 @@ void whole_program(WholeProgramInput inputs,
     parallel::final_threads = (num_threads > 1) ? (num_threads - 1) : 1;
   }
 
-  Index index{
-    make_index_input(std::move(inputs)),
-    std::move(config),
-    std::move(executor),
-    std::move(client),
-    std::move(dispose),
-    sample
-  };
+  auto const useLocalIndex = options.useLocalHHBBC;
+  always_assert_flog(
+    !useLocalIndex || !options.useExternWorkerForFullAnalysis,
+    "UseLocalHHBBC can't be combined with extern-worker full analysis"
+  );
+
+  auto index = useLocalIndex
+    ? Index{
+        coro::blockingWait(materialize_index_input(
+          make_index_input(std::move(inputs)),
+          std::move(executor),
+          std::move(client),
+          std::move(dispose),
+          sample
+        )),
+        sample
+      }
+    : Index{
+        make_index_input(std::move(inputs)),
+        std::move(config),
+        std::move(executor),
+        std::move(client),
+        std::move(dispose),
+        sample
+      };
 
   if (options.useExternWorkerForFullAnalysis) {
     auto scheduler = analyze_full(index);
@@ -1621,7 +1638,7 @@ void whole_program(WholeProgramInput inputs,
       sample->setInt("hhbbc_num_funcs", index.all_funcs().size());
     }
   } else {
-    index.make_local();
+    if (!useLocalIndex) index.make_local();
     analyze_constants(index);
 
     assertx(check(index.program()));
