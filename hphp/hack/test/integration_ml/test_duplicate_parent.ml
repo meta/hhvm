@@ -75,7 +75,7 @@ let test () =
   | [x; y] ->
     Test.assertSingleDiagnostic qux_error [y];
     Test.assertSingleDiagnostic bar_error [x]
-  | errs ->
+  | diagnostics ->
     Test.fail
     @@ "Expected exactly two errors, but got:\n"
-    ^ String.concat ~sep:"\n" (Test.diagnostic_strings errs)
+    ^ String.concat ~sep:"\n" (Test.diagnostic_strings diagnostics)

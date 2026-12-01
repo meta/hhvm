@@ -39,8 +39,8 @@ let test () =
   match
     List.zip expected_errors (Diagnostics.get_diagnostic_list env.diagnostics)
   with
-  | List.Or_unequal_lengths.Ok errs ->
+  | List.Or_unequal_lengths.Ok diagnostics ->
     List.iter
       ~f:(fun (expected, err) -> Test.assertSingleDiagnostic expected [err])
-      errs
+      diagnostics
   | List.Or_unequal_lengths.Unequal_lengths -> Test.fail "Expected 1 error."
