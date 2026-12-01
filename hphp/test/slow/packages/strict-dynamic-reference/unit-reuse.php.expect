@@ -1,0 +1,6 @@
+ReuseUnitsByHash=0
+loose: allowed
+strict: blocked
+ReuseUnitsByHash=1
+loose: allowed
+strict: blocked

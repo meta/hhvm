@@ -208,9 +208,8 @@ Unit* compile_string(folly::StringPiece s,
   MemoryManager::SuppressOOM so{*tl_heap};
 
   auto const name = fname ? fname : "";
-  auto const attributes = isSystemLib || !fname
-    ? UnitEmitterAttributes::defaults()
-    : UnitEmitterAttributes::forAbsolutePath(name, options);
+  // Packages are made of files, so no compiled string is in one.
+  auto const attributes = UnitEmitterAttributes::defaults();
   auto const sha1 = SHA1{mangleUnitSha1(
     string_sha1(s), name, options.flags(), attributes
   )};

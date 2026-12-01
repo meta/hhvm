@@ -38,6 +38,8 @@ struct UnitEmitterAttributes {
     const RepoOptionsFlags&
   );
   std::string mangle() const;
+
+  bool operator==(const UnitEmitterAttributes&) const = default;
 };
 
 }

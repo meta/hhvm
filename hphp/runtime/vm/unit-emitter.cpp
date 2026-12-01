@@ -44,6 +44,7 @@
 #include "hphp/util/logger.h"
 #include "hphp/util/sha1.h"
 #include "hphp/util/trace.h"
+#include "hphp/zend/zend-string.h"
 
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -1181,10 +1182,15 @@ createFatalUnit(const StringData* filename, const SHA1& sha1, FatalOp op,
 
 void applyUnitAttributes(UnitEmitter& ue,
                          const UnitEmitterAttributes& attributes) {
-  // A fatal unit defines nothing.
+  // A fatal unit defines nothing, and its zero bcSha1 means "no hash".
   if (ue.m_fatalUnit) return;
+  // Default attributes leave the unit, and so its bcSha1, unchanged.
+  if (attributes == UnitEmitterAttributes::defaults()) return;
   ue.m_raiseStrictPackageDynamicClassLoadError =
     attributes.raiseDynamicClassLoadError;
+  ue.setBcSha1(SHA1{string_sha1(
+    fmt::format("{}|{}", ue.bcSha1().toString(), attributes.mangle())
+  )});
   if (!attributes.strictPackage) return;
   for (auto const pce : ue.preclasses()) {
     // HHBBC clones trait closures into other units, so no closure is strict.

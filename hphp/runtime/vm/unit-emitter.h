@@ -80,6 +80,7 @@ struct UnitEmitter {
   ~UnitEmitter();
 
   void setSha1(const SHA1& sha1) { m_sha1 = sha1; }
+  void setBcSha1(const SHA1& bcSha1) { m_bcSha1 = bcSha1; }
 
   /*
    * Instatiate a runtime Unit*.
