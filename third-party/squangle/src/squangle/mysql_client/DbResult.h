@@ -79,6 +79,11 @@ class MysqlException : public db::Exception, public OperationResultBase {
     return failure_type_;
   }
 
+  // Whether the server returned this error, as when it rejects a statement.
+  // Timeouts, cancellations and client errors (CR_*), such as a lost
+  // connection or a read timeout on the sync client, are not server errors.
+  bool isServerError() const;
+
  private:
   OperationResult failure_type_;
 

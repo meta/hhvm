@@ -36,6 +36,11 @@ MysqlException::MysqlException(
       mysql_errno_(mysql_errno),
       mysql_error_(mysql_error) {}
 
+bool MysqlException::isServerError() const {
+  return failure_type_ == OperationResult::Failed && mysql_errno_ != 0 &&
+      (mysql_errno_ < CR_MIN_ERROR || mysql_errno_ > CR_MAX_ERROR);
+}
+
 bool DbResult::ok() const {
   return result_ == OperationResult::Succeeded;
 }

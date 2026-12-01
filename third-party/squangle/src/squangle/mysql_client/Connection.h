@@ -22,6 +22,7 @@
 #include "squangle/mysql_client/Query.h"
 #include "squangle/mysql_client/QueryGenerator.h"
 #include "squangle/mysql_client/QueryOperation.h"
+#include "squangle/mysql_client/SemiFutureAdapter.h"
 
 namespace facebook::common::mysql_client {
 
@@ -149,6 +150,16 @@ class Connection {
     return multiQuerySemiFuture(
         std::move(conn), std::move(queries), nullptr, std::move(options));
   }
+
+  // multiQuerySemiFuture(), except that when the server rejects a statement
+  // and the connection is still usable, it returns the connection and the
+  // results of the statements before it with the error instead of failing
+  // (see toSemiFutureKeepingConnectionOnError()).
+  [[nodiscard]] static folly::SemiFuture<DbMultiQueryResultWithError>
+  multiQuerySemiFutureKeepingConnectionOnError(
+      std::unique_ptr<Connection> conn,
+      std::vector<Query>&& queries,
+      QueryOptions&& options = QueryOptions());
 
   [[nodiscard]] virtual std::shared_ptr<MultiQueryStreamOperation>
   createOperation(
@@ -757,6 +768,15 @@ class Connection {
 
   template <typename Op>
   void runOperation(Op& op);
+
+  // Begins a multi-query with the attributes, tags, logging functions and
+  // query timeout from `options`.
+  template <typename Queries>
+  static std::shared_ptr<MultiQueryOperation> beginMultiQueryWithOptions(
+      std::unique_ptr<Connection> conn,
+      Queries&& queries,
+      MultiQueryCallback&& cb,
+      QueryOptions& options);
 
   template <typename QueryOperationType>
   static void checkForQueryTimeoutOverride(

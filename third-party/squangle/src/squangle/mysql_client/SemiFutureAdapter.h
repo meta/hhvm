@@ -17,6 +17,7 @@
 
 #include "squangle/mysql_client/DbResult.h"
 
+#include <folly/ExceptionWrapper.h>
 #include <folly/futures/Future.h>
 
 namespace facebook::common::mysql_client {
@@ -40,5 +41,25 @@ using MultiQueryOperation_ptr = std::shared_ptr<MultiQueryOperation>;
 // SemiFuture for MultiQueryOperation
 [[nodiscard]] folly::SemiFuture<DbMultiQueryResult> toSemiFuture(
     MultiQueryOperation_ptr mquery_op);
+
+// The result of toSemiFutureKeepingConnectionOnError(). `error` is empty when
+// every statement succeeded. When the server rejected a statement and the
+// connection is still usable, `result` holds the connection and the results
+// of the statements before it, and `error` the QueryException for the
+// rejected statement.
+struct DbMultiQueryResultWithError {
+  DbMultiQueryResult result;
+  folly::exception_wrapper error;
+};
+
+// toSemiFuture(MultiQueryOperation_ptr), except that a statement the server
+// rejects (MysqlException::isServerError()) does not fail the SemiFuture when
+// the connection is still usable: the connection and the results of the
+// statements before it are returned with the error, as the MySQL C API keeps
+// them. Timeouts, cancellations and client errors such as a lost connection
+// fail it, as in toSemiFuture(). The post-query callback runs only when every
+// statement succeeded.
+[[nodiscard]] folly::SemiFuture<DbMultiQueryResultWithError>
+toSemiFutureKeepingConnectionOnError(MultiQueryOperation_ptr mquery_op);
 
 } // namespace facebook::common::mysql_client

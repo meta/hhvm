@@ -279,24 +279,36 @@ folly::SemiFuture<DbQueryResult> Connection::querySemiFuture(
   return toSemiFuture(std::move(op));
 }
 
-folly::SemiFuture<DbMultiQueryResult> Connection::multiQuerySemiFuture(
+template <typename Queries>
+std::shared_ptr<MultiQueryOperation> Connection::beginMultiQueryWithOptions(
     std::unique_ptr<Connection> conn,
-    Query&& args,
+    Queries&& queries,
     MultiQueryCallback&& cb,
-    QueryOptions&& options) {
+    QueryOptions& options) {
   if (conn == nullptr) {
     throw db::InvalidConnectionException("null connection supplied");
   }
   conn->mergePersistentQueryAttributes(options.getAttributes());
   auto op = beginMultiQueryWithLoggingFuncs(
-      std::move(conn), options.stealLoggingFuncs(), std::move(args));
+      std::move(conn),
+      options.stealLoggingFuncs(),
+      std::forward<Queries>(queries));
   op->setAttributes(std::move(options.getAttributes()));
   op->setMiscTags(options.stealMiscTags());
   checkForQueryTimeoutOverride(*op, options.getQueryTimeout());
   if (cb) {
     op->setCallback(std::move(cb));
   }
-  return toSemiFuture(std::move(op));
+  return op;
+}
+
+folly::SemiFuture<DbMultiQueryResult> Connection::multiQuerySemiFuture(
+    std::unique_ptr<Connection> conn,
+    Query&& args,
+    MultiQueryCallback&& cb,
+    QueryOptions&& options) {
+  return toSemiFuture(beginMultiQueryWithOptions(
+      std::move(conn), std::move(args), std::move(cb), options));
 }
 
 folly::SemiFuture<DbMultiQueryResult> Connection::multiQuerySemiFuture(
@@ -304,19 +316,17 @@ folly::SemiFuture<DbMultiQueryResult> Connection::multiQuerySemiFuture(
     std::vector<Query>&& args,
     MultiQueryCallback&& cb,
     QueryOptions&& options) {
-  if (conn == nullptr) {
-    throw db::InvalidConnectionException("null connection supplied");
-  }
-  conn->mergePersistentQueryAttributes(options.getAttributes());
-  auto op = beginMultiQueryWithLoggingFuncs(
-      std::move(conn), options.stealLoggingFuncs(), std::move(args));
-  op->setAttributes(std::move(options.getAttributes()));
-  op->setMiscTags(options.stealMiscTags());
-  checkForQueryTimeoutOverride(*op, options.getQueryTimeout());
-  if (cb) {
-    op->setCallback(std::move(cb));
-  }
-  return toSemiFuture(std::move(op));
+  return toSemiFuture(beginMultiQueryWithOptions(
+      std::move(conn), std::move(args), std::move(cb), options));
+}
+
+folly::SemiFuture<DbMultiQueryResultWithError>
+Connection::multiQuerySemiFutureKeepingConnectionOnError(
+    std::unique_ptr<Connection> conn,
+    std::vector<Query>&& queries,
+    QueryOptions&& options) {
+  return toSemiFutureKeepingConnectionOnError(beginMultiQueryWithOptions(
+      std::move(conn), std::move(queries), nullptr, options));
 }
 
 // Query
