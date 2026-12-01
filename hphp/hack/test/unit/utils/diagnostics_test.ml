@@ -41,7 +41,7 @@ let expect_error_in =
     "ERROR: File \"/%s\", line 0, characters 0-0:\n (Parsing[1002])\n\n"
 
 let test_do () =
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         error_in "A";
         error_in "B";
@@ -50,11 +50,12 @@ let test_do () =
   let expected = expect_error_in "A" ^ expect_error_in "B" in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics should be returned from do_ in the order they were added";
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_sorted_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_sorted_diagnostic_list diagnostics
+    |> diagnostic_list_to_string)
     "get_sorted_diagnostic_list should sort errors by filename";
   true
 
@@ -101,7 +102,7 @@ Duplicate record field `C2_Type` (NastCheck[3083])
 |}
 
 let test_get_sorted_diagnostic_list () =
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         error_in "B";
         error_in "A";
@@ -110,13 +111,14 @@ let test_get_sorted_diagnostic_list () =
   let expected = expect_error_in "B" ^ expect_error_in "A" in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics should be returned from do_ in the order they were added";
 
   let expected = expect_error_in "A" ^ expect_error_in "B" in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_sorted_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_sorted_diagnostic_list diagnostics
+    |> diagnostic_list_to_string)
     "get_sorted_diagnostic_list should sort errors by filename";
 
   let file_with_errors = create_path "FileWithErrors.php" in
@@ -133,7 +135,7 @@ let test_get_sorted_diagnostic_list () =
   let container_pos2 =
     Pos.make_from (create_path "C2") |> Pos_or_decl.of_raw_pos
   in
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_with_context file_with_errors (fun () ->
         Diagnostics.add_diagnostic
           Nast_check_error.(
@@ -161,12 +163,13 @@ let test_get_sorted_diagnostic_list () =
   in
   Asserter.String_asserter.assert_equals
     expected_unsorted
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics should be returned in the order they were added";
 
   Asserter.String_asserter.assert_equals
     expected_sorted
-    (Diagnostics.get_sorted_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_sorted_diagnostic_list diagnostics
+    |> diagnostic_list_to_string)
     "get_sorted_diagnostic_list should sort errors by position, code, and warrant";
 
   true
@@ -194,19 +197,19 @@ let test_try () =
     true
 
 let test_merge () =
-  let (errors1, ()) =
+  let (diagnostics1, ()) =
     Diagnostics.do_ (fun () ->
         error_in "A";
         error_in "B";
         ())
   in
-  let (errors2, ()) =
+  let (diagnostics2, ()) =
     Diagnostics.do_ (fun () ->
         error_in "C";
         error_in "D";
         ())
   in
-  let errors = Diagnostics.merge errors1 errors2 in
+  let diagnostics = Diagnostics.merge diagnostics1 diagnostics2 in
   let expected =
     expect_error_in "B"
     ^ expect_error_in "A"
@@ -215,39 +218,39 @@ let test_merge () =
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics.merge behaves like List.rev_append";
 
-  let errors = Diagnostics.merge errors1 Diagnostics.empty in
+  let diagnostics = Diagnostics.merge diagnostics1 Diagnostics.empty in
   let expected = expect_error_in "B" ^ expect_error_in "A" in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics.merge behaves like List.rev_append";
 
-  let errors = Diagnostics.merge Diagnostics.empty errors2 in
+  let diagnostics = Diagnostics.merge Diagnostics.empty diagnostics2 in
   let expected = expect_error_in "C" ^ expect_error_in "D" in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics.merge behaves like List.rev_append";
   true
 
 let test_from_diagnostic_list () =
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         error_in "A";
         error_in "B";
         ())
   in
-  let errors = Diagnostics.get_diagnostic_list errors in
-  let expected = diagnostic_list_to_string errors in
-  let errors =
-    Diagnostics.(errors |> from_diagnostic_list |> get_diagnostic_list)
+  let diagnostics = Diagnostics.get_diagnostic_list diagnostics in
+  let expected = diagnostic_list_to_string diagnostics in
+  let diagnostics =
+    Diagnostics.(diagnostics |> from_diagnostic_list |> get_diagnostic_list)
   in
   Asserter.String_asserter.assert_equals
     expected
-    (errors |> diagnostic_list_to_string)
+    (diagnostics |> diagnostic_list_to_string)
     "get_diagnostic_list(from_diagnostic_list(x)) == x";
   Asserter.Bool_asserter.assert_equals
     true
@@ -258,7 +261,7 @@ let test_from_diagnostic_list () =
 
 let test_phases () =
   let a_path = create_path "A" in
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         Diagnostics.run_in_context a_path (fun () ->
             Diagnostics.add_diagnostic
@@ -280,35 +283,35 @@ let test_phases () =
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Diagnostics from earlier phase should come first";
   true
 
 let test_incremental_update () =
   let a_path = create_path "A" in
   let b_path = create_path "B" in
-  let (foo_error_a, ()) =
+  let (foo_diagnostics_a, ()) =
     Diagnostics.do_with_context a_path (fun () ->
         error_in "foo1";
         error_in "foo2";
         ())
   in
-  let (bar_error_a, ()) =
+  let (bar_diagnostics_a, ()) =
     Diagnostics.do_with_context a_path (fun () ->
         error_in "bar1";
         error_in "bar2";
         ())
   in
-  let (baz_error_b, ()) =
+  let (baz_diagnostics_b, ()) =
     Diagnostics.do_with_context b_path (fun () ->
         error_in "baz1";
         error_in "baz2";
         ())
   in
-  let errors =
+  let diagnostics =
     Diagnostics.incremental_update
-      ~old:foo_error_a
-      ~new_:bar_error_a
+      ~old:foo_diagnostics_a
+      ~new_:bar_diagnostics_a
       ~rechecked:(Relative_path.Set.singleton a_path)
   in
   let expected =
@@ -317,13 +320,13 @@ let test_incremental_update () =
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Incremental update should overwrite foo error with bar.";
 
-  let errors =
+  let diagnostics =
     Diagnostics.incremental_update
-      ~old:foo_error_a
-      ~new_:baz_error_b
+      ~old:foo_diagnostics_a
+      ~new_:baz_diagnostics_b
       ~rechecked:(Relative_path.Set.singleton b_path)
   in
   let expected =
@@ -334,23 +337,23 @@ let test_incremental_update () =
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     "Incremental update should add baz error and leave foo error unchanged";
 
-  let errors =
+  let diagnostics =
     Diagnostics.incremental_update
-      ~old:foo_error_a
+      ~old:foo_diagnostics_a
       ~new_:Diagnostics.empty
       ~rechecked:(Relative_path.Set.singleton a_path)
   in
   Asserter.Bool_asserter.assert_equals
     true
-    (Diagnostics.has_no_errors_or_warnings errors)
+    (Diagnostics.has_no_errors_or_warnings diagnostics)
     "Incremental update should clear errors if a rechecked file has no errors";
   true
 
 let test_merge_into_current () =
-  let (errors1, ()) =
+  let (diagnostics1, ()) =
     Diagnostics.do_ (fun () ->
         error_in "A";
         error_in "B";
@@ -374,38 +377,38 @@ let test_merge_into_current () =
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors1 |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics1 |> diagnostic_list_to_string)
     error_message;
 
-  let (sub_errors, ()) =
+  let (sub_diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         error_in "C";
         error_in "D";
         ())
   in
-  let (errors2, ()) =
+  let (diagnostics2, ()) =
     Diagnostics.do_ (fun () ->
-        Diagnostics.merge_into_current sub_errors;
+        Diagnostics.merge_into_current sub_diagnostics;
         ())
   in
   let expected2 = expect_error_in "C" ^ expect_error_in "D" in
   Asserter.String_asserter.assert_equals
     expected2
-    (Diagnostics.get_diagnostic_list errors2 |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics2 |> diagnostic_list_to_string)
     error_message;
 
-  let (errors, ()) =
+  let (diagnostics, ()) =
     Diagnostics.do_ (fun () ->
         error_in "A";
         error_in "B";
-        Diagnostics.merge_into_current sub_errors;
+        Diagnostics.merge_into_current sub_diagnostics;
         error_in "E";
         error_in "F";
         ())
   in
   Asserter.String_asserter.assert_equals
     expected
-    (Diagnostics.get_diagnostic_list errors |> diagnostic_list_to_string)
+    (Diagnostics.get_diagnostic_list diagnostics |> diagnostic_list_to_string)
     error_message;
   true
 
@@ -421,14 +424,14 @@ let test_performance () =
     | 0 -> acc
     | n ->
       let path = string_of_int n ^ ".php" in
-      let (errors, ()) =
+      let (diagnostics, ()) =
         Diagnostics.do_with_context (create_path path) (fun () -> error_in path)
       in
       (* note argument order: small first, big second *)
-      aux (Diagnostics.merge errors acc) (n - 1)
+      aux (Diagnostics.merge diagnostics acc) (n - 1)
   in
-  let errors = aux Diagnostics.empty n in
-  List.length (Diagnostics.get_diagnostic_list errors) = n
+  let diagnostics = aux Diagnostics.empty n in
+  List.length (Diagnostics.get_diagnostic_list diagnostics) = n
 
 (** Tests for has_no_errors: should return true when there are only warnings,
     false when there are actual errors *)
