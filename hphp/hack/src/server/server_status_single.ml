@@ -106,16 +106,18 @@ let process_file_input ctx ~error_filter file_input =
 (* Single-threaded implementation *)
 let go_sequential file_inputs ctx ~return_expanded_tast ~error_filter :
     Diagnostics.t * Tast.program Tast_with_dynamic.t Relative_path.Map.t =
-  let collect (errors_acc, tasts) file_input =
-    let (errors, file_tast) = process_file_input ctx ~error_filter file_input in
-    let errors_acc = Diagnostics.merge errors errors_acc in
+  let collect (diagnostics_acc, tasts) file_input =
+    let (diagnostics, file_tast) =
+      process_file_input ctx ~error_filter file_input
+    in
+    let diagnostics_acc = Diagnostics.merge diagnostics diagnostics_acc in
     let tasts =
       if return_expanded_tast then
         Relative_path.Map.union tasts file_tast
       else
         Relative_path.Map.empty
     in
-    (errors_acc, tasts)
+    (diagnostics_acc, tasts)
   in
   List.fold
     ~f:collect
@@ -125,28 +127,28 @@ let go_sequential file_inputs ctx ~return_expanded_tast ~error_filter :
 (* Multi-threaded worker job function *)
 let worker_job ctx ~error_filter (_worker_id, acc) file_inputs =
   List.fold
-    ~f:(fun (errors_acc, tasts) file_input ->
-      let (errors, file_tast) =
+    ~f:(fun (diagnostics_acc, tasts) file_input ->
+      let (diagnostics, file_tast) =
         process_file_input ctx ~error_filter file_input
       in
-      let errors_acc = Diagnostics.merge errors errors_acc in
+      let diagnostics_acc = Diagnostics.merge diagnostics diagnostics_acc in
       let tasts = Relative_path.Map.union tasts file_tast in
-      (errors_acc, tasts))
+      (diagnostics_acc, tasts))
     ~init:acc
     file_inputs
 
 (* Merge function for combining results from workers *)
 let merge_results ~return_expanded_tast (_worker_id, result) acc =
-  let (errors1, tasts1) = result in
-  let (errors2, tasts2) = acc in
-  let merged_errors = Diagnostics.merge errors1 errors2 in
+  let (diagnostics1, tasts1) = result in
+  let (diagnostics2, tasts2) = acc in
+  let merged_diagnostics = Diagnostics.merge diagnostics1 diagnostics2 in
   let merged_tasts =
     if return_expanded_tast then
       Relative_path.Map.union tasts1 tasts2
     else
       Relative_path.Map.empty
   in
-  (merged_errors, merged_tasts)
+  (merged_diagnostics, merged_tasts)
 
 (* Parallel implementation *)
 let go_parallel workers file_inputs ctx ~return_expanded_tast ~error_filter :
