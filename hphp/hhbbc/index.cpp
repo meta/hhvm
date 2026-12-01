@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <deque>
 #include <exception>
 #include <cstdio>
@@ -47,7 +48,9 @@
 #include <folly/SharedMutex.h>
 #include <folly/Synchronized.h>
 #include <folly/String.h>
+#include <folly/Synchronized.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
+#include <folly/executors/task_queue/PriorityUnboundedBlockingQueue.h>
 #include <folly/synchronization/AtomicRef.h>
 
 #include "hphp/runtime/base/array-iterator.h"
@@ -17498,6 +17501,337 @@ public:
 
 protected:
 
+  // The state of a class whose remaining children were split into slices. The
+  // owner fills in this partial state before queueing the slices.
+  struct ClassState {
+    struct Slice {
+      // Positions of the child classes in childEdges adjacency list
+      uint32_t begin;
+      uint32_t end;
+      // Result of the slice's children folded together
+      Data data;
+    };
+    explicit ClassState(uint32_t idx) : idx{idx} {}
+    // The class whose children are represented by slices.
+    const uint32_t idx;
+    // Slices that are remaining to be folded.
+    std::atomic<uint32_t> pendingSlices{0};
+    // Created once, before any slice is queued and never resized. So each
+    // slice's thread can write its own entry without a lock.
+    std::vector<Slice> slices;
+    // The class's own Data which could contain child data that was folded in
+    // before slicing.
+    Data data;
+  };
+
+  struct ProcessClass {
+    uint32_t idx;
+  };
+
+  struct ProcessSlice {
+    std::shared_ptr<ClassState> state;
+    uint32_t sliceIdx;
+  };
+
+  struct Stop {};
+
+  using WorkItem = std::variant<ProcessClass, ProcessSlice, Stop>;
+
+public:
+
+  // Walk every class bottom-up, folding each one's children into it and
+  // publishing the result. localIndex must hold every class in subclassMeta.all,
+  // in that order, and the class graph they belong to must be live and out of
+  // concurrent mode.
+  static void process_classes(LocalWalkIndex& localIndex,
+                              const SubclassMetadata& subclassMeta,
+                              StructuredLogEntry* sample) {
+    trace_time totalTime{"build_subclass_lists_local totalTime", sample};
+    always_assert(subclassMeta.all.size() == subclassMeta.meta.size());
+    always_assert(localIndex.classInfos.size() == subclassMeta.all.size());
+    always_assert(localIndex.classes.size() == subclassMeta.all.size());
+
+    {
+      trace_time t{"build_subclass_lists_local setComplete", sample};
+      for (auto const& cinfo : localIndex.classInfos) {
+        if (cinfo->classGraph.hasCompleteChildren() ||
+            cinfo->classGraph.isConservative()) {
+          continue;
+        }
+        cinfo->classGraph.setComplete();
+      }
+    }
+
+    for (auto const& cinfo : localIndex.classInfos) {
+      always_assert(cinfo->classGraph.hasCompleteChildren() ||
+                    cinfo->classGraph.isConservative());
+    }
+
+    size_t total = subclassMeta.all.size();
+    size_t totalEdges = [&]() {
+      size_t count = 0;
+      for (auto const& name : subclassMeta.all) {
+        count += subclassMeta.meta.at(name).parents.size();
+      }
+      return count;
+    }();
+    always_assert(total <= std::numeric_limits<uint32_t>::max());
+    always_assert(totalEdges <= std::numeric_limits<uint32_t>::max());
+
+    // Build the adjacency lists for both child and parent edges. This avoids
+    // looking up subclassMeta by name when we do the graph walk to populate
+    // subclass information. childEdges contains the list of child edges for
+    // each class in subclassMeta. The children of a class with index idx are
+    // present in childEdges in the range [childOff[idx], childOff[idx + 1]).
+    // Similarly for parentEdges.
+    std::vector<uint32_t> childOff(total + 1);
+    std::vector<uint32_t> parentOff(total + 1);
+    std::vector<uint32_t> childEdges;
+    std::vector<uint32_t> parentEdges;
+    {
+      trace_time t{"build_subclass_lists_local BuildAdjList", sample};
+      childEdges.reserve(totalEdges);
+      parentEdges.reserve(totalEdges);
+
+      for (size_t idx = 0; idx < subclassMeta.all.size(); ++idx) {
+        childOff[idx] = childEdges.size();
+        parentOff[idx] = parentEdges.size();
+        auto const name = subclassMeta.all[idx];
+        auto const& meta = subclassMeta.meta.at(name);
+        for (auto const child : meta.children) {
+          childEdges.emplace_back(subclassMeta.meta.at(child).idx);
+        }
+        for (auto const parent : meta.parents) {
+          parentEdges.emplace_back(subclassMeta.meta.at(parent).idx);
+        }
+      }
+      childOff[total] = childEdges.size();
+      parentOff[total] = parentEdges.size();
+
+      always_assert(childEdges.size() == parentEdges.size());
+    }
+
+    // Count the children each class is waiting on. Also settle the leafs
+    // here without publishing them (they have no subclasses).
+    std::vector<std::atomic<uint32_t>> unprocessedChildren(subclassMeta.all.size());
+    // For every class, record property names that are declared without
+    // AttrNoImplicitNullable anywhere in the subtree.
+    std::vector<SStringSet> subPropsWithImplicitNullable(total);
+    size_t leafCount = 0;
+    for(size_t idx = 0; idx < total; ++idx) {
+      unprocessedChildren[idx] = childOff[idx + 1] - childOff[idx];
+      if (!unprocessedChildren[idx]) ++leafCount;
+    }
+
+    // Only classes with children get published, so if there are none there
+    // is nothing to walk.
+    if (leafCount == total) return;
+
+    // Queue of work items that are ready to be processed - classes that are
+    // ready to be processed (all children in its subtree are processed),
+    // slices of an expensive class' children, or Stop. Since slices are
+    // required to complete the processing of a class, they are ranked higher
+    // in priority. Stop is used to stop the processing if we encounter any
+    // exception so it is the highest priority.
+    folly::PriorityUnboundedBlockingQueue<WorkItem> queue{3};
+    folly::Synchronized<std::exception_ptr> firstException;
+
+    size_t seeded = 0;
+    for (size_t idx = 0; idx < total; ++idx) {
+      if (childOff[idx + 1] != childOff[idx]) continue;
+      for (auto k = parentOff[idx]; k < parentOff[idx + 1]; ++k) {
+        auto const parentIdx = parentEdges[k];
+        auto const prev = unprocessedChildren[parentIdx].fetch_sub(1);
+        always_assert(prev > 0);
+        if (prev != 1) continue;
+        queue.addWithPriority(ProcessClass{parentIdx}, folly::Executor::LO_PRI);
+        ++seeded;
+      }
+    }
+    if (Trace::moduleEnabledRelease(Trace::hhbbc_time, 1)) {
+      Trace::ftraceRelease(
+        "build_subclass_lists_local: {} classes, {} leafs skipped, {} seeded\n",
+        total, leafCount, seeded
+      );
+    }
+
+    // Leafs are settled during seeding and never reach processClass, so
+    // they are not part of what the walk has left to do.
+    std::atomic<size_t> remaining{total - leafCount};
+    auto const workers = parallel::num_threads;
+
+    auto const shouldDistributeChildClasses = [](size_t perChildNs,
+                                                 uint32_t remaining) {
+      return perChildNs * remaining > 250*1000*1000;  // More than 250 ms remaining
+    };
+
+    // Compute the size of a slice heuristically, balancing two guidelines:
+    // 1. Don't split the children into more slices than there are threads.
+    //    The extra slices can't run in parallel anyway, and cost locking and
+    //    thrash to publish and claim.
+    // 2. Minimize the total time to process all slices. More slices means
+    //    more serial aggregation work; fewer slices means each slice takes
+    //    longer. The two balance out when the size of the slice is
+    //    sqrt(remaining).
+    auto const sliceSize = [](uint32_t remaining) {
+      return std::max<uint32_t>(
+        std::lround(std::sqrt(double(remaining))),
+        (remaining + parallel::num_threads - 1) / parallel::num_threads
+      );
+    };
+
+    auto const completeClass = [&](uint32_t idx, Data data) {
+      subPropsWithImplicitNullable[idx] = data.propsWithImplicitNullable;
+      publish(localIndex, localIndex.classInfo(idx), *localIndex.cls(idx), std::move(data));
+      // Add ready parents to the queue
+      for (auto k = parentOff[idx]; k < parentOff[idx + 1]; ++k) {
+        auto parentIdx = parentEdges[k];
+        auto const prev = unprocessedChildren[parentIdx].fetch_sub(1);
+        always_assert(prev > 0);
+        if (prev == 1) {
+          queue.addWithPriority(ProcessClass{parentIdx}, folly::Executor::LO_PRI);
+        }
+      }
+      if (remaining.fetch_sub(1) == 1) {
+        for (size_t i = 0; i < workers; ++i) {
+          queue.addWithPriority(Stop{}, folly::Executor::HI_PRI);
+        }
+      }
+    };
+
+    auto const foldSlices = [&](ClassState& state) {
+      for (auto& slice : state.slices) {
+        update_data(state.data, std::move(slice.data));
+      }
+      completeClass(state.idx, std::move(state.data));
+    };
+
+    auto const processSlice = [&](ProcessSlice item) {
+      auto& slice = item.state->slices[item.sliceIdx];
+      for (auto c = slice.begin; c < slice.end; ++c) {
+        auto const childIdx = childEdges[c];
+        auto childData = build_data(localIndex, childIdx, true,
+                                    subPropsWithImplicitNullable[childIdx]);
+        if (c == slice.begin) {
+          // Don't merge with a default Data as this can be destructive for
+          // boolean fields.
+          slice.data = std::move(childData);
+        } else {
+          update_data(slice.data, std::move(childData));
+        }
+      }
+      if (item.state->pendingSlices.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+        // All pending slices have been processed. Fold the slice results
+        // into the class result.
+        foldSlices(*item.state);
+      }
+    };
+
+    auto processClass = [&](uint32_t idx) {
+      auto data = build_data(localIndex, idx, false,
+                             subPropsWithImplicitNullable[idx]);
+      always_assert(childOff[idx + 1] > childOff[idx]);
+
+      auto const processChild = [&](uint32_t c) {
+        auto const childIdx = childEdges[c];
+        auto childData = build_data(localIndex, childIdx, true, subPropsWithImplicitNullable[childIdx]);
+        update_data(data, std::move(childData));
+      };
+
+      auto const childBegin = childOff[idx];
+      auto const childEnd = childOff[idx+1];
+      auto k = childBegin;
+      uint32_t nextCheck = 1;
+      uint32_t sizeOfSlice = 0;
+      auto const childStartTime = std::chrono::steady_clock::now();
+      for (; k < childEnd; ++k) {
+        auto const done = k - childBegin;
+        if (done == nextCheck) {
+          // Exponentially increase the interval at which we check if we need
+          // to distribute the children
+          nextCheck = nextCheck  < 64 ? nextCheck * 2 : nextCheck + 64;
+          auto elapsedNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - childStartTime
+          ).count();
+          auto avgChildBuildNs = elapsedNs/done;
+          if (shouldDistributeChildClasses(avgChildBuildNs, childEnd - k)) {
+            sizeOfSlice = sliceSize(childEnd - k);
+            break;
+          }
+        }
+        processChild(k);
+      }
+
+      if (k == childEnd) {
+        completeClass(idx, std::move(data));
+        return;
+      }
+
+      always_assert(sizeOfSlice > 0);
+      auto state = std::make_shared<ClassState>(idx);
+      state->data = std::move(data);
+      state->slices.reserve((childEnd - k + sizeOfSlice - 1)/ sizeOfSlice);
+      for (auto i = k; i < childEnd; i += sizeOfSlice) {
+        state->slices.push_back(
+          {i, std::min<uint32_t>(i + sizeOfSlice, childEnd)}
+        );
+      }
+      auto const count = state->slices.size();
+      // Cast to uint32_t is okay since we should never have more slices than
+      // the number of threads.
+      state->pendingSlices.store(static_cast<uint32_t>(count), std::memory_order_relaxed);
+      for (uint32_t s = 0; s < count; ++s) {
+        queue.addWithPriority(ProcessSlice{state, s}, folly::Executor::MID_PRI);
+      }
+    };
+
+    // Walk the graph
+    {
+      trace_time t{"build_subclass_lists_local aggregateAndPublish", sample};
+      parallel::thread_pool pool;
+
+      pool.run(
+        workers,
+        [&](size_t) {
+          try {
+            while(true) {
+              auto item = queue.take(); // Blocks if the queue is empty
+              auto const stop = match<bool>(
+                item,
+                [&] (ProcessClass& c) { processClass(c.idx); return false; },
+                [&] (ProcessSlice& s) { processSlice(std::move(s)); return false; },
+                [&] (Stop&) {return true;}
+              );
+              if (stop) break;
+            }
+          } catch (...) {
+            // All exceptions are caught here, set the firstException variable
+            // and queue work items to stop the threads.
+            auto const first = [&] {
+              auto locked = firstException.wlock();
+              if (*locked) return false;
+              *locked = std::current_exception();
+              return true;
+            }();
+            if (first) {
+              for (size_t i = 0; i < workers; ++i) {
+                queue.addWithPriority(Stop{}, folly::Executor::HI_PRI);
+              }
+            }
+          }
+        }
+      );
+
+      if (auto locked = firstException.rlock(); *locked) {
+        std::rethrow_exception(*locked);
+      }
+
+      always_assert_flog(remaining.load() == 0, "Failed to process {}\n", remaining.load());
+    }
+  }
+
+protected:
+
   // Take all of the func families produced by this job and group them
   // together into FuncFamilyGroups. We produce both the
   // FuncFamilyGroups themselves, but also the associated ids in each
@@ -17898,7 +18232,8 @@ protected:
   static Data build_data_for_class(Index& index,
                                    const ClassInfo2* cinfo,
                                    const php::Class& cls,
-                                   bool subtreeComplete) {
+                                   bool subtreeComplete,
+                                   const SStringSet& subPropsWithImplicitNullable) {
     Data data;
 
     // Use the method family table to build initial MethInfos (if
@@ -17964,6 +18299,28 @@ protected:
         data.propsWithImplicitNullable.emplace(prop.name);
       }
     }
+    if (subtreeComplete) {
+      // Add the implicitly nullable property names collected from this
+      // class's subtree. publish uses them to clear AttrNoImplicitNullable on
+      // ancestors that declare the same property.
+      //
+      // Local build subclass lists folds each class only into its direct
+      // parents, so without this a redeclaration further down (C below) would
+      // never reach an ancestor (A) when the classes in between (B) don't
+      // redeclare the property. Remote passes an empty set, since each job
+      // folds every descendant into its roots directly.
+      //
+      // Example:
+      //   abstract class A { protected ?string $p = 'default'; }
+      //   class B extends A {}
+      //   final class C extends B {
+      //     protected ?string $p;   // no initializer: starts as null
+      //   }
+      data.propsWithImplicitNullable.insert(
+        begin(subPropsWithImplicitNullable),
+        end(subPropsWithImplicitNullable)
+      );
+    }
 
     for (auto const& [n, info] : cinfo->propDeclInfo) {
       auto& decls = data.propDeclInfo[n];
@@ -17983,10 +18340,11 @@ protected:
   // Create a Data representing the single ClassInfo or split with the
   // name "clsname".
   static Data build_data(LocalIndex& index, SString clsname) {
+    static const SStringSet kEmpty;
     // Does this name represent a class?
     if (auto const cinfo = folly::get_default(index.classInfos, clsname)) {
       return build_data_for_class(index, cinfo, index.cls(cinfo->name),
-                                  index.leafs.contains(clsname));
+                                  index.leafs.contains(clsname), kEmpty);
     }
 
     // It doesn't represent a class. It should represent a
@@ -18001,6 +18359,12 @@ protected:
     // Split already contains the Data, so nothing to do but return
     // it.
     return split->data;
+  }
+
+  static Data build_data(LocalWalkIndex& index, uint32_t idx, bool isChild,
+                         const SStringSet& subPropsWithImplicitNullable) {
+    return build_data_for_class(index, index.classInfo(idx), *index.cls(idx),
+                                isChild, subPropsWithImplicitNullable);
   }
 
   static void update_data(Data& data, Data childData) {
