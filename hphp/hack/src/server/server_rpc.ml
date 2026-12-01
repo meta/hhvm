@@ -10,18 +10,20 @@
 open Hh_prelude
 open Option.Monad_infix
 
-(** [take_max_errors n errors] truncate [errors] so its length is
+(** [take_max_errors n diagnostics] truncate [diagnostics] so its length is
   at most [n].
 
-  Returns the truncated errors and the dropped error count. *)
+  Returns the truncated diagnostics and the dropped diagnostic count. *)
 let take_max_errors
-    (max_errors : int option) (error_list : (_, _) User_diagnostic.t list) :
-    (_, _) User_diagnostic.t list * int =
+    (max_errors : int option) (diagnostics_list : (_, _) User_diagnostic.t list)
+    : (_, _) User_diagnostic.t list * int =
   match max_errors with
   | Some max_errors ->
-    let (error_list, dropped_errors) = List.split_n error_list max_errors in
-    (error_list, List.length dropped_errors)
-  | None -> (error_list, 0)
+    let (diagnostics_list, dropped_diagnostics) =
+      List.split_n diagnostics_list max_errors
+    in
+    (diagnostics_list, List.length dropped_diagnostics)
+  | None -> (diagnostics_list, 0)
 
 let single_ctx env path file_input =
   let contents =
@@ -48,7 +50,7 @@ let handle :
  fun genv env ~is_stale metadata -> function
   | Server_command_types.STATUS { max_errors; error_filter } ->
     log_check_response env;
-    let (error_list, dropped_count) =
+    let (diagnostics_list, dropped_count) =
       env.Server_env.diagnostics
       |> Diagnostics.sort_and_finalize
       |> Filter_diagnostics.filter error_filter
@@ -73,7 +75,7 @@ let handle :
     ( env,
       {
         Server_command_types.Server_status.liveness;
-        error_list;
+        error_list = diagnostics_list;
         dropped_count;
         last_recheck_stats;
         file_watcher_clock = env.Server_env.clock;
@@ -95,7 +97,7 @@ let handle :
       }
     in
     let ctx = lazy (Provider_utils.ctx_from_server_env env) in
-    let (errors, tasts) =
+    let (diagnostics, tasts) =
       let use_cached_diagnostics =
         genv.Server_env.local_config
           .Server_local_config.status_single_use_cached_diagnostics
@@ -129,8 +131,8 @@ let handle :
           ~return_expanded_tast
           ~error_filter
     in
-    let errors =
-      errors |> Diagnostics.sort_and_finalize |> take_max_errors max_errors
+    let diagnostics =
+      diagnostics |> Diagnostics.sort_and_finalize |> take_max_errors max_errors
     in
     (* Unforced lazy values are closures which make serialization over RPC fail. *)
     let tasts =
@@ -146,7 +148,7 @@ let handle :
       else
         None
     in
-    (env, (errors, tasts))
+    (env, (diagnostics, tasts))
   | Server_command_types.LOG_ERRORS
       { files; log_file; error_filter; preexisting_warnings } ->
     let telemetry =
