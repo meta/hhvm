@@ -92,14 +92,14 @@ let from_diagnostic_list errors =
     Relative_path.Map.singleton Relative_path.default errors
 
 (* Get most recently-ish added error. *)
-let get_last error_map =
+let get_last diagnostics_map =
   (* If this map has more than one element, we pick an arbitrary file. Because
    * of that, we might not end up with the most recent error and generate a
    * less-specific error message. This should be rare. *)
-  match Relative_path.Map.max_binding_opt error_map with
+  match Relative_path.Map.max_binding_opt diagnostics_map with
   | None -> None
-  | Some (_, error_list) ->
-    (match List.rev error_list with
+  | Some (_, diagnostics_list) ->
+    (match List.rev diagnostics_list with
     | [] -> None
     | e :: _ -> Some e)
 
@@ -127,20 +127,20 @@ let (get_disallowed_fixme_pos : (Pos.t -> error_code -> Pos.t option) ref) =
 let (get_ignore_pos : (Pos.t -> error_code -> Pos.t option) ref) =
   ref (fun _ _ -> None)
 
-let drop_fixmed_errors (errs : ('a, 'b) User_diagnostic.t list) :
+let drop_fixmed_errors (diagnostics : ('a, 'b) User_diagnostic.t list) :
     ('a, 'b) User_diagnostic.t list =
-  List.filter errs ~f:(fun e -> not e.User_diagnostic.is_fixmed)
+  List.filter diagnostics ~f:(fun e -> not e.User_diagnostic.is_fixmed)
 
 let drop_fixmed_errors_in_files (t : t) : t =
   Relative_path.Map.fold
     t
     ~init:Relative_path.Map.empty
-    ~f:(fun file errs acc ->
-      let errs_without_fixmes = drop_fixmed_errors errs in
-      if List.is_empty errs_without_fixmes then
+    ~f:(fun file diagnostics acc ->
+      let diagnostics_without_fixmes = drop_fixmed_errors diagnostics in
+      if List.is_empty diagnostics_without_fixmes then
         acc
       else
-        Relative_path.Map.add acc ~key:file ~data:errs_without_fixmes)
+        Relative_path.Map.add acc ~key:file ~data:diagnostics_without_fixmes)
 
 let drop_fixmes_if (err : t) (drop : bool) : t =
   if drop then
@@ -153,7 +153,7 @@ let drop_fixmes_if (err : t) (drop : bool) : t =
 let get_diagnostic_list ?(drop_fixmed = true) err =
   files_t_to_list (drop_fixmes_if err drop_fixmed)
 
-let (error_map : diagnostic list Relative_path.Map.t ref) =
+let (diagnostics_map : diagnostic list Relative_path.Map.t ref) =
   ref Relative_path.Map.empty
 
 let accumulate_errors = ref false
@@ -174,11 +174,11 @@ let badpos_message_2 =
 
 let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
     =
-  let error_map_copy = !error_map in
+  let diagnostics_map_copy = !diagnostics_map in
   let accumulate_errors_copy = !accumulate_errors in
   let get_hh_fixme_pos_copy = !get_hh_fixme_pos in
   (get_hh_fixme_pos := (fun _ _ -> None));
-  error_map := Relative_path.Map.empty;
+  diagnostics_map := Relative_path.Map.empty;
   accumulate_errors := true;
   let (result, errors) =
     Utils.try_finally
@@ -186,12 +186,12 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
         begin
           fun () ->
             let result = f1 () in
-            (result, !error_map)
+            (result, !diagnostics_map)
         end
       ~finally:
         begin
           fun () ->
-            error_map := error_map_copy;
+            diagnostics_map := diagnostics_map_copy;
             accumulate_errors := accumulate_errors_copy;
             get_hh_fixme_pos := get_hh_fixme_pos_copy
         end
@@ -240,12 +240,12 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
     | User_diagnostic.Warning _ ->
       if !accumulate_errors then begin
         let current_list =
-          Relative_path.Map.find_opt !error_map !current_file
+          Relative_path.Map.find_opt !diagnostics_map !current_file
           |> Option.value ~default:[]
         in
-        error_map :=
+        diagnostics_map :=
           Relative_path.Map.add
-            !error_map
+            !diagnostics_map
             ~key:!current_file
             ~data:(error :: current_list)
       end;
@@ -254,29 +254,29 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
 (* Reset errors before running [f] so that we can return the errors
  * caused by f. These errors are not added in the global list of errors. *)
 let do_ ?(drop_fixmed = true) f =
-  let error_map_copy = !error_map in
+  let diagnostics_map_copy = !diagnostics_map in
   let accumulate_errors_copy = !accumulate_errors in
-  error_map := Relative_path.Map.empty;
+  diagnostics_map := Relative_path.Map.empty;
   accumulate_errors := true;
   let get_hh_fixme_pos_copy = !get_hh_fixme_pos in
-  let (result, out_errors) =
+  let (result, out_diagnostics) =
     Utils.try_finally
       ~f:
         begin
           fun () ->
             let result = f () in
-            (result, !error_map)
+            (result, !diagnostics_map)
         end
       ~finally:
         begin
           fun () ->
-            error_map := error_map_copy;
+            diagnostics_map := diagnostics_map_copy;
             accumulate_errors := accumulate_errors_copy;
             get_hh_fixme_pos := get_hh_fixme_pos_copy
         end
   in
-  let out_errors = files_t_map ~f:List.rev out_errors in
-  (drop_fixmes_if out_errors drop_fixmed, result)
+  let out_diagnostics = files_t_map ~f:List.rev out_diagnostics in
+  (drop_fixmes_if out_diagnostics drop_fixmed, result)
 
 let run_in_context path f =
   let context_copy = !current_file in
@@ -289,11 +289,11 @@ let run_with_span span f =
   Utils.try_finally ~f ~finally:(fun () -> current_span := old_span)
 
 (* Log important data if lazy_decl triggers a crash *)
-let lazy_decl_error_logging error error_map to_absolute to_string =
-  let error_list = files_t_to_list !error_map in
-  (* Print the current error list, which should be empty *)
+let lazy_decl_error_logging error diagnostics_map to_absolute to_string =
+  let diagnostics_list = files_t_to_list !diagnostics_map in
+  (* Print the current diagnostics list, which should be empty *)
   Printf.eprintf "%s" "Error list(should be empty):\n";
-  List.iter error_list ~f:(fun err ->
+  List.iter diagnostics_list ~f:(fun err ->
       let msg = err |> to_absolute |> to_string in
       Printf.eprintf "%s\n" msg);
   Printf.eprintf "%s" "Offending error:\n";
@@ -436,12 +436,12 @@ let set_current_list file_t_map new_list =
     Relative_path.Map.add !file_t_map ~key:!current_file ~data:new_list
 
 let run_and_check_for_errors (f : unit -> 'res) : 'res * bool =
-  let old_error_list = get_current_list !error_map in
+  let old_diagnostics_list = get_current_list !diagnostics_map in
   let count_errors lst = List.count lst ~f:has_severity_err in
-  let old_count = count_errors old_error_list in
+  let old_count = count_errors old_diagnostics_list in
   let result = f () in
-  let new_error_list = get_current_list !error_map in
-  let new_count = count_errors new_error_list in
+  let new_diagnostics_list = get_current_list !diagnostics_map in
+  let new_count = count_errors new_diagnostics_list in
   (result, not (Int.equal old_count new_count))
 
 let do_with_context ?(drop_fixmed = true) path f =
@@ -596,17 +596,17 @@ let add_error_impl error =
       | _ -> ()
     in
     (* Cheap test to avoid duplicating most recent error *)
-    let error_list = get_current_list !error_map in
-    match error_list with
+    let diagnostics_list = get_current_list !diagnostics_map in
+    match diagnostics_list with
     | old_error :: _ when equal_diagnostic error old_error -> ()
-    | _ -> set_current_list error_map (error :: error_list)
+    | _ -> set_current_list diagnostics_map (error :: diagnostics_list)
   else
     (* We have an error, but haven't handled it in any way *)
     let msg = error |> User_diagnostic.to_absolute |> to_string in
     if !in_lazy_decl then
       lazy_decl_error_logging
         msg
-        error_map
+        diagnostics_map
         User_diagnostic.to_absolute
         to_string
     else if error.User_diagnostic.is_fixmed then
@@ -616,7 +616,7 @@ let add_error_impl error =
 
 (* Whether we've found at least one error (not warning) *)
 let currently_has_errors () =
-  List.exists (get_current_list !error_map) ~f:has_severity_err
+  List.exists (get_current_list !diagnostics_map) ~f:has_severity_err
 
 module Parsing = Error_codes.Parsing
 module Naming = Error_codes.Naming
@@ -949,15 +949,15 @@ and empty = Relative_path.Map.empty
 let from_file_diagnostic_list (errors : (Relative_path.t * diagnostic) list) : t
     =
   List.fold errors ~init:Relative_path.Map.empty ~f:(fun errors (file, diag) ->
-      let errors_for_file =
+      let diagnostics_for_file =
         Relative_path.Map.find_opt errors file |> Option.value ~default:[]
       in
-      let errors_for_file = diag :: errors_for_file in
-      Relative_path.Map.add errors ~key:file ~data:errors_for_file)
+      let diagnostics_for_file = diag :: diagnostics_for_file in
+      Relative_path.Map.add errors ~key:file ~data:diagnostics_for_file)
 
 let as_map (t : t) : diagnostic list Relative_path.Map.t = t
 
-let merge_into_current errors = error_map := merge errors !error_map
+let merge_into_current errors = diagnostics_map := merge errors !diagnostics_map
 
 (*****************************************************************************)
 (* Accessors. (All methods delegated to the parameterized module.) *)
@@ -1102,30 +1102,33 @@ let as_telemetry
       ~init:(Relative_path.Map.empty, 0, false)
       ~f:(fun
            path
-           file_errors
-           ((errors_acc, errors_acc_count, is_truncated) as acc)
+           file_diagnostics
+           ((diagnostics_acc, diagnostics_acc_count, is_truncated) as acc)
          ->
         if is_truncated then
           acc
         else
-          let file_errors_count = List.length file_errors in
-          let remaining_capacity = limit - errors_acc_count in
-          let is_truncated = remaining_capacity < file_errors_count in
-          let file_errors =
+          let file_diagnostics_count = List.length file_diagnostics in
+          let remaining_capacity = limit - diagnostics_acc_count in
+          let is_truncated = remaining_capacity < file_diagnostics_count in
+          let file_diagnostics =
             if is_truncated then
-              List.take file_errors remaining_capacity
+              List.take file_diagnostics remaining_capacity
             else
-              file_errors
+              file_diagnostics
           in
-          let file_errors =
+          let file_diagnostics =
             let remaining_with_context =
-              with_context_limit - errors_acc_count
+              with_context_limit - diagnostics_acc_count
             in
-            List.mapi file_errors ~f:(fun i error ->
+            List.mapi file_diagnostics ~f:(fun i error ->
                 L.{ error; include_context = i < remaining_with_context })
           in
-          ( Relative_path.Map.add errors_acc ~key:path ~data:file_errors,
-            errors_acc_count + file_errors_count,
+          ( Relative_path.Map.add
+              diagnostics_acc
+              ~key:path
+              ~data:file_diagnostics,
+            diagnostics_acc_count + file_diagnostics_count,
             is_truncated ))
   in
   let error_to_telemetry ({ L.error; include_context } : L.error_to_process) :
@@ -1441,10 +1444,10 @@ let fold (errors : t) ~(init : 'acc) ~f =
   Relative_path.Map.fold errors ~init ~f:(fun path errors acc ->
       List.fold errors ~init:acc ~f:(fun acc error -> f path error acc))
 
-let count_errors_and_warnings (error_list : (_, _) User_diagnostic.t list) :
-    int * int =
+let count_errors_and_warnings (diagnostics_list : (_, _) User_diagnostic.t list)
+    : int * int =
   List.fold
-    error_list
+    diagnostics_list
     ~init:(0, 0)
     ~f:(fun (err_count, warn_count) { User_diagnostic.severity; _ } ->
       match severity with
@@ -1500,8 +1503,8 @@ let mark_warnings_trusted (keys : (int * Pos.t) list) : unit =
     List.fold keys ~init:WarningKeySet.empty ~f:(fun acc key ->
         WarningKeySet.add key acc)
   in
-  error_map :=
-    Relative_path.Map.map !error_map ~f:(fun diagnostics ->
+  diagnostics_map :=
+    Relative_path.Map.map !diagnostics_map ~f:(fun diagnostics ->
         List.map diagnostics ~f:(fun diag ->
             match diag.User_diagnostic.severity with
             | User_diagnostic.Warning { is_trusted = false }
@@ -1516,8 +1519,8 @@ let mark_warnings_trusted (keys : (int * Pos.t) list) : unit =
             | _ -> diag))
 
 let mark_all_warnings_trusted () : unit =
-  error_map :=
-    Relative_path.Map.map !error_map ~f:(fun diagnostics ->
+  diagnostics_map :=
+    Relative_path.Map.map !diagnostics_map ~f:(fun diagnostics ->
         List.map diagnostics ~f:(fun diag ->
             match diag.User_diagnostic.severity with
             | User_diagnostic.Warning { is_trusted = false } ->
