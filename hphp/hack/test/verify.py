@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Dict, List, Optional, Tuple
 
-from hphp.hack.test.parse_errors import Error, parse_errors, sprint_errors
+from hphp.hack.test.parse_errors import Error, parse_diagnostics, sprint_diagnostics
 
 DEFAULT_OUT_EXT = ".out"
 DEFAULT_EXP_EXT = ".exp"
@@ -135,71 +135,77 @@ same name as test, but with .flags extension.
 """
 
 
-def compare_errors_by_line_no(
-    errors_exp: List[Error], errors_out: List[Error]
+def compare_diagnostics_by_line_no(
+    diagnostics_exp: List[Error], diagnostics_out: List[Error]
 ) -> Tuple[List[Error], List[Error]]:
     i_out = 0
     i_exp = 0
-    len_out = len(errors_out)
-    len_exp = len(errors_exp)
-    errors_in_out_not_in_exp = []
-    errors_in_exp_not_in_out = []
+    len_out = len(diagnostics_out)
+    len_exp = len(diagnostics_exp)
+    diagnostics_in_out_not_in_exp = []
+    diagnostics_in_exp_not_in_out = []
     while i_out < len_out and i_exp < len_exp:
-        err_out = errors_out[i_out]
-        err_exp = errors_exp[i_exp]
+        err_out = diagnostics_out[i_out]
+        err_exp = diagnostics_exp[i_exp]
         l_out = err_out.message.position.line
         l_exp = err_exp.message.position.line
         if l_out < l_exp:
-            errors_in_out_not_in_exp.append(err_out)
+            diagnostics_in_out_not_in_exp.append(err_out)
             i_out += 1
         elif l_exp < l_out:
-            errors_in_exp_not_in_out.append(err_exp)
+            diagnostics_in_exp_not_in_out.append(err_exp)
             i_exp += 1
         else:
             i_out += 1
             i_exp += 1
     if i_out >= len_out:
         for i in range(i_exp, len_exp):
-            errors_in_exp_not_in_out.append(errors_exp[i])
+            diagnostics_in_exp_not_in_out.append(diagnostics_exp[i])
     elif i_exp >= len_exp:
         for i in range(i_out, len_out):
-            errors_in_out_not_in_exp.append(errors_out[i])
-    return (errors_in_exp_not_in_out, errors_in_out_not_in_exp)
+            diagnostics_in_out_not_in_exp.append(diagnostics_out[i])
+    return (diagnostics_in_exp_not_in_out, diagnostics_in_out_not_in_exp)
 
 
-def compare_output_files_error_lines_only(
+def compare_output_files_diagnostic_lines_only(
     file_out: str, file_exp: str
 ) -> Tuple[bool, str]:
     out = ""
     failed = False
     try:
-        errors_out = parse_errors(file_out)
-        errors_exp = parse_errors(file_exp)
+        diagnostics_out = parse_diagnostics(file_out)
+        diagnostics_exp = parse_diagnostics(file_exp)
         (
-            errors_in_exp_not_in_out,
-            errors_in_out_not_in_exp,
-        ) = compare_errors_by_line_no(errors_out=errors_out, errors_exp=errors_exp)
+            diagnostics_in_exp_not_in_out,
+            diagnostics_in_out_not_in_exp,
+        ) = compare_diagnostics_by_line_no(
+            diagnostics_out=diagnostics_out, diagnostics_exp=diagnostics_exp
+        )
 
-        failed = bool(errors_in_exp_not_in_out) or bool(errors_in_out_not_in_exp)
-        if errors_in_exp_not_in_out:
+        failed = bool(diagnostics_in_exp_not_in_out) or bool(
+            diagnostics_in_out_not_in_exp
+        )
+        if diagnostics_in_exp_not_in_out:
             out += f"""\033[93mExpected errors which were not produced:\033[0m
-{sprint_errors(errors_in_exp_not_in_out)}
+{sprint_diagnostics(diagnostics_in_exp_not_in_out)}
 """
-        if errors_in_out_not_in_exp:
+        if diagnostics_in_out_not_in_exp:
             out += f"""\033[93mProduced errors which were not expected:\033[0m
-{sprint_errors(errors_in_out_not_in_exp)}
+{sprint_diagnostics(diagnostics_in_out_not_in_exp)}
 """
     except IOError as e:
         out = f"Warning: {e}"
     return (failed, out)
 
 
-def check_output_error_lines_only(
+def check_output_diagnostic_lines_only(
     test: str, out_ext: str = DEFAULT_OUT_EXT, exp_ext: str = DEFAULT_EXP_EXT
 ) -> Tuple[bool, str]:
     file_out = test + out_ext
     file_exp = test + exp_ext
-    return compare_output_files_error_lines_only(file_out=file_out, file_exp=file_exp)
+    return compare_output_files_diagnostic_lines_only(
+        file_out=file_out, file_exp=file_exp
+    )
 
 
 def get_test_flags(path: str) -> List[str]:
@@ -222,7 +228,7 @@ def check_output(
     check_expected_included_in_actual: bool,
 ) -> Result:
     if only_compare_error_lines:
-        (failed, out) = check_output_error_lines_only(case.file_path)
+        (failed, out) = check_output_diagnostic_lines_only(case.file_path)
         return Result(test_case=case, output=out, is_failure=failed)
     else:
         out_path = (

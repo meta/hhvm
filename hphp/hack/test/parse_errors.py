@@ -59,7 +59,7 @@ def end_of_file(line: str) -> bool:
     return line == "" or line == "\n"
 
 
-def parse_errors(output_file_name: str) -> List[Error]:
+def parse_diagnostics(output_file_name: str) -> List[Error]:
     with open(output_file_name) as output_file:
         try:
             return parse_error(output_file, True)
@@ -80,7 +80,7 @@ def same_error(line: str, multiple_error_file: bool) -> bool:
 # parse a "plain" formatted error. The expected format is emittted by
 # Errors.to_string (OCaml) or Error::display_plain() (Rust).
 def parse_error(output_file: IO[str], multiple_error_file: bool) -> List[Error]:
-    errors = []
+    diagnostics = []
     line = output_file.readline()
     while not end_of_file(line):
         if line == "No errors\n":
@@ -103,8 +103,8 @@ def parse_error(output_file: IO[str], multiple_error_file: bool) -> List[Error]:
             (line, reasonMessage) = parse_message(output_file, line)
             reason = PositionedMessage(reasonPos, reasonMessage)
             reasons.append(reason)
-        errors.append(make_error(severity, errorCode, position, message, reasons))
-    return errors
+        diagnostics.append(make_error(severity, errorCode, position, message, reasons))
+    return diagnostics
 
 
 position_regex = r'^\s*File "(.*)", line (\d+), characters (\d+)-(\d+):(\[\d+\])?\n'
@@ -194,10 +194,10 @@ def sprint_error(error: Error) -> str:
     return "".join(out)
 
 
-def sprint_errors(errors: List[Error]) -> str:
-    if not errors:
+def sprint_diagnostics(diagnostics: List[Error]) -> str:
+    if not diagnostics:
         return "No errors\n"
     out = []
-    for error in errors:
+    for error in diagnostics:
         out.append(sprint_error(error))
     return "".join(out)
