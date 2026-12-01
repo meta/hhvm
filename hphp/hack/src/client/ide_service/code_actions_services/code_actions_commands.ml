@@ -197,7 +197,7 @@ let create_agentic_user_prompt ctxt_pos user_error =
   Buffer.add_string buf agentic_suffix;
   Buffer.contents buf
 
-(* -- Generate code actions from errors ------------------------------------- *)
+(* -- Generate code actions from diagnostics ------------------------------------- *)
 
 let error_to_show_inline_chat_command user_error line_agnostic_hash =
   let claim = User_diagnostic.claim_message user_error in
@@ -297,9 +297,9 @@ let error_to_show_sidebar_chat_command user_error line_agnostic_hash =
   let title = Format.sprintf {|Devmate Agent Fix - %s|} (snd claim) in
   Code_action_types.{ title; command_args }
 
-let errors_to_commands errors selection =
+let diagnostics_to_commands diagnostics selection =
   List.concat_map
-    (Diagnostics.get_diagnostic_list ~drop_fixmed:false errors)
+    (Diagnostics.get_diagnostic_list ~drop_fixmed:false diagnostics)
     ~f:(fun user_error ->
       if Pos.contains (User_diagnostic.get_pos user_error) selection then
         let line_agnostic_hash =
@@ -431,6 +431,6 @@ let find ~entry pos ctx ~error_filter : Code_action_types.command list =
       =
     Tast_provider.compute_tast_and_errors_quarantined ~ctx ~entry ~error_filter
   in
-  let error_commands = errors_to_commands diagnostics pos in
+  let diagnostic_commands = diagnostics_to_commands diagnostics pos in
   let simplihack_commands = generate_simplihack_commands ctx tast pos in
-  error_commands @ simplihack_commands
+  diagnostic_commands @ simplihack_commands
