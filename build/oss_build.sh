@@ -344,8 +344,8 @@ ensure_system_dependencies() {
   local package_manager=""
   local common_packages=(
     autoconf automake bison bzip2 ca-certificates cmake diffutils file
-    flex gawk gperf gzip libtool make meson ninja-build openssl patch python3 rsync
-    tar unzip zip
+    flex gawk gperf gzip libtool make meson ninja-build openssl patch
+    python3 python3-jinja2 rsync tar unzip zip
   )
   local packages=()
   local package_query=()
@@ -364,7 +364,7 @@ ensure_system_dependencies() {
       procps-ng which xz
       double-conversion-devel libedit-devel brotli-devel bzip2-devel zlib-devel
       binutils-devel glibc-gconv-extra libaio-devel libatomic lz4-devel
-      numactl-devel openssl-devel
+      numactl-devel openssl-devel snappy-devel
       python3-devel libjpeg-turbo-devel
       libpng-devel freetype-devel
       libcurl-devel systemd-devel libbpf-devel libunwind-devel libcap-devel
@@ -381,7 +381,7 @@ ensure_system_dependencies() {
       build-essential git opam perl pkg-config procps xz-utils
       clang libclang-dev libdouble-conversion-dev libedit-dev libbrotli-dev
       libbz2-dev zlib1g-dev
-      libaio-dev libiberty-dev liblz4-dev libnuma-dev libssl-dev
+      libaio-dev libiberty-dev liblz4-dev libnuma-dev libssl-dev libsnappy-dev
       libjpeg-dev libpng-dev
       libfreetype-dev libicu-dev libonig-dev
       libcurl4-openssl-dev libsystemd-dev libbpf-dev libunwind-dev libcap-dev
