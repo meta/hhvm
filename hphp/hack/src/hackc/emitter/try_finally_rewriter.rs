@@ -321,10 +321,12 @@ pub(super) fn emit_finally_epilogue<'a>(
     Ok(if jump_instrs.0.is_empty() {
         instr::empty()
     } else if jump_instrs.0.len() == 1 {
-        let (_, instr) = jump_instrs.0.iter().next().unwrap();
+        let (id, instr) = jump_instrs.0.iter().next().unwrap();
         InstrSeq::gather(vec![
             emit_pos(pos),
-            instr::isset_l(e.local_gen_mut().get_label().clone()),
+            instr::c_get_quiet_l(e.local_gen_mut().get_label().clone()),
+            instr::int(id.0.into()),
+            instr::same(),
             instr::jmp_z(finally_end),
             emit_instr(e, env, pos, instr)?,
         ])
