@@ -196,8 +196,8 @@ let relativize (s : string) : string =
 let indent_string_with (indent : string) (error : string) : string =
   indent ^ String.concat ~sep:("\n" ^ indent) Str.(split (regexp "\n") error)
 
-let indent_strings_with (indent : string) (errors : string list) : string =
-  String.concat ~sep:"" @@ List.map ~f:(indent_string_with indent) errors
+let indent_strings_with (indent : string) (diagnostics : string list) : string =
+  String.concat ~sep:"" @@ List.map ~f:(indent_string_with indent) diagnostics
 
 let assertEqual expected got =
   let expected = String.strip expected in
