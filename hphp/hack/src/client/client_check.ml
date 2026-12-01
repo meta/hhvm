@@ -394,7 +394,7 @@ let main_internal
              (Server_config.warnings_generated_files config))
         args.warning_switches
     in
-    let%lwt (((error_list, dropped_count), tasts), telemetry) =
+    let%lwt (((diagnostics_list, dropped_count), tasts), telemetry) =
       rpc
         args
         (Server_command_types.STATUS_SINGLE
@@ -421,7 +421,7 @@ let main_internal
 
     let status =
       {
-        error_list;
+        Server_command_types.Server_status.error_list = diagnostics_list;
         dropped_count;
         Server_command_types.Server_status.liveness =
           Server_command_types.Live_status;
