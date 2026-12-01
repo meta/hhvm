@@ -104,9 +104,9 @@ let update_reverse_naming_table_from_env_and_get_duplicate_name_errors
     ~start_t:t;
   (env, Hh_logger.log_duration ("Naming " ^ telemetry_label) t)
 
-let validate_no_errors (errors : Diagnostics.t) : unit =
+let validate_no_errors (diagnostics : Diagnostics.t) : unit =
   let witness_opt =
-    Diagnostics.fold_errors errors ~init:None ~f:(fun path error _acc ->
+    Diagnostics.fold_errors diagnostics ~init:None ~f:(fun path error _acc ->
         Some (path, error))
   in
   match witness_opt with
@@ -213,7 +213,7 @@ let defer_or_do_type_check
       Server_env.Rust_disk_provider_read_telemetry.get_totals ()
     in
     let {
-      Typing_check_service.diagnostics = errorl;
+      Typing_check_service.diagnostics = new_diagnostics;
       telemetry = typecheck_telemetry;
       _;
     } =
@@ -258,7 +258,10 @@ let defer_or_do_type_check
         ~warnings_saved_state:Server_env.(env.init_env.mergebase_warning_hashes)
     in
     let env =
-      { env with diagnostics = Diagnostics.merge errorl env.diagnostics }
+      {
+        env with
+        diagnostics = Diagnostics.merge new_diagnostics env.diagnostics;
+      }
     in
     log_type_check_end
       env
