@@ -66,6 +66,19 @@ TRACE_SET_MOD(hhbc)
 
 ///////////////////////////////////////////////////////////////////////////////
 
+namespace {
+
+UnitEmitterAttributes attributesForFile(
+    const PackageInfo::FileStrictIsolation& file) {
+  return {
+    file.policy.strictIsolation,
+    file.policy.raiseDynamicClassLoadError,
+    file.loader,
+  };
+}
+
+}
+
 UnitEmitterAttributes UnitEmitterAttributes::defaults() {
   return {};
 }
@@ -74,33 +87,27 @@ UnitEmitterAttributes UnitEmitterAttributes::forAbsolutePath(
     const std::filesystem::path& path,
     const RepoOptions& options) {
   assertx(path.is_absolute());
-  auto const policy = options.packageInfo().strictDynamicReferencePolicyForPath(
-    path, options.dir()
+  return attributesForFile(
+    options.packageInfo().strictIsolationForPath(path, options.dir())
   );
-  return {
-    policy.strictIsolation,
-    policy.raiseDynamicClassLoadError,
-  };
 }
 
 UnitEmitterAttributes UnitEmitterAttributes::forRepoRelativePath(
     const std::filesystem::path& path,
     const RepoOptionsFlags& options) {
   assertx(path.is_relative());
-  auto const policy = options.packageInfo().strictDynamicReferencePolicyForPath(
-    path, {}
+  return attributesForFile(
+    options.packageInfo().strictIsolationForPath(path, {})
   );
-  return {
-    policy.strictIsolation,
-    policy.raiseDynamicClassLoadError,
-  };
 }
 
 std::string UnitEmitterAttributes::mangle() const {
   return {
     strictPackage ? '1' : '0',
     '|',
-    raiseDynamicClassLoadError ? '1' : '0'
+    raiseDynamicClassLoadError ? '1' : '0',
+    '|',
+    loader ? '1' : '0'
   };
 }
 
@@ -1191,11 +1198,18 @@ void applyUnitAttributes(UnitEmitter& ue,
   ue.setBcSha1(SHA1{string_sha1(
     fmt::format("{}|{}", ue.bcSha1().toString(), attributes.mangle())
   )});
-  if (!attributes.strictPackage) return;
-  for (auto const pce : ue.preclasses()) {
-    // HHBBC clones trait closures into other units, so no closure is strict.
-    if (pce->closureBody()) continue;
-    pce->setAttrs(pce->attrs() | AttrInStrictPackage);
+  if (attributes.loader) {
+    for (auto const& fe : ue.fevec()) fe->attrs |= AttrLoadStrictPackages;
+    for (auto const pce : ue.preclasses()) {
+      for (auto const fe : pce->methods()) fe->attrs |= AttrLoadStrictPackages;
+    }
+  }
+  if (attributes.strictPackage) {
+    for (auto const pce : ue.preclasses()) {
+      // HHBBC clones trait closures into other units, so no closure is strict.
+      if (pce->closureBody()) continue;
+      pce->setAttrs(pce->attrs() | AttrInStrictPackage);
+    }
   }
 }
 

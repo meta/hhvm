@@ -105,6 +105,7 @@ pub(crate) fn parse_attr(tokenizer: &mut Tokenizer<'_>) -> Result<Attr> {
             "internal" => Attr::AttrInternal,
             "is_meth_caller" => Attr::AttrIsMethCaller,
             "late_init" => Attr::AttrLateInit,
+            "load_strict_packages" => Attr::AttrLoadStrictPackages,
             "lsb" => Attr::AttrLSB,
             "no_bad_redeclare" => Attr::AttrNoBadRedeclare,
             "no_dynamic_props" => Attr::AttrForbidDynamicProps,

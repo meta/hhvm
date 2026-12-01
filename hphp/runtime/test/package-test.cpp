@@ -271,6 +271,15 @@ TEST(PackageInfoTest, DynamicClassLoadErrorChangesCacheMangle) {
   EXPECT_NE(base.mangleForCacheKey(), raises.mangleForCacheKey());
 }
 
+// Loader paths decide unit attributes, so they must change the cache key.
+TEST(PackageInfoTest, LoaderPathsChangeCacheMangle) {
+  PackageInfo base;
+  auto loader = base;
+  loader.m_loaderPaths.emplace_back("loader/");
+
+  EXPECT_NE(base.mangleForCacheKey(), loader.mangleForCacheKey());
+}
+
 // Checks that the cache key includes an empty implicit package family map.
 TEST(PackageInfoTest, MangleIncludesEmptyImplicitFamilies) {
   PackageInfo info;
@@ -278,7 +287,7 @@ TEST(PackageInfoTest, MangleIncludesEmptyImplicitFamilies) {
 
   EXPECT_EQ(
     info.mangleForCacheKey(),
-    R"([{"example":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{}])"
+    R"([{"example":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{},[]])"
   );
 }
 
@@ -293,7 +302,7 @@ TEST(PackageInfoTest, SeparatesImplicitFamiliesInCacheMangle) {
 
   EXPECT_EQ(
     info.mangleForCacheKey(),
-    R"([{"implicit_families":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{"prototypes":{"includes":[],"path":"families/","raise_dynamic_class_load_error":false,"soft_includes":[]}}])"
+    R"([{"implicit_families":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{"prototypes":{"includes":[],"path":"families/","raise_dynamic_class_load_error":false,"soft_includes":[]}},[]])"
   );
 }
 
@@ -386,6 +395,9 @@ raise_dynamic_class_load_error = false
 
 [packages.loose]
 include_paths = ["//loose/"]
+
+[strict_isolation]
+loader_paths = ["//loader/", "//loose/Loader.php", "//strict/loader/"]
 )";
   packages.close();
 
@@ -395,6 +407,7 @@ include_paths = ["//loose/"]
   );
   EXPECT_TRUE(strict.strictPackage);
   EXPECT_TRUE(strict.raiseDynamicClassLoadError);
+  EXPECT_FALSE(strict.loader);
 
 #ifndef NDEBUG
   EXPECT_DEATH(
@@ -413,6 +426,26 @@ include_paths = ["//loose/"]
   );
   EXPECT_FALSE(loose.strictPackage);
   EXPECT_FALSE(loose.raiseDynamicClassLoadError);
+  EXPECT_FALSE(loose.loader);
+
+  auto const loader = UnitEmitterAttributes::forAbsolutePath(
+    root / "loader/nested/C.php", options
+  );
+  EXPECT_FALSE(loader.strictPackage);
+  EXPECT_TRUE(loader.loader);
+  auto const isLoader = [&] (const char* path) {
+    return UnitEmitterAttributes::forRepoRelativePath(
+      path, options.flags()
+    ).loader;
+  };
+  EXPECT_TRUE(isLoader("loose/Loader.php"));
+  EXPECT_FALSE(isLoader("loose/Loader.php.bak"));
+
+  // The parser drops loader paths that overlap a strict package.
+  EXPECT_EQ(
+    options.packageInfo().loaderPaths(),
+    (std::vector<std::string>{"loader/", "loose/Loader.php"})
+  );
 }
 
 TEST(UnitEmitterAttributesTest, ParticipatesInUnitCacheKey) {
@@ -427,6 +460,8 @@ TEST(UnitEmitterAttributesTest, ParticipatesInUnitCacheKey) {
     mangleUnitSha1("source", "file.php", options, strict),
     mangleUnitSha1("source", "file.php", options, enforced)
   );
+  auto const loader = UnitEmitterAttributes{false, false, true};
+  EXPECT_NE(base, mangleUnitSha1("source", "file.php", options, loader));
 }
 
 } // namespace

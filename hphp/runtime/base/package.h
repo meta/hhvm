@@ -51,6 +51,15 @@ struct PackageInfo {
     bool allowDeployedPackagesChecking{true};
   };
 
+  // What strict isolation makes of one file.
+  struct FileStrictIsolation {
+    // The policy of the file's package; the defaults when it has none.
+    ResolvedPackagePolicy policy;
+    // A [strict_isolation] loader path covers the file, which isn't in a
+    // strict package.
+    bool loader{false};
+  };
+
   struct Package {
     hphp_vector_string_set m_includes;
     hphp_vector_string_set m_soft_includes;
@@ -135,6 +144,7 @@ struct PackageInfo {
   const ImplicitPackageFamilyMap& implicitPackageFamilies() const {
     return m_implicitPackageFamilies;
   }
+  const std::vector<std::string>& loaderPaths() const { return m_loaderPaths; }
   const PackageAndImplicitFamilyPathsInLookupOrder&
   packageAndImplicitFamilyPathsInLookupOrder() const {
     return m_packageAndImplicitFamilyPathsInLookupOrder;
@@ -142,7 +152,8 @@ struct PackageInfo {
   ResolvedPackagePolicy resolvePackagePolicy(
     const std::string& package
   ) const;
-  ResolvedPackagePolicy strictDynamicReferencePolicyForPath(
+  // Resolves `path` against `repoRoot`, its config's root.
+  FileStrictIsolation strictIsolationForPath(
     std::filesystem::path path,
     const std::filesystem::path& repoRoot
   ) const;
@@ -166,6 +177,7 @@ struct PackageInfo {
     sd(m_packages, stdltstr{})
       (m_deployments, stdltstr{})
       (m_implicitPackageFamilies, stdltstr{})
+      (m_loaderPaths)
       (m_packageAndImplicitFamilyPathsInLookupOrder)
       ;
   }
@@ -178,11 +190,14 @@ public:
   PackageMap m_packages;
   DeploymentMap m_deployments;
   ImplicitPackageFamilyMap m_implicitPackageFamilies;
+  // Normalized [strict_isolation] loader_paths, in include_paths syntax.
+  std::vector<std::string> m_loaderPaths;
 
 private:
   PackageInfo(const PackageMap& packages,
               const DeploymentMap& deployments,
               const ImplicitPackageFamilyMap& implicitPackageFamilies,
+              std::vector<std::string> loaderPaths,
               PackageAndImplicitFamilyPathsInLookupOrder
                 packageAndImplicitFamilyPathsInLookupOrder);
 

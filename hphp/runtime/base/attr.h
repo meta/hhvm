@@ -169,6 +169,10 @@ namespace HPHP {
   /* Set on classes where a user is allowed get a pointer to the class from a  \
      string. */                                                                \
   ATTR(DynamicallyReferenced, 22)        /*    X  |          |         */      \
+  /* Set on functions defined under a [strict_isolation] loader path, which    \
+     may load classes in strict packages by name. */                           \
+  ATTR(LoadStrictPackages, 22)           /*       |          |    X    */      \
+                                         /*       |          |         */      \
   /* Set on base classes that do not have any reified classes that extend it.  \
      */                                                                        \
   ATTR(NoReifiedInit, 23)                /*    X  |          |         */      \

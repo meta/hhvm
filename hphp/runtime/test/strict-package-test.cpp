@@ -16,6 +16,7 @@
 
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/vm/func-emitter.h"
 #include "hphp/runtime/vm/preclass-emitter.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
@@ -25,6 +26,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <utility>
 
 namespace HPHP {
 namespace {
@@ -83,6 +85,31 @@ TEST(StrictPackageTest, PreservesProjectionsThroughSerialization) {
   EXPECT_TRUE(
     decoded.m_ue->create()->shouldRaiseStrictPackageDynamicClassLoadError()
   );
+}
+
+TEST(StrictPackageTest, MarksEveryFunctionUnderALoaderPath) {
+  auto const marked = [] (UnitEmitterAttributes attributes) {
+    UnitEmitter unit{SHA1{1}, SHA1{2}, RepoOptions::defaults().packageInfo()};
+    unit.m_filepath = makeStaticString("Loader.php");
+    auto const func = unit.newFuncEmitter(makeStaticString("f"));
+    func->init(1, 1, AttrNone, nullptr, false);
+    auto const pce = unit.newPreClassEmitter("C");
+    pce->init(
+      1, 1, AttrNone, staticEmptyString(), staticEmptyString(), false
+    );
+    auto const method = unit.newMethodEmitter(makeStaticString("m"), pce);
+    method->init(1, 1, AttrPublic, nullptr, false);
+    EXPECT_TRUE(pce->addMethod(method));
+    applyUnitAttributes(unit, attributes);
+    return std::make_pair(
+      bool(func->attrs & AttrLoadStrictPackages),
+      bool(method->attrs & AttrLoadStrictPackages)
+    );
+  };
+  EXPECT_EQ(marked(UnitEmitterAttributes{false, false, true}),
+            std::make_pair(true, true));
+  EXPECT_EQ(marked(UnitEmitterAttributes{true, true}),
+            std::make_pair(false, false));
 }
 
 TEST(StrictPackageTest, ComputesDiagnosticGateForDeployments) {

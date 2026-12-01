@@ -456,6 +456,7 @@ _FUNC_ATTRS: typing.List[typing.Tuple[int, str]] = [
     (0x80000, "DynamicallyCallable"),
     (0x100000, "Builtin"),
     (0x200000, "HasAttributionData"),
+    (0x400000, "LoadStrictPackages"),
     (0x1000000, "IsMethCaller"),
     (0x2000000, "HasCoeffectRules"),
     (0x4000000, "IsFoldable"),

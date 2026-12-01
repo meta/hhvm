@@ -66,6 +66,7 @@ constexpr bool supported(ContextMask mask, AttrContext a) {
   X(AttrForbidDynamicProps,       C,       "no_dynamic_props");     \
   X(AttrDynamicallyConstructible, C,       "dyn_constructible");    \
   X(AttrDynamicallyReferenced,    C,       "dyn_referenced");       \
+  X(AttrLoadStrictPackages,       F,       "load_strict_packages"); \
   X(AttrProvenanceSkipFrame,      F,       "prov_skip_frame");      \
   X(AttrIsFoldable,               F,       "foldable");             \
   X(AttrInStrictPackage,          C,       "in_strict_package");    \

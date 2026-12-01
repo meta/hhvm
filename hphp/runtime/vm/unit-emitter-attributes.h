@@ -27,6 +27,8 @@ struct RepoOptionsFlags;
 struct UnitEmitterAttributes {
   bool strictPackage : 1 {false};
   bool raiseDynamicClassLoadError : 1 {false};
+  // The file is under a [strict_isolation] loader path.
+  bool loader : 1 {false};
 
   static UnitEmitterAttributes defaults();
   static UnitEmitterAttributes forAbsolutePath(

@@ -857,6 +857,35 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedPackageInfo) {
   );
 }
 
+// Checks that incremental builds reject changed loader paths, which decide
+// unit attributes baked into the base repo.
+TEST(RepoFileTest, IncrementalBuildRejectsChangedLoaderPaths) {
+  folly::test::TemporaryDirectory temp{"repo-file-incremental-loader-paths"};
+  auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
+  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
+  SCOPE_EXIT {
+    Cfg::Eval::UseHHBBC = oldUseHHBBC;
+    Cfg::Eval::EnableDecl = oldEnableDecl;
+  };
+  auto const basePath = temp.path() / "base.hhbc";
+  auto const outputPath = temp.path() / "incremental.hhbc";
+
+  buildRepo(basePath.string(), {}, 1, true);
+
+  PackageInfo packageInfo;
+  packageInfo.m_loaderPaths.emplace_back("loader/");
+  std::vector<std::string> invalidatedPaths;
+  EXPECT_THAT(
+    [&] {
+      RepoFileData base{basePath.string()};
+      RepoFileBuilder builder(outputPath.string(), true);
+      finishRepo(builder, {}, 2, &packageInfo, &base, invalidatedPaths);
+    },
+    ThrowsMessage<std::runtime_error>(
+      HasSubstr("base PackageInfo does not match the current build"))
+  );
+}
+
 // Checks that incremental builds reject changed explicit package policy.
 TEST(RepoFileTest, IncrementalBuildRejectsChangedPackagePolicy) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
@@ -1085,6 +1114,7 @@ TEST(RepoFileTest, IncrementalBuildAcceptsEquivalentPackageInfo) {
     "prototypes",
     std::move(family)
   );
+  packageInfo.m_loaderPaths = {"www/loader/", "www/Loader.php"};
 
   {
     RepoFileBuilder builder{basePath.string(), true};

@@ -1218,6 +1218,7 @@ fn assemble_hhvm_attr(token_iter: &mut Lexer<'_>) -> Result<hhvm_types_ffi::ffi:
         b"is_foldable" => Attr::AttrIsFoldable,
         b"is_meth_caller" => Attr::AttrIsMethCaller,
         b"late_init" => Attr::AttrLateInit,
+        b"load_strict_packages" => Attr::AttrLoadStrictPackages,
         b"lsb" => Attr::AttrLSB,
         b"none" => Attr::AttrNone,
         b"noreifiedinit" => Attr::AttrNoReifiedInit,

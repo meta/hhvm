@@ -17,6 +17,7 @@ mod ffi {
         deployments: Vec<DeploymentMapEntry>,
         implicit_package_families: Vec<ImplicitPackageFamilyMapEntry>,
         package_and_implicit_family_paths_in_lookup_order: Vec<PackageOrImplicitFamilyPath>,
+        loader_paths: Vec<String>,
         errors: Vec<String>,
     }
     struct PackageOrImplicitFamilyPath {
@@ -175,6 +176,7 @@ pub fn package_info(packages_toml: &CxxString, enable_implicit_packages: bool) -
                 deployments,
                 implicit_package_families,
                 package_and_implicit_family_paths_in_lookup_order,
+                loader_paths: info.loader_paths().to_vec(),
                 errors,
             }
         }

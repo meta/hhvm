@@ -49,11 +49,13 @@ folly::SharedMutex s_patternCacheLock;
 PackageInfo::PackageInfo(const PackageMap& packages,
                          const DeploymentMap& deployments,
                          const ImplicitPackageFamilyMap& implicitPackageFamilies,
+                         std::vector<std::string> loaderPaths,
                          PackageAndImplicitFamilyPathsInLookupOrder
                            packageAndImplicitFamilyPathsInLookupOrder)
   : m_packages(packages)
   , m_deployments(deployments)
   , m_implicitPackageFamilies(implicitPackageFamilies)
+  , m_loaderPaths(std::move(loaderPaths))
   , m_packageAndImplicitFamilyPathsInLookupOrder(
       std::move(packageAndImplicitFamilyPathsInLookupOrder)
     ) {}
@@ -129,6 +131,11 @@ PackageInfo PackageInfo::fromFile(const std::filesystem::path& path,
         entry.package.package.is_implicit,
       });
     }
+    std::vector<std::string> loaderPaths;
+    loaderPaths.reserve(info.loader_paths.size());
+    for (auto const& loaderPath : info.loader_paths) {
+      loaderPaths.emplace_back(loaderPath);
+    }
     if (info.errors.size() > 0) {
       std::vector<folly::StringPiece> packageConfigErrors;
       for (auto& error : info.errors) {
@@ -141,6 +148,7 @@ PackageInfo PackageInfo::fromFile(const std::filesystem::path& path,
       packages,
       deployments,
       implicitPackageFamilies,
+      std::move(loaderPaths),
       std::move(packageAndImplicitFamilyPathsInLookupOrder)
     );
   } catch (const std::exception& e) {
@@ -204,16 +212,30 @@ PackageInfo::ResolvedPackagePolicy PackageInfo::resolvePackagePolicy(
   };
 }
 
-PackageInfo::ResolvedPackagePolicy
-PackageInfo::strictDynamicReferencePolicyForPath(
+PackageInfo::FileStrictIsolation PackageInfo::strictIsolationForPath(
     std::filesystem::path path,
     const std::filesystem::path& repoRoot) const {
-  if (packageAndImplicitFamilyPathsInLookupOrder().empty()) return {};
+  if (packageAndImplicitFamilyPathsInLookupOrder().empty() &&
+      loaderPaths().empty()) {
+    return {};
+  }
   auto const relative = repoRelativePath(std::move(path), repoRoot);
   if (!relative) return {};
-  auto const package = pathToPackageName(relative->generic_string());
-  if (!package) return {};
-  return resolvePackagePolicy(*package);
+  auto const relativePath = relative->generic_string();
+  FileStrictIsolation result;
+  if (auto const package = pathToPackageName(relativePath)) {
+    result.policy = resolvePackagePolicy(*package);
+  }
+  result.loader = !result.policy.strictIsolation && std::any_of(
+    loaderPaths().begin(), loaderPaths().end(),
+    [&] (const std::string& loaderPath) {
+      // Entries are normalized: a directory, or the empty root, ends in '/'.
+      return loaderPath.empty() || loaderPath.ends_with('/')
+        ? relativePath.starts_with(loaderPath)
+        : relativePath == loaderPath;
+    }
+  );
+  return result;
 }
 bool PackageInfo::canReportStrictDynamicReference(
     std::string_view activeDeployment) const {
@@ -294,9 +316,12 @@ std::string PackageInfo::mangleForCacheKey() const {
       family.m_raiseDynamicClassLoadError;
     families[name] = entry;
   }
+  folly::dynamic loaderPaths = folly::dynamic::array();
+  for (auto const& loaderPath : m_loaderPaths) loaderPaths.push_back(loaderPath);
   auto result = folly::dynamic::array(
     std::move(packagesAndDeployments),
-    std::move(families)
+    std::move(families),
+    std::move(loaderPaths)
   );
 
   // By default the ordering of keys in dynamic objects is unspecified, and
