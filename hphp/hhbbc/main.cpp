@@ -501,9 +501,16 @@ void compile_repo() {
   sample.setStr("extern_worker_impl", client->implName());
   sample.setStr("extern_worker_session", client->session());
 
+  auto const fileSize = [] (const std::string& path) {
+    std::error_code ec;
+    auto const size = std::filesystem::file_size(path, ec);
+    return ec ? int64_t{-1} : static_cast<int64_t>(size);
+  };
+
   // Package Info must be read prior to load_repo as loading the repo
   // destroys the repo file
   auto const packageInfo = RepoFile::packageInfo();
+  sample.setInt("hhbbc_input_repo_bytes", fileSize(input_repo));
 
   auto [inputs, config] = load_repo(*executor, *client, sample);
 
@@ -557,6 +564,7 @@ void compile_repo() {
 
   // Only log big builds.
   if (numUnits >= Cfg::Eval::HHBBCMinUnitsToLog) {
+    sample.setInt("hhbbc_output_repo_bytes", fileSize(output_repo));
     sample.force_init = true;
     StructuredLog::log("hhvm_whole_program", sample);
   }
