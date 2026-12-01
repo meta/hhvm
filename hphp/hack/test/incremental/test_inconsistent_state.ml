@@ -49,12 +49,12 @@ class AChild extends ParentClass {
     );
   ]
 
-let errors_to_string errors =
+let diagnostics_to_string diagnostics =
   List.fold_left
     (fun str error ->
       str ^ (error |> User_diagnostic.to_absolute |> Diagnostics.to_string))
     ""
-  @@ errors
+  @@ diagnostics
 
 let () =
   let env = Test.setup_server () in
@@ -64,9 +64,9 @@ let () =
         env
         { default_loop_input with disk_changes = init_disk_changes })
   in
-  let errors = Diagnostics.get_sorted_diagnostic_list env.diagnostics in
-  if errors <> [] then
-    Test.fail ("Expected no errors. Got:\n" ^ errors_to_string errors);
+  let diagnostics = Diagnostics.get_sorted_diagnostic_list env.diagnostics in
+  if diagnostics <> [] then
+    Test.fail ("Expected no errors. Got:\n" ^ diagnostics_to_string diagnostics);
 
   let (env, _) =
     Test.(
@@ -74,6 +74,6 @@ let () =
         env
         { default_loop_input with disk_changes = next_disk_changes })
   in
-  let errors = Diagnostics.get_sorted_diagnostic_list env.diagnostics in
-  if errors <> [] then
-    Test.fail ("Expected no errors. Got:\n" ^ errors_to_string errors)
+  let diagnostics = Diagnostics.get_sorted_diagnostic_list env.diagnostics in
+  if diagnostics <> [] then
+    Test.fail ("Expected no errors. Got:\n" ^ diagnostics_to_string diagnostics)
