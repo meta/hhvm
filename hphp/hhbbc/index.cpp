@@ -22550,6 +22550,123 @@ void make_func_infos_local(IndexData& index,
   );
 }
 
+// Lazily builds the FuncFamily for a FuncFamily2, with and without its
+// non-regular methods. Doesn't own the FuncFamily2.
+struct FFState {
+  explicit FFState(const FuncFamily2& ff) : m_ff{&ff} {}
+  const FuncFamily2* m_ff;
+  LockFreeLazyPtrNoDelete<FuncFamily> m_notExpanded;
+  LockFreeLazyPtrNoDelete<FuncFamily> m_expanded;
+
+  FuncFamily* notExpanded(IndexData& index) {
+    return const_cast<FuncFamily*>(
+      &m_notExpanded.get([&] { return make(index, false); })
+    );
+  }
+  FuncFamily* expanded(IndexData& index) {
+    return const_cast<FuncFamily*>(
+      &m_expanded.get([&] { return make(index, true); })
+    );
+  }
+
+  FuncFamily* make(IndexData& index, bool expanded) const {
+    FuncFamily::PFuncVec funcs;
+    funcs.reserve(
+      m_ff->m_regular.size() +
+      (expanded
+       ? 0
+       : (m_ff->m_nonRegularPrivate.size() + m_ff->m_nonRegular.size())
+      )
+    );
+
+    for (auto const& m : m_ff->m_regular) {
+      funcs.emplace_back(func_from_meth_ref(index, m), true);
+    }
+    for (auto const& m : m_ff->m_nonRegularPrivate) {
+      funcs.emplace_back(func_from_meth_ref(index, m), true);
+    }
+    if (!expanded) {
+      for (auto const& m : m_ff->m_nonRegular) {
+        funcs.emplace_back(func_from_meth_ref(index, m), false);
+      }
+    }
+
+    auto const extra = !expanded && !m_ff->m_nonRegular.empty() &&
+      (m_ff->m_regular.size() + m_ff->m_nonRegularPrivate.size()) > 1;
+
+    std::sort(
+      begin(funcs), end(funcs),
+      [] (FuncFamily::PossibleFunc a, const FuncFamily::PossibleFunc b) {
+        if (a.inRegular() && !b.inRegular()) return true;
+        if (!a.inRegular() && b.inRegular()) return false;
+        return string_data_lt_type{}(a.ptr()->cls->name, b.ptr()->cls->name);
+      }
+    );
+    funcs.shrink_to_fit();
+
+    assertx(funcs.size() > 1);
+
+    auto const convert = [&] (const FuncFamily2::StaticInfo& in) {
+      FuncFamily::StaticInfo out;
+      out.m_numInOut = in.m_numInOut;
+      out.m_requiredCoeffects = in.m_requiredCoeffects;
+      out.m_coeffectRules = in.m_coeffectRules;
+      out.m_paramPreps = in.m_paramPreps;
+      out.m_minNonVariadicParams = in.m_minNonVariadicParams;
+      out.m_maxNonVariadicParams = in.m_maxNonVariadicParams;
+      out.m_isReadonlyReturn = in.m_isReadonlyReturn;
+      out.m_isReadonlyThis = in.m_isReadonlyThis;
+      out.m_supportsAER = in.m_supportsAER;
+      out.m_maybeReified = in.m_maybeReified;
+      out.m_maybeCaresAboutDynCalls = in.m_maybeCaresAboutDynCalls;
+      out.m_maybeBuiltin = in.m_maybeBuiltin;
+      out.m_mayHaveNamedParams = in.m_mayHaveNamedParams;
+
+      auto const it = index.funcFamilyStaticInfos.find(out);
+      if (it != end(index.funcFamilyStaticInfos)) return it->first.get();
+      return index.funcFamilyStaticInfos.insert(
+        std::make_unique<FuncFamily::StaticInfo>(std::move(out)),
+        false
+      ).first->first.get();
+    };
+
+    auto newFuncFamily =
+      std::make_unique<FuncFamily>(std::move(funcs), extra);
+
+    always_assert(m_ff->m_allStatic);
+    if (m_ff->m_regularStatic) {
+      const FuncFamily::StaticInfo* reg = nullptr;
+      if (expanded || extra) reg = convert(*m_ff->m_regularStatic);
+      newFuncFamily->m_all.m_static =
+        expanded ? reg : convert(*m_ff->m_allStatic);
+      if (extra) {
+        newFuncFamily->m_regular = std::make_unique<FuncFamily::Info>();
+        newFuncFamily->m_regular->m_static = reg;
+      }
+    } else {
+      newFuncFamily->m_all.m_static = convert(*m_ff->m_allStatic);
+    }
+
+    return index.funcFamilies.insert(
+      std::move(newFuncFamily),
+      false
+    ).first->first.get();
+  }
+};
+
+using FFStateMap = hphp_fast_map<FuncFamily2::Id, std::unique_ptr<FFState>>;
+
+void clear_overridden_methods(IndexData&, const ClassInfo&);
+void convert_method_families(IndexData&,
+                             ClassInfo&,
+                             const SStringToOneT<FuncFamilyEntry>&,
+                             const FFStateMap&);
+void add_name_only_method_family(IndexData&,
+                                 SString,
+                                 const FuncFamilyEntry&,
+                                 const FFStateMap&);
+void link_func_families(IndexData&);
+
 // Convert the ClassInfo2s we loaded from extern-worker into their
 // equivalent ClassInfos (and store it in the Index).
 void make_class_infos_local(
@@ -22616,119 +22733,12 @@ void make_class_infos_local(
     return it->second;
   };
 
-  struct FFState {
-    explicit FFState(std::unique_ptr<FuncFamily2> ff) : m_ff{std::move(ff)} {}
-    std::unique_ptr<FuncFamily2> m_ff;
-    LockFreeLazyPtrNoDelete<FuncFamily> m_notExpanded;
-    LockFreeLazyPtrNoDelete<FuncFamily> m_expanded;
-
-    FuncFamily* notExpanded(IndexData& index) {
-      return const_cast<FuncFamily*>(
-        &m_notExpanded.get([&] { return make(index, false); })
-      );
-    }
-    FuncFamily* expanded(IndexData& index) {
-      return const_cast<FuncFamily*>(
-        &m_expanded.get([&] { return make(index, true); })
-      );
-    }
-
-    FuncFamily* make(IndexData& index, bool expanded) const {
-      FuncFamily::PFuncVec funcs;
-      funcs.reserve(
-        m_ff->m_regular.size() +
-        (expanded
-         ? 0
-         : (m_ff->m_nonRegularPrivate.size() + m_ff->m_nonRegular.size())
-        )
-      );
-
-      for (auto const& m : m_ff->m_regular) {
-        funcs.emplace_back(func_from_meth_ref(index, m), true);
-      }
-      for (auto const& m : m_ff->m_nonRegularPrivate) {
-        funcs.emplace_back(func_from_meth_ref(index, m), true);
-      }
-      if (!expanded) {
-        for (auto const& m : m_ff->m_nonRegular) {
-          funcs.emplace_back(func_from_meth_ref(index, m), false);
-        }
-      }
-
-      auto const extra = !expanded && !m_ff->m_nonRegular.empty() &&
-        (m_ff->m_regular.size() + m_ff->m_nonRegularPrivate.size()) > 1;
-
-      std::sort(
-        begin(funcs), end(funcs),
-        [] (FuncFamily::PossibleFunc a, const FuncFamily::PossibleFunc b) {
-          if (a.inRegular() && !b.inRegular()) return true;
-          if (!a.inRegular() && b.inRegular()) return false;
-          return string_data_lt_type{}(a.ptr()->cls->name, b.ptr()->cls->name);
-        }
-      );
-      funcs.shrink_to_fit();
-
-      assertx(funcs.size() > 1);
-
-      auto const convert = [&] (const FuncFamily2::StaticInfo& in) {
-        FuncFamily::StaticInfo out;
-        out.m_numInOut = in.m_numInOut;
-        out.m_requiredCoeffects = in.m_requiredCoeffects;
-        out.m_coeffectRules = in.m_coeffectRules;
-        out.m_paramPreps = in.m_paramPreps;
-        out.m_minNonVariadicParams = in.m_minNonVariadicParams;
-        out.m_maxNonVariadicParams = in.m_maxNonVariadicParams;
-        out.m_isReadonlyReturn = in.m_isReadonlyReturn;
-        out.m_isReadonlyThis = in.m_isReadonlyThis;
-        out.m_supportsAER = in.m_supportsAER;
-        out.m_maybeReified = in.m_maybeReified;
-        out.m_maybeCaresAboutDynCalls = in.m_maybeCaresAboutDynCalls;
-        out.m_maybeBuiltin = in.m_maybeBuiltin;
-        out.m_mayHaveNamedParams = in.m_mayHaveNamedParams;
-
-        auto const it = index.funcFamilyStaticInfos.find(out);
-        if (it != end(index.funcFamilyStaticInfos)) return it->first.get();
-        return index.funcFamilyStaticInfos.insert(
-          std::make_unique<FuncFamily::StaticInfo>(std::move(out)),
-          false
-        ).first->first.get();
-      };
-
-      auto newFuncFamily =
-        std::make_unique<FuncFamily>(std::move(funcs), extra);
-
-      always_assert(m_ff->m_allStatic);
-      if (m_ff->m_regularStatic) {
-        const FuncFamily::StaticInfo* reg = nullptr;
-        if (expanded || extra) reg = convert(*m_ff->m_regularStatic);
-        newFuncFamily->m_all.m_static =
-          expanded ? reg : convert(*m_ff->m_allStatic);
-        if (extra) {
-          newFuncFamily->m_regular = std::make_unique<FuncFamily::Info>();
-          newFuncFamily->m_regular->m_static = reg;
-        }
-      } else {
-        newFuncFamily->m_all.m_static = convert(*m_ff->m_allStatic);
-      }
-
-      return index.funcFamilies.insert(
-        std::move(newFuncFamily),
-        false
-      ).first->first.get();
-    }
-  };
-
-  hphp_fast_map<FuncFamily2::Id, std::unique_ptr<FFState>> ffState;
-  for (auto& ff : funcFamilies) {
-    auto const id = ff->m_id;
+  FFStateMap ffState;
+  for (auto const& ff : funcFamilies) {
     always_assert(
-      ffState.emplace(
-        id,
-        std::make_unique<FFState>(std::move(ff))
-      ).second
+      ffState.emplace(ff->m_id, std::make_unique<FFState>(*ff)).second
     );
   }
-  funcFamilies.clear();
 
   std::mutex extraMethodLock;
 
@@ -22785,13 +22795,6 @@ void make_class_infos_local(
           std::vector<std::pair<SString, MethTabEntry>> methods;
           methods.reserve(cinfo->methods.size());
           for (auto const& [name, mte] : rcinfo->methods) {
-            if (!(mte.attrs & AttrNoOverride)) {
-              attribute_setter(
-                func_from_meth_ref(index, mte.meth())->attrs,
-                false,
-                AttrNoOverride
-              );
-            }
             methods.emplace_back(name, mte);
           }
           std::sort(
@@ -22803,6 +22806,7 @@ void make_class_infos_local(
           );
           cinfo->methods.shrink_to_fit();
         }
+        clear_overridden_methods(index, *cinfo);
 
         cinfo->hasBadRedeclareProp = rcinfo->hasBadRedeclareProp;
         cinfo->hasBadInitialPropValues = rcinfo->hasBadInitialPropValues;
@@ -22815,172 +22819,9 @@ void make_class_infos_local(
         cinfo->classGraph = rcinfo->classGraph;
         cinfo->classGraph.setCInfo(*cinfo);
 
-        auto const noOverride = [&] (SString name) {
-          if (auto const mte = folly::get_ptr(cinfo->methods, name)) {
-            return bool(mte->attrs & AttrNoOverride);
-          }
-          return true;
-        };
-
-        auto const noOverrideRegular = [&] (SString name) {
-          if (auto const mte = folly::get_ptr(cinfo->methods, name)) {
-            return mte->noOverrideRegular();
-          }
-          return true;
-        };
-
-        std::vector<std::pair<SString, FuncFamilyOrSingle>> entries;
-        std::vector<std::pair<SString, FuncFamilyOrSingle>> aux;
-        for (auto const& [name, entry] : rcinfo->methodFamilies) {
-          assertx(!is_special_method_name(name));
-
-          auto expanded = false;
-          if (!cinfo->methods.contains(name)) {
-            if (!(cinfo->cls->attrs & (AttrAbstract|AttrInterface))) continue;
-            if (!cinfo->classGraph.mightHaveRegularSubclass()) continue;
-            if (entry.m_regularIncomplete || entry.m_privateAncestor) continue;
-            if (name == s_construct.get()) continue;
-            expanded = true;
-          } else if (noOverride(name)) {
-            continue;
-          }
-
-          match(
-            entry.m_meths,
-            [&, name=name, &entry=entry] (const FuncFamilyEntry::BothFF& e) {
-              auto const it = ffState.find(e.m_ff);
-              assertx(it != end(ffState));
-              auto const& state = it->second;
-
-              if (expanded) {
-                if (state->m_ff->m_regular.empty()) return;
-                if (state->m_ff->m_regular.size() == 1) {
-                  entries.emplace_back(
-                    name,
-                    FuncFamilyOrSingle{
-                      func_from_meth_ref(index, state->m_ff->m_regular[0]),
-                      false
-                    }
-                  );
-                  return;
-                }
-                entries.emplace_back(
-                  name,
-                  FuncFamilyOrSingle{
-                    state->expanded(index),
-                    false
-                  }
-                );
-                return;
-              }
-
-              entries.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  state->notExpanded(index),
-                  entry.m_allIncomplete
-                }
-              );
-            },
-            [&, name=name, &entry=entry] (const FuncFamilyEntry::FFAndSingle& e) {
-              if (expanded) {
-                if (e.m_nonRegularPrivate) return;
-                entries.emplace_back(
-                  name,
-                  FuncFamilyOrSingle{
-                    func_from_meth_ref(index, e.m_regular),
-                    false
-                  }
-                );
-                return;
-              }
-
-              auto const it = ffState.find(e.m_ff);
-              assertx(it != end(ffState));
-
-              entries.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  it->second->notExpanded(index),
-                  entry.m_allIncomplete
-                }
-              );
-              if (noOverrideRegular(name)) return;
-              aux.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  func_from_meth_ref(index, e.m_regular),
-                  false
-                }
-              );
-            },
-            [&, name=name, &entry=entry] (const FuncFamilyEntry::FFAndNone& e) {
-              if (expanded) return;
-              auto const it = ffState.find(e.m_ff);
-              assertx(it != end(ffState));
-
-              entries.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  it->second->notExpanded(index),
-                  entry.m_allIncomplete
-                }
-              );
-              if (!noOverrideRegular(name)) {
-                aux.emplace_back(name, FuncFamilyOrSingle{});
-              }
-            },
-            [&, name=name, &entry=entry] (const FuncFamilyEntry::BothSingle& e) {
-              if (expanded && e.m_nonRegularPrivate) return;
-              entries.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  func_from_meth_ref(index, e.m_all),
-                  !expanded && entry.m_allIncomplete
-                }
-              );
-            },
-            [&, name=name, &entry=entry] (const FuncFamilyEntry::SingleAndNone& e) {
-              if (expanded) return;
-              entries.emplace_back(
-                name,
-                FuncFamilyOrSingle{
-                  func_from_meth_ref(index, e.m_all),
-                  entry.m_allIncomplete
-                }
-              );
-              if (!noOverrideRegular(name)) {
-                aux.emplace_back(name, FuncFamilyOrSingle{});
-              }
-            },
-            [&, &entry=entry] (const FuncFamilyEntry::None&) {
-              assertx(entry.m_allIncomplete);
-            }
-          );
-        }
-
-        // Sort the lists of new entries, so we can insert them into the
-        // method family maps (which are sorted_vector_maps) in bulk.
-        std::sort(
-          begin(entries), end(entries),
-          [] (auto const& p1, auto const& p2) { return p1.first < p2.first; }
+        convert_method_families(
+          index, *cinfo, rcinfo->methodFamilies, ffState
         );
-        std::sort(
-          begin(aux), end(aux),
-          [] (auto const& p1, auto const& p2) { return p1.first < p2.first; }
-        );
-        if (!entries.empty()) {
-          cinfo->methodFamilies.insert(
-            folly::sorted_unique, begin(entries), end(entries)
-          );
-        }
-        if (!aux.empty()) {
-          cinfo->methodFamiliesAux.insert(
-            folly::sorted_unique, begin(aux), end(aux)
-          );
-        }
-        cinfo->methodFamilies.shrink_to_fit();
-        cinfo->methodFamiliesAux.shrink_to_fit();
 
         if (!rcinfo->extraMethods.empty()) {
           // This is rare. Only happens with unflattened traits, so
@@ -23013,79 +22854,279 @@ void make_class_infos_local(
   remote.shrink_to_fit();
 
   for (auto const& [name, entry] : index.nameOnlyMethodFamilies) {
-    match(
-      entry.m_meths,
-      [&, name=name] (const FuncFamilyEntry::BothFF& e) {
-        auto const it = ffState.find(e.m_ff);
-        assertx(it != end(ffState));
-
-        FuncFamilyOrSingle f{ it->second->notExpanded(index), true };
-        index.methodFamilies.emplace(
-          name,
-          IndexData::MethodFamilyEntry { f, f }
-        );
-      },
-      [&, name=name] (const FuncFamilyEntry::FFAndSingle& e) {
-        auto const it = ffState.find(e.m_ff);
-        assertx(it != end(ffState));
-
-        index.methodFamilies.emplace(
-          name,
-          IndexData::MethodFamilyEntry {
-            FuncFamilyOrSingle {
-              it->second->notExpanded(index),
-              true
-            },
-            FuncFamilyOrSingle {
-              func_from_meth_ref(index, e.m_regular),
-              true
-            }
-          }
-        );
-      },
-      [&, name=name] (const FuncFamilyEntry::FFAndNone& e) {
-        auto const it = ffState.find(e.m_ff);
-        assertx(it != end(ffState));
-
-        index.methodFamilies.emplace(
-          name,
-          IndexData::MethodFamilyEntry {
-            FuncFamilyOrSingle {
-              it->second->notExpanded(index),
-              true
-            },
-            FuncFamilyOrSingle {}
-          }
-        );
-      },
-      [&, name=name] (const FuncFamilyEntry::BothSingle& e) {
-        FuncFamilyOrSingle f{ func_from_meth_ref(index, e.m_all), true };
-        index.methodFamilies.emplace(
-          name,
-          IndexData::MethodFamilyEntry { f, f }
-        );
-      },
-      [&, name=name] (const FuncFamilyEntry::SingleAndNone& e) {
-        index.methodFamilies.emplace(
-          name,
-          IndexData::MethodFamilyEntry {
-            FuncFamilyOrSingle {
-              func_from_meth_ref(index, e.m_all),
-              true
-            },
-            FuncFamilyOrSingle {}
-          }
-        );
-      },
-      [&] (const FuncFamilyEntry::None&) { always_assert(false); }
-    );
+    add_name_only_method_family(index, name, entry, ffState);
   }
 
   ffState.clear();
+  funcFamilies.clear();
   decltype(index.nameOnlyMethodFamilies){}.swap(index.nameOnlyMethodFamilies);
 
-  // Now that all of the FuncFamilies have been created, generate the
-  // back links from FuncInfo to their FuncFamilies.
+  link_func_families(index);
+}
+
+// Clears the AttrNoOverride set by initialize_method_no_override_attrs on
+// the methods build subclass lists found to be overridden.
+void clear_overridden_methods(IndexData& index, const ClassInfo& cinfo) {
+  for (auto const& [_, mte] : cinfo.methods) {
+    if (mte.attrs & AttrNoOverride) continue;
+    attribute_setter(
+      func_from_meth_ref(index, mte.meth())->attrs,
+      false,
+      AttrNoOverride
+    );
+  }
+}
+
+// Convert the method families build subclass lists produced for cinfo
+// into its methodFamilies and methodFamiliesAux. Needs cinfo's methods
+// and class graph.
+void convert_method_families(IndexData& index,
+                             ClassInfo& cinfo,
+                             const SStringToOneT<FuncFamilyEntry>& families,
+                             const FFStateMap& ffState) {
+  auto const noOverride = [&] (SString name) {
+    if (auto const mte = folly::get_ptr(cinfo.methods, name)) {
+      return bool(mte->attrs & AttrNoOverride);
+    }
+    return true;
+  };
+
+  auto const noOverrideRegular = [&] (SString name) {
+    if (auto const mte = folly::get_ptr(cinfo.methods, name)) {
+      return mte->noOverrideRegular();
+    }
+    return true;
+  };
+
+  std::vector<std::pair<SString, FuncFamilyOrSingle>> entries;
+  std::vector<std::pair<SString, FuncFamilyOrSingle>> aux;
+  for (auto const& [name, entry] : families) {
+    assertx(!is_special_method_name(name));
+
+    auto expanded = false;
+    if (!cinfo.methods.contains(name)) {
+      if (!(cinfo.cls->attrs & (AttrAbstract|AttrInterface))) continue;
+      if (!cinfo.classGraph.mightHaveRegularSubclass()) continue;
+      if (entry.m_regularIncomplete || entry.m_privateAncestor) continue;
+      if (name == s_construct.get()) continue;
+      expanded = true;
+    } else if (noOverride(name)) {
+      continue;
+    }
+
+    match(
+      entry.m_meths,
+      [&, name=name, &entry=entry] (const FuncFamilyEntry::BothFF& e) {
+        auto const it = ffState.find(e.m_ff);
+        assertx(it != end(ffState));
+        auto const& state = it->second;
+
+        if (expanded) {
+          if (state->m_ff->m_regular.empty()) return;
+          if (state->m_ff->m_regular.size() == 1) {
+            entries.emplace_back(
+              name,
+              FuncFamilyOrSingle{
+                func_from_meth_ref(index, state->m_ff->m_regular[0]),
+                false
+              }
+            );
+            return;
+          }
+          entries.emplace_back(
+            name,
+            FuncFamilyOrSingle{
+              state->expanded(index),
+              false
+            }
+          );
+          return;
+        }
+
+        entries.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            state->notExpanded(index),
+            entry.m_allIncomplete
+          }
+        );
+      },
+      [&, name=name, &entry=entry] (const FuncFamilyEntry::FFAndSingle& e) {
+        if (expanded) {
+          if (e.m_nonRegularPrivate) return;
+          entries.emplace_back(
+            name,
+            FuncFamilyOrSingle{
+              func_from_meth_ref(index, e.m_regular),
+              false
+            }
+          );
+          return;
+        }
+
+        auto const it = ffState.find(e.m_ff);
+        assertx(it != end(ffState));
+
+        entries.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            it->second->notExpanded(index),
+            entry.m_allIncomplete
+          }
+        );
+        if (noOverrideRegular(name)) return;
+        aux.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            func_from_meth_ref(index, e.m_regular),
+            false
+          }
+        );
+      },
+      [&, name=name, &entry=entry] (const FuncFamilyEntry::FFAndNone& e) {
+        if (expanded) return;
+        auto const it = ffState.find(e.m_ff);
+        assertx(it != end(ffState));
+
+        entries.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            it->second->notExpanded(index),
+            entry.m_allIncomplete
+          }
+        );
+        if (!noOverrideRegular(name)) {
+          aux.emplace_back(name, FuncFamilyOrSingle{});
+        }
+      },
+      [&, name=name, &entry=entry] (const FuncFamilyEntry::BothSingle& e) {
+        if (expanded && e.m_nonRegularPrivate) return;
+        entries.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            func_from_meth_ref(index, e.m_all),
+            !expanded && entry.m_allIncomplete
+          }
+        );
+      },
+      [&, name=name, &entry=entry] (const FuncFamilyEntry::SingleAndNone& e) {
+        if (expanded) return;
+        entries.emplace_back(
+          name,
+          FuncFamilyOrSingle{
+            func_from_meth_ref(index, e.m_all),
+            entry.m_allIncomplete
+          }
+        );
+        if (!noOverrideRegular(name)) {
+          aux.emplace_back(name, FuncFamilyOrSingle{});
+        }
+      },
+      [&, &entry=entry] (const FuncFamilyEntry::None&) {
+        assertx(entry.m_allIncomplete);
+      }
+    );
+  }
+
+  // Sort the lists of new entries, so we can insert them into the
+  // method family maps (which are sorted_vector_maps) in bulk.
+  std::sort(
+    begin(entries), end(entries),
+    [] (auto const& p1, auto const& p2) { return p1.first < p2.first; }
+  );
+  std::sort(
+    begin(aux), end(aux),
+    [] (auto const& p1, auto const& p2) { return p1.first < p2.first; }
+  );
+  if (!entries.empty()) {
+    cinfo.methodFamilies.insert(
+      folly::sorted_unique, begin(entries), end(entries)
+    );
+  }
+  if (!aux.empty()) {
+    cinfo.methodFamiliesAux.insert(
+      folly::sorted_unique, begin(aux), end(aux)
+    );
+  }
+  cinfo.methodFamilies.shrink_to_fit();
+  cinfo.methodFamiliesAux.shrink_to_fit();
+}
+
+void add_name_only_method_family(IndexData& index,
+                                 SString name,
+                                 const FuncFamilyEntry& entry,
+                                 const FFStateMap& ffState) {
+  match(
+    entry.m_meths,
+    [&] (const FuncFamilyEntry::BothFF& e) {
+      auto const it = ffState.find(e.m_ff);
+      assertx(it != end(ffState));
+
+      FuncFamilyOrSingle f{ it->second->notExpanded(index), true };
+      index.methodFamilies.emplace(
+        name,
+        IndexData::MethodFamilyEntry { f, f }
+      );
+    },
+    [&] (const FuncFamilyEntry::FFAndSingle& e) {
+      auto const it = ffState.find(e.m_ff);
+      assertx(it != end(ffState));
+
+      index.methodFamilies.emplace(
+        name,
+        IndexData::MethodFamilyEntry {
+          FuncFamilyOrSingle {
+            it->second->notExpanded(index),
+            true
+          },
+          FuncFamilyOrSingle {
+            func_from_meth_ref(index, e.m_regular),
+            true
+          }
+        }
+      );
+    },
+    [&] (const FuncFamilyEntry::FFAndNone& e) {
+      auto const it = ffState.find(e.m_ff);
+      assertx(it != end(ffState));
+
+      index.methodFamilies.emplace(
+        name,
+        IndexData::MethodFamilyEntry {
+          FuncFamilyOrSingle {
+            it->second->notExpanded(index),
+            true
+          },
+          FuncFamilyOrSingle {}
+        }
+      );
+    },
+    [&] (const FuncFamilyEntry::BothSingle& e) {
+      FuncFamilyOrSingle f{ func_from_meth_ref(index, e.m_all), true };
+      index.methodFamilies.emplace(
+        name,
+        IndexData::MethodFamilyEntry { f, f }
+      );
+    },
+    [&] (const FuncFamilyEntry::SingleAndNone& e) {
+      index.methodFamilies.emplace(
+        name,
+        IndexData::MethodFamilyEntry {
+          FuncFamilyOrSingle {
+            func_from_meth_ref(index, e.m_all),
+            true
+          },
+          FuncFamilyOrSingle {}
+        }
+      );
+    },
+    [&] (const FuncFamilyEntry::None&) { always_assert(false); }
+  );
+}
+
+// Generate the back links from FuncInfo to their FuncFamilies. Must run
+// after all of the FuncFamilies have been created.
+void link_func_families(IndexData& index) {
   std::vector<FuncFamily*> work;
   work.reserve(index.funcFamilies.size());
   for (auto const& kv : index.funcFamilies) work.emplace_back(kv.first.get());
