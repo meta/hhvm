@@ -180,14 +180,14 @@ let diagnostics_to_underlines
         acc
         m)
 
-let run_exn ctx entry errors =
-  let errors = Diagnostics.get_sorted_diagnostic_list errors in
-  let error_hashes =
-    List.map errors ~f:(fun err ->
+let run_exn ctx entry diagnostics =
+  let diagnostics_list = Diagnostics.get_sorted_diagnostic_list diagnostics in
+  let diagnostic_hashes =
+    List.map diagnostics_list ~f:(fun err ->
         ( User_diagnostic.to_absolute err,
           User_diagnostic.hash_diagnostic_for_saved_state err ))
   in
-  let diagnostics = Ide_diagnostics.convert ~ctx ~entry error_hashes in
+  let diagnostics = Ide_diagnostics.convert ~ctx ~entry diagnostic_hashes in
   let path = entry.Provider_context.path in
   let source_text = entry.Provider_context.source_text |> Option.value_exn in
   let underlines = diagnostics_to_underlines source_text diagnostics in
@@ -196,7 +196,7 @@ let run_exn ctx entry errors =
   let rewritten = apply_patches_to_string source_text patches in
   Printf.printf "%s" rewritten
 
-let run ctx entry errors =
-  match run_exn ctx entry errors with
+let run ctx entry diagnostics =
+  match run_exn ctx entry diagnostics with
   | exception exn -> print_endline @@ Exn.to_string exn
   | () -> ()

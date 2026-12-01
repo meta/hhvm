@@ -28,8 +28,8 @@ let convert_error ~classish_positions (error, diagnostic_hash) =
     }
 
 (** Convert a list of [Diagnostics.finalized_diagnostic] to [ClientIdeMessage.diagnostic] *)
-let convert ~(ctx : Provider_context.t) ~(entry : Provider_context.entry) errors
-    =
+let convert
+    ~(ctx : Provider_context.t) ~(entry : Provider_context.entry) diagnostics =
   let cst = Ast_provider.compute_cst ~ctx ~entry in
   let tree = Provider_context.PositionedSyntaxTree.root cst in
 
@@ -42,4 +42,4 @@ let convert ~(ctx : Provider_context.t) ~(entry : Provider_context.entry) errors
   let classish_positions =
     Classish_positions.map classish_positions ~f:Pos.to_absolute
   in
-  List.map errors ~f:(convert_error ~classish_positions)
+  List.map diagnostics ~f:(convert_error ~classish_positions)
