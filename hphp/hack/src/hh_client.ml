@@ -202,12 +202,15 @@ let exec_command_with_config
         Client_check.main check_env config local_config ~init_proc_stack
         (* never returns; does [Exit.exit] itself *)
       | Client_command.CStart env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_start.main env)
       | Client_command.CStop env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_stop.main env)
       | Client_command.CRestart env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_restart.main env)
       | Client_command.CLsp args ->
@@ -216,12 +219,15 @@ let exec_command_with_config
           (fun () ->
             Client_lsp.main args ~init_id ~config ~local_config ~init_proc_stack)
       | Client_command.CRage env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_rage.main env local_config)
       | Client_command.CSavedStateProjectMetadata env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_saved_state_project_metadata.main env local_config)
       | Client_command.CDownloadSavedState env ->
+        (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
         Lwt_utils.run_main ~use_libev_engine:false (fun () ->
             Client_download_saved_state.main env local_config)
     in

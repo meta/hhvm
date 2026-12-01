@@ -1319,7 +1319,7 @@ let main
        the only place that we can deal with it. This also motivates the use of a reference
        [partial_telemetry_ref], since there's no way for a return value to survive SIGINT. *)
     let (exit_status, telemetry) =
-      (* use_libev_engine:true is probably fine, too, but not doing it now so as to limit the scope of changes *)
+      (* TODO(T300604991): switch to libev with the editor rollout, then drop this override. *)
       Lwt_utils.run_main ~use_libev_engine:false (fun () ->
           main_internal args config local_config partial_telemetry_ref)
     in
