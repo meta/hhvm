@@ -76,27 +76,29 @@ let quickfix_positions_for_error
   in
   User_diagnostic.get_pos error :: available_positions
 
-let errors_to_quickfixes
+let diagnostics_to_quickfixes
     (ctx : Provider_context.t)
     (entry : Provider_context.entry)
-    (errors : Diagnostics.t)
+    (diagnostics : Diagnostics.t)
     (path : Relative_path.t)
     (classish_positions : Pos.t Classish_positions.t)
     (selection : Pos.t) : Code_action_types.quickfix list =
-  let errors = Diagnostics.get_diagnostic_list ~drop_fixmed:false errors in
-  let errors_here =
-    List.filter errors ~f:(fun e ->
+  let diagnostics =
+    Diagnostics.get_diagnostic_list ~drop_fixmed:false diagnostics
+  in
+  let diagnostics_here =
+    List.filter diagnostics ~f:(fun e ->
         let available_positions =
           quickfix_positions_for_error classish_positions e
         in
         List.exists available_positions ~f:(fun p -> Pos.contains p selection))
   in
-  let quickfixes = List.bind ~f:User_diagnostic.quickfixes errors_here in
+  let quickfixes = List.bind ~f:User_diagnostic.quickfixes diagnostics_here in
   let standard_quickfixes =
     List.map quickfixes ~f:(convert_quickfix ctx entry path classish_positions)
   in
   let quickfixes_from_refactors =
-    errors_here |> List.bind ~f:(Quickfixes_from_refactors.find ctx entry)
+    diagnostics_here |> List.bind ~f:(Quickfixes_from_refactors.find ctx entry)
   in
   standard_quickfixes @ quickfixes_from_refactors
 
@@ -115,4 +117,4 @@ let find ~entry pos ctx ~error_filter : Code_action_types.quickfix list =
     Tast_provider.compute_tast_and_errors_quarantined ~ctx ~entry ~error_filter
   in
   let path = entry.Provider_context.path in
-  errors_to_quickfixes ctx entry diagnostics path classish_positions pos
+  diagnostics_to_quickfixes ctx entry diagnostics path classish_positions pos
