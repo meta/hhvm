@@ -63,7 +63,7 @@ let files_t_map v ~f = Relative_path.Map.map v ~f
 
 (** [files_t_merge f x y] is a merge by [file], i.e. given "x:t" and "y:t" it
 goes through every (file) mentioned in either of them, and combines
-the error-lists using the provided callback. Cost is O(x). *)
+the diagnostics-lists using the provided callback. Cost is O(x). *)
 let files_t_merge
     ~(f :
        Relative_path.t ->
@@ -85,11 +85,11 @@ let files_t_to_list x =
 
 (** Values constructed here should not be used with incremental mode.
 See assert in incremental_update. *)
-let from_diagnostic_list errors =
-  if List.is_empty errors then
+let from_diagnostic_list diagnostics =
+  if List.is_empty diagnostics then
     Relative_path.Map.empty
   else
-    Relative_path.Map.singleton Relative_path.default errors
+    Relative_path.Map.singleton Relative_path.default diagnostics
 
 (* Get most recently-ish added error. *)
 let get_last diagnostics_map =
@@ -142,16 +142,16 @@ let drop_fixmed_errors_in_files (t : t) : t =
       else
         Relative_path.Map.add acc ~key:file ~data:diagnostics_without_fixmes)
 
-let drop_fixmes_if (err : t) (drop : bool) : t =
+let drop_fixmes_if (diagnostics : t) (drop : bool) : t =
   if drop then
-    drop_fixmed_errors_in_files err
+    drop_fixmed_errors_in_files diagnostics
   else
-    err
+    diagnostics
 
-(** Get all errors emitted. Drops errors with valid HH_FIXME comments
+(** Get all diagnostics emitted. Drops diagnostics with valid HH_FIXME comments
     unless ~drop_fixmed:false is set. *)
-let get_diagnostic_list ?(drop_fixmed = true) err =
-  files_t_to_list (drop_fixmes_if err drop_fixmed)
+let get_diagnostic_list ?(drop_fixmed = true) diagnostics =
+  files_t_to_list (drop_fixmes_if diagnostics drop_fixmed)
 
 let (diagnostics_map : diagnostic list Relative_path.Map.t ref) =
   ref Relative_path.Map.empty
@@ -180,7 +180,7 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
   (get_hh_fixme_pos := (fun _ _ -> None));
   diagnostics_map := Relative_path.Map.empty;
   accumulate_errors := true;
-  let (result, errors) =
+  let (result, diagnostics) =
     Utils.try_finally
       ~f:
         begin
@@ -196,7 +196,7 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
             get_hh_fixme_pos := get_hh_fixme_pos_copy
         end
   in
-  match get_last errors with
+  match get_last diagnostics with
   | None -> result
   | Some
       User_diagnostic.
@@ -251,8 +251,8 @@ let try_with_result (f1 : unit -> 'res) (f2 : 'res -> diagnostic -> 'res) : 'res
       end;
       result)
 
-(* Reset errors before running [f] so that we can return the errors
- * caused by f. These errors are not added in the global list of errors. *)
+(* Reset diagnostics before running [f] so that we can return the diagnostics
+ * caused by f. These diagnostics are not added in the global list of diagnostics. *)
 let do_ ?(drop_fixmed = true) f =
   let diagnostics_map_copy = !diagnostics_map in
   let accumulate_errors_copy = !accumulate_errors in
@@ -401,11 +401,11 @@ let compare_internal
   in
   comparison
 
-let sort (err : diagnostic list) : diagnostic list =
-  List.sort ~compare:compare_internal err
+let sort (diagnostics : diagnostic list) : diagnostic list =
+  List.sort ~compare:compare_internal diagnostics
   |> List.remove_consecutive_duplicates
        ~equal:(fun x y ->
-         (* If two errors have the exact same messages and positions but different codes,
+         (* If two diagnostics have the exact same messages and positions but different codes,
             consider them equal for deduplication *)
          compare_internal
            {
@@ -419,11 +419,11 @@ let sort (err : diagnostic list) : diagnostic list =
          |> Int.equal 0)
        ~which_to_keep:`First (* Match Rust dedup_by *)
 
-let get_sorted_diagnostic_list ?(drop_fixmed = true) err =
-  sort (files_t_to_list (drop_fixmes_if err drop_fixmed))
+let get_sorted_diagnostic_list ?(drop_fixmed = true) diagnostics =
+  sort (files_t_to_list (drop_fixmes_if diagnostics drop_fixmed))
 
-let sort_and_finalize (errors : t) : finalized_diagnostic list =
-  errors
+let sort_and_finalize (diagnostics : t) : finalized_diagnostic list =
+  diagnostics
   |> get_sorted_diagnostic_list
   |> List.map ~f:User_diagnostic.to_absolute
 
@@ -661,7 +661,7 @@ let is_allowed_code_strict (code : error_code) =
 let code_agnostic_fixme = ref false
 
 (*****************************************************************************)
-(* Errors accumulator. *)
+(* Diagnostics accumulator. *)
 (*****************************************************************************)
 
 (* We still want to error somewhere to avoid silencing any kind of errors, which
@@ -879,13 +879,13 @@ let add_diagnostic (diag : diagnostic) =
     add_error_with_fixme_error diag explanation ~fixme_pos
   | Fixmed -> add_applied_fixme diag
 
-let merge err' err =
+let merge diagnostics' diagnostics =
   let append _ x y =
     let x = Option.value x ~default:[] in
     let y = Option.value y ~default:[] in
     Some (List.rev_append x y)
   in
-  files_t_merge ~f:append err' err
+  files_t_merge ~f:append diagnostics' diagnostics
 
 let incremental_update ~(old : t) ~(new_ : t) ~(rechecked : Relative_path.Set.t)
     : t =
@@ -900,7 +900,7 @@ let incremental_update ~(old : t) ~(new_ : t) ~(rechecked : Relative_path.Set.t)
            ))
   in
 
-  (* Replace old errors with new *)
+  (* Replace old diagnostics with new *)
   let res : t =
     files_t_merge new_ old ~f:(fun path new_ old ->
         assert_path_is_real path;
@@ -908,7 +908,7 @@ let incremental_update ~(old : t) ~(new_ : t) ~(rechecked : Relative_path.Set.t)
         | Some new_ -> Some new_
         | None -> old)
   in
-  (* For files that were rechecked, but had no errors - remove them from maps *)
+  (* For files that were rechecked, but had no diagnostics - remove them from maps *)
   let res : t =
     Relative_path.Set.fold rechecked ~init:res ~f:(fun path acc ->
         if Relative_path.Map.mem new_ path then
@@ -926,62 +926,67 @@ let add_list severity code ?quickfixes (claim : _ Message.t) reasons explanation
 let add severity code pos msg =
   add_list severity code (pos, msg) [] Explanation.empty
 
-let count ?(drop_fixmed = true) err =
+let count ?(drop_fixmed = true) diagnostics =
   files_t_fold
-    (drop_fixmes_if err drop_fixmed)
+    (drop_fixmes_if diagnostics drop_fixmed)
     ~f:(fun _ x acc -> acc + List.length x)
     ~init:0
 
-let has_no_errors_or_warnings ?(drop_fixmed = true) err =
-  Relative_path.Map.is_empty (drop_fixmes_if err drop_fixmed)
+let has_no_errors_or_warnings ?(drop_fixmed = true) diagnostics =
+  Relative_path.Map.is_empty (drop_fixmes_if diagnostics drop_fixmed)
 
-let has_errors ?(drop_fixmed = true) err =
-  let err = drop_fixmes_if err drop_fixmed in
-  Relative_path.Map.exists err ~f:(fun _path errors ->
-      List.exists errors ~f:has_severity_err)
+let has_errors ?(drop_fixmed = true) diagnostics =
+  let diagnostics = drop_fixmes_if diagnostics drop_fixmed in
+  Relative_path.Map.exists diagnostics ~f:(fun _path diagnostics ->
+      List.exists diagnostics ~f:has_severity_err)
 
-let has_no_errors ?(drop_fixmed = true) err = not (has_errors ~drop_fixmed err)
+let has_no_errors ?(drop_fixmed = true) diagnostics =
+  not (has_errors ~drop_fixmed diagnostics)
 
 let get_current_span () = !current_span
 
 and empty = Relative_path.Map.empty
 
-let from_file_diagnostic_list (errors : (Relative_path.t * diagnostic) list) : t
-    =
-  List.fold errors ~init:Relative_path.Map.empty ~f:(fun errors (file, diag) ->
+let from_file_diagnostic_list
+    (diagnostics : (Relative_path.t * diagnostic) list) : t =
+  List.fold
+    diagnostics
+    ~init:Relative_path.Map.empty
+    ~f:(fun diagnostics (file, diag) ->
       let diagnostics_for_file =
-        Relative_path.Map.find_opt errors file |> Option.value ~default:[]
+        Relative_path.Map.find_opt diagnostics file |> Option.value ~default:[]
       in
       let diagnostics_for_file = diag :: diagnostics_for_file in
-      Relative_path.Map.add errors ~key:file ~data:diagnostics_for_file)
+      Relative_path.Map.add diagnostics ~key:file ~data:diagnostics_for_file)
 
 let as_map (t : t) : diagnostic list Relative_path.Map.t = t
 
-let merge_into_current errors = diagnostics_map := merge errors !diagnostics_map
+let merge_into_current diagnostics =
+  diagnostics_map := merge diagnostics !diagnostics_map
 
 (*****************************************************************************)
 (* Accessors. (All methods delegated to the parameterized module.) *)
 (*****************************************************************************)
 
 let per_file_diagnostic_count
-    ?(drop_fixmed = true) (errors : per_file_diagnostics) : int =
-  let errors =
+    ?(drop_fixmed = true) (diagnostics : per_file_diagnostics) : int =
+  let diagnostics =
     if drop_fixmed then
-      drop_fixmed_errors errors
+      drop_fixmed_errors diagnostics
     else
-      errors
+      diagnostics
   in
-  List.length errors
+  List.length diagnostics
 
-let per_file_warning_count ?(drop_fixmed = true) (errors : per_file_diagnostics)
-    : int =
-  let errors =
+let per_file_warning_count
+    ?(drop_fixmed = true) (diagnostics : per_file_diagnostics) : int =
+  let diagnostics =
     if drop_fixmed then
-      drop_fixmed_errors errors
+      drop_fixmed_errors diagnostics
     else
-      errors
+      diagnostics
   in
-  List.fold errors ~init:0 ~f:(fun acc (diag : diagnostic) ->
+  List.fold diagnostics ~init:0 ~f:(fun acc (diag : diagnostic) ->
       acc
       +
       match diag.User_diagnostic.severity with
@@ -992,17 +997,17 @@ let get_file_diagnostics ?(drop_fixmed = true) (t : t) (file : Relative_path.t)
     : per_file_diagnostics =
   match Relative_path.Map.find_opt t file with
   | None -> []
-  | Some errors ->
+  | Some diagnostics ->
     if drop_fixmed then
-      drop_fixmed_errors errors
+      drop_fixmed_errors diagnostics
     else
-      errors
+      diagnostics
 
-let fold_per_file_diagnostics (errors : per_file_diagnostics) ~init ~f =
-  List.fold errors ~init ~f
+let fold_per_file_diagnostics (diagnostics : per_file_diagnostics) ~init ~f =
+  List.fold diagnostics ~init ~f
 
-let iter_diagnostic_list ?(drop_fixmed = true) f err =
-  List.iter ~f (get_sorted_diagnostic_list ~drop_fixmed err)
+let iter_diagnostic_list ?(drop_fixmed = true) f diagnostics =
+  List.iter ~f (get_sorted_diagnostic_list ~drop_fixmed diagnostics)
 
 let fold_errors
     ?(drop_fixmed = true)
@@ -1010,31 +1015,34 @@ let fold_errors
     ~(init : 'a)
     ~(f : Relative_path.t -> diagnostic -> 'a -> 'a) =
   let t = drop_fixmes_if t drop_fixmed in
-  files_t_fold t ~init ~f:(fun source errors acc ->
-      List.fold_right errors ~init:acc ~f:(f source))
+  files_t_fold t ~init ~f:(fun source diagnostics acc ->
+      List.fold_right diagnostics ~init:acc ~f:(f source))
 
-(** Get paths that have errors which haven't been HH_FIXME'd. *)
-let get_failed_files (err : t) =
-  let err = drop_fixmed_errors_in_files err in
-  files_t_fold err ~init:Relative_path.Set.empty ~f:(fun source _ acc ->
+(** Get paths that have diagnostics which haven't been HH_FIXME'd. *)
+let get_failed_files (diagnostics : t) =
+  let diagnostics = drop_fixmed_errors_in_files diagnostics in
+  files_t_fold diagnostics ~init:Relative_path.Set.empty ~f:(fun source _ acc ->
       Relative_path.Set.add acc source)
 
-(** Count errors which haven't been HH_FIXME'd. *)
+(** Count diagnostics which haven't been HH_FIXME'd. *)
 let error_count : t -> int =
- fun errors ->
-  Relative_path.Map.fold errors ~init:0 ~f:(fun _path errors count ->
-      count + per_file_diagnostic_count ~drop_fixmed:true errors)
+ fun diagnostics ->
+  Relative_path.Map.fold diagnostics ~init:0 ~f:(fun _path diagnostics count ->
+      count + per_file_diagnostic_count ~drop_fixmed:true diagnostics)
 
 let warning_count : t -> int =
- fun errors ->
-  Relative_path.Map.fold errors ~init:0 ~f:(fun _path errors count ->
-      count + per_file_warning_count ~drop_fixmed:true errors)
+ fun diagnostics ->
+  Relative_path.Map.fold diagnostics ~init:0 ~f:(fun _path diagnostics count ->
+      count + per_file_warning_count ~drop_fixmed:true diagnostics)
 
 let warning_counts_by_code : t -> int I_map.t =
- fun errors ->
-  let errors = drop_fixmed_errors_in_files errors in
-  Relative_path.Map.fold errors ~init:I_map.empty ~f:(fun _path errors acc ->
-      List.fold errors ~init:acc ~f:(fun acc (diag : diagnostic) ->
+ fun diagnostics ->
+  let diagnostics = drop_fixmed_errors_in_files diagnostics in
+  Relative_path.Map.fold
+    diagnostics
+    ~init:I_map.empty
+    ~f:(fun _path diagnostics acc ->
+      List.fold diagnostics ~init:acc ~f:(fun acc (diag : diagnostic) ->
           match diag.User_diagnostic.severity with
           | User_diagnostic.Warning _ ->
             let code = diag.User_diagnostic.code in
@@ -1048,9 +1056,12 @@ exception Done of I_set.t
 let first_n_distinct_error_codes ~(n : int) (t : t) : error_code list =
   let codes =
     try
-      Relative_path.Map.fold t ~init:I_set.empty ~f:(fun _path errors codes ->
+      Relative_path.Map.fold
+        t
+        ~init:I_set.empty
+        ~f:(fun _path diagnostics codes ->
           List.fold
-            errors
+            diagnostics
             ~init:codes
             ~f:(fun codes User_diagnostic.{ severity; code; _ } ->
               match severity with
@@ -1071,34 +1082,35 @@ let choose_code_opt (t : t) : int option =
   drop_fixmed_errors_in_files t |> first_n_distinct_error_codes ~n:1 |> List.hd
 
 let as_telemetry_summary : t -> Telemetry.t =
- fun errors ->
+ fun diagnostics ->
   Telemetry.create ()
-  |> Telemetry.int_ ~key:"count" ~value:(error_count errors)
-  |> Telemetry.int_ ~key:"warning_count" ~value:(warning_count errors)
+  |> Telemetry.int_ ~key:"count" ~value:(error_count diagnostics)
+  |> Telemetry.int_ ~key:"warning_count" ~value:(warning_count diagnostics)
   |> Telemetry.int_list
        ~key:"first_5_distinct_error_codes"
        ~value:
          (first_n_distinct_error_codes
             ~n:5
-            (drop_fixmed_errors_in_files errors))
+            (drop_fixmed_errors_in_files diagnostics))
 
 let as_telemetry
     ~limit
     ~with_context_limit
     ~(error_to_string : finalized_diagnostic -> string)
-    (errors : t) : Telemetry.t =
+    (diagnostics : t) : Telemetry.t =
   let module L = struct
     type error_to_process = {
       error: diagnostic;
       include_context: bool;
     }
   end in
-  let errors = drop_fixmed_errors_in_files errors in
-  let total_count = error_count errors in
-  let ((errors : L.error_to_process list Relative_path.Map.t), _, is_truncated)
-      =
+  let diagnostics = drop_fixmed_errors_in_files diagnostics in
+  let total_count = error_count diagnostics in
+  let ( (diagnostics : L.error_to_process list Relative_path.Map.t),
+        _,
+        is_truncated ) =
     Relative_path.Map.fold
-      errors
+      diagnostics
       ~init:(Relative_path.Map.empty, 0, false)
       ~f:(fun
            path
@@ -1162,13 +1174,13 @@ let as_telemetry
   in
   let by_file =
     Relative_path.Map.fold
-      errors
+      diagnostics
       ~init:(Telemetry.create ())
-      ~f:(fun path errors t ->
+      ~f:(fun path diagnostics t ->
         Telemetry.object_list
           t
           ~key:(Relative_path.suffix path)
-          ~value:(List.map errors ~f:error_to_telemetry))
+          ~value:(List.map diagnostics ~f:error_to_telemetry))
   in
   Telemetry.create ()
   |> Telemetry.int_ ~key:"total_count" ~value:total_count
@@ -1362,7 +1374,7 @@ let global_access_error error_code pos message =
 (*****************************************************************************)
 
 let convert_errors_to_string
-    ?(include_filename = false) (errors : diagnostic list) : string list =
+    ?(include_filename = false) (diagnostics : diagnostic list) : string list =
   List.fold_right
     ~init:[]
     ~f:(fun err acc_out ->
@@ -1397,7 +1409,7 @@ let convert_errors_to_string
           else
             result :: acc_in)
         (claim_as_reason claim :: reasons))
-    errors
+    diagnostics
 
 (*****************************************************************************)
 (* Try if errors. *)
@@ -1435,14 +1447,14 @@ let try_when f ~if_error_and:condition ~then_:do_ =
         add_diagnostic error;
       result)
 
-let filter (errors : t) ~(f : Relative_path.t -> diagnostic -> bool) : t =
-  Relative_path.Map.filter_map errors ~f:(fun path errors ->
-      let errors = List.filter errors ~f:(f path) in
-      Option.some_if (not (List.is_empty errors)) errors)
+let filter (diagnostics : t) ~(f : Relative_path.t -> diagnostic -> bool) : t =
+  Relative_path.Map.filter_map diagnostics ~f:(fun path diagnostics ->
+      let diagnostics = List.filter diagnostics ~f:(f path) in
+      Option.some_if (not (List.is_empty diagnostics)) diagnostics)
 
-let fold (errors : t) ~(init : 'acc) ~f =
-  Relative_path.Map.fold errors ~init ~f:(fun path errors acc ->
-      List.fold errors ~init:acc ~f:(fun acc error -> f path error acc))
+let fold (diagnostics : t) ~(init : 'acc) ~f =
+  Relative_path.Map.fold diagnostics ~init ~f:(fun path diagnostics acc ->
+      List.fold diagnostics ~init:acc ~f:(fun acc error -> f path error acc))
 
 let count_errors_and_warnings (diagnostics_list : (_, _) User_diagnostic.t list)
     : int * int =
@@ -1455,12 +1467,12 @@ let count_errors_and_warnings (diagnostics_list : (_, _) User_diagnostic.t list)
       | User_diagnostic.Err -> (err_count + 1, warn_count))
 
 let filter_out_mergebase_warnings
-    (mergebase_warning_hashes : Warnings_saved_state.t option) (errors : t) : t
-    =
+    (mergebase_warning_hashes : Warnings_saved_state.t option) (diagnostics : t)
+    : t =
   match mergebase_warning_hashes with
-  | None -> errors
+  | None -> diagnostics
   | Some mergebase_warning_hashes ->
-    filter errors ~f:(fun _path error ->
+    filter diagnostics ~f:(fun _path error ->
         match error.User_diagnostic.severity with
         | User_diagnostic.Err -> true
         | User_diagnostic.Warning _ ->
@@ -1469,14 +1481,14 @@ let filter_out_mergebase_warnings
                (Error.hash_for_saved_state error)
                mergebase_warning_hashes))
 
-let filter_out_warnings (errors : t) : t =
-  filter errors ~f:(fun _path error ->
+let filter_out_warnings (diagnostics : t) : t =
+  filter diagnostics ~f:(fun _path error ->
       match error.User_diagnostic.severity with
       | User_diagnostic.Err -> true
       | User_diagnostic.Warning _ -> false)
 
-let make_warning_saved_state (errors : t) : Warnings_saved_state.t =
-  fold errors ~init:Warnings_saved_state.empty ~f:(fun _path error ss ->
+let make_warning_saved_state (diagnostics : t) : Warnings_saved_state.t =
+  fold diagnostics ~init:Warnings_saved_state.empty ~f:(fun _path error ss ->
       match error.User_diagnostic.severity with
       | User_diagnostic.Err -> ss
       | User_diagnostic.Warning _ ->
@@ -1490,8 +1502,8 @@ end
 module WarningKeySet = Stdlib.Set.Make (WarningKey)
 
 let collect_warning_keys (f : unit -> unit) : (int * Pos.t) list =
-  let (errors, ()) = do_ ~drop_fixmed:false f in
-  Relative_path.Map.fold errors ~init:[] ~f:(fun _path diagnostics acc ->
+  let (diagnostics, ()) = do_ ~drop_fixmed:false f in
+  Relative_path.Map.fold diagnostics ~init:[] ~f:(fun _path diagnostics acc ->
       List.fold diagnostics ~init:acc ~f:(fun acc diag ->
           match diag.User_diagnostic.severity with
           | User_diagnostic.Warning _ ->
