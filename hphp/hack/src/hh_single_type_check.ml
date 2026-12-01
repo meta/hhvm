@@ -155,21 +155,21 @@ let print_error format ?(oc = stderr) l =
   let absolute_errors = User_diagnostic.to_absolute l in
   Out_channel.output_string oc (formatter absolute_errors)
 
-let write_error_list format (errors : Diagnostics.t) oc max_errors =
-  let errors = Diagnostics.get_sorted_diagnostic_list errors in
-  let (shown_errors, dropped_errors) =
+let write_diagnostics_list format (diagnostics : Diagnostics.t) oc max_errors =
+  let diagnostics_list = Diagnostics.get_sorted_diagnostic_list diagnostics in
+  let (shown_diagnostics, dropped_diagnostics) =
     match max_errors with
-    | Some max_errors -> List.split_n errors max_errors
-    | None -> (errors, [])
+    | Some max_errors -> List.split_n diagnostics_list max_errors
+    | None -> (diagnostics_list, [])
   in
-  if not (List.is_empty errors) then (
-    List.iter ~f:(print_error format ~oc) shown_errors;
+  if not (List.is_empty diagnostics_list) then (
+    List.iter ~f:(print_error format ~oc) shown_diagnostics;
     match
       Diagnostics.format_summary
         format
-        ~error_count:(List.length errors)
+        ~error_count:(List.length diagnostics_list)
         ~warning_count:0
-        ~dropped_count:(Some (List.length dropped_errors))
+        ~dropped_count:(Some (List.length dropped_diagnostics))
         ~max_errors
     with
     | Some summary -> Out_channel.output_string oc summary
@@ -178,21 +178,21 @@ let write_error_list format (errors : Diagnostics.t) oc max_errors =
     Out_channel.output_string oc "No errors\n";
   Out_channel.close oc
 
-let print_error_list format (errors : Diagnostics.t) max_errors =
-  let errors = Diagnostics.get_sorted_diagnostic_list errors in
-  let (shown_errors, dropped_errors) =
+let print_diagnostics_list format (diagnostics : Diagnostics.t) max_errors =
+  let diagnostics_list = Diagnostics.get_sorted_diagnostic_list diagnostics in
+  let (shown_diagnostics, dropped_diagnostics) =
     match max_errors with
-    | Some max_errors -> List.split_n errors max_errors
-    | None -> (errors, [])
+    | Some max_errors -> List.split_n diagnostics_list max_errors
+    | None -> (diagnostics_list, [])
   in
-  if not (List.is_empty errors) then (
-    List.iter ~f:(print_error format) shown_errors;
+  if not (List.is_empty diagnostics_list) then (
+    List.iter ~f:(print_error format) shown_diagnostics;
     match
       Diagnostics.format_summary
         format
-        ~error_count:(List.length errors)
+        ~error_count:(List.length diagnostics_list)
         ~warning_count:0
-        ~dropped_count:(Some (List.length dropped_errors))
+        ~dropped_count:(Some (List.length dropped_diagnostics))
         ~max_errors
     with
     | Some summary -> Out_channel.output_string stderr summary
@@ -200,17 +200,17 @@ let print_error_list format (errors : Diagnostics.t) max_errors =
   ) else
     Printf.printf "No errors\n"
 
-let print_errors format (errors : Diagnostics.t) max_errors : unit =
-  print_error_list format errors max_errors
+let print_diagnostics format (diagnostics : Diagnostics.t) max_errors : unit =
+  print_diagnostics_list format diagnostics max_errors
 
-let print_errors_if_present (errors : Diagnostics.t) =
-  if not (Diagnostics.has_no_errors_or_warnings errors) then (
-    let errors_output =
+let print_diagnostics_if_present (diagnostics : Diagnostics.t) =
+  if not (Diagnostics.has_no_errors_or_warnings diagnostics) then (
+    let diagnostics_output =
       Diagnostics.convert_errors_to_string
-      @@ Diagnostics.get_sorted_diagnostic_list errors
+      @@ Diagnostics.get_sorted_diagnostic_list diagnostics
     in
     Printf.printf "Errors:\n";
-    List.iter errors_output ~f:(fun err_output ->
+    List.iter diagnostics_output ~f:(fun err_output ->
         Printf.printf "  %s\n" err_output)
   )
 
@@ -1079,7 +1079,7 @@ let decl_parse_typecheck_and_then ctx files_contents f =
   if Diagnostics.has_no_errors errors then
     f files_info
   else
-    print_errors_if_present errors
+    print_diagnostics_if_present errors
 
 let print_nasts ~should_print_position nasts filenames =
   List.iter filenames ~f:(fun filename ->
@@ -1782,7 +1782,7 @@ let handle_mode
     let (errors, nasts) =
       Diagnostics.do_ (fun () -> create_nasts ctx files_info)
     in
-    print_errors_if_present errors;
+    print_diagnostics_if_present errors;
 
     print_nasts
       ~should_print_position
@@ -1792,7 +1792,7 @@ let handle_mode
     let (errors, tasts) =
       compute_tasts_expand_types ctx files_info files_contents
     in
-    print_errors_if_present (Diagnostics.merge parse_errors errors);
+    print_diagnostics_if_present (Diagnostics.merge parse_errors errors);
     print_tasts ~should_print_position tasts ctx
   | Dump_dynamic_inference { as_data } ->
     let ctx =
@@ -1968,7 +1968,7 @@ let handle_mode
         (* This means builtins had errors, so lets just print those if we see them *)
         if not (Diagnostics.has_no_errors_or_warnings parse_errors) then
           (* This closes the out channel *)
-          write_error_list error_format parse_errors oc max_errors
+          write_diagnostics_list error_format parse_errors oc max_errors
         else (
           Typing_log.out_channel := oc;
           Provider_utils.respect_but_quarantine_unsaved_changes
@@ -1988,7 +1988,7 @@ let handle_mode
                   ~profile_type_check_multi
                   ~memtrace
               in
-              write_error_list error_format errors oc max_errors)
+              write_diagnostics_list error_format errors oc max_errors)
         );
         Sys.rename tmp_path out_path)
   | Errors ->
@@ -1996,7 +1996,7 @@ let handle_mode
     let errors =
       check_file ctx parse_errors files_info ~profile_type_check_multi ~memtrace
     in
-    print_error_list error_format errors max_errors;
+    print_diagnostics_list error_format errors max_errors;
     if Diagnostics.has_errors errors then exit 2
   | Get_member class_and_member_id ->
     let (cid, mid) =
@@ -2175,7 +2175,7 @@ let handle_mode
       compute_tasts_expand_types ctx files_info files_contents
     in
     if Diagnostics.has_errors errors then (
-      print_errors error_format errors max_errors;
+      print_diagnostics error_format errors max_errors;
       Printf.printf
         "Did not count imprecise types because there are typing errors.";
       exit 2
@@ -2191,7 +2191,7 @@ let handle_mode
       Printf.printf "%s" (Yojson.Safe.to_string json)
   | RunSimpliHack ->
     let (errors, tasts) = compute_tasts ctx files_info files_contents in
-    print_error_list error_format errors max_errors;
+    print_diagnostics_list error_format errors max_errors;
     Relative_path.Map.iter tasts ~f:(fun fn tast ->
         let prompts = Simplihack_prompt.find ctx tast in
         Printf.printf "%s\n" @@ Relative_path.to_absolute fn;
@@ -2211,7 +2211,7 @@ let handle_mode
             Printf.printf "  %s\n" result))
   | Map_reduce_mode ->
     let (errors, tasts) = compute_tasts_by_name ctx files_info files_contents in
-    print_errors_if_present (Diagnostics.merge parse_errors errors);
+    print_diagnostics_if_present (Diagnostics.merge parse_errors errors);
     let mapped =
       Relative_path.Map.elements tasts
       |> List.map ~f:(fun (fn, tasts) -> Map_reduce.map ctx fn tasts errors)
