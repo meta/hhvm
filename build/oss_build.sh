@@ -116,7 +116,7 @@ JEMALLOC_VERSION="5.3.0"
 JEMALLOC_ARCHIVE="jemalloc-${JEMALLOC_VERSION}.tar.bz2"
 JEMALLOC_URL="https://github.com/jemalloc/jemalloc/releases/download/${JEMALLOC_VERSION}/${JEMALLOC_ARCHIVE}"
 JEMALLOC_SHA256="2db82d1e7119df3e71b7640219b6dfe84789bc0537983c3b7ac4f7189aecfeaa"
-RUST_NIGHTLY="2025-05-04"
+RUST_NIGHTLY="2026-09-01"
 FBMYSQL_OSS_ROCKSDB_SRC=""
 CMAKE_C_COMPILER_PATH="${HHVM_OSS_C_COMPILER:-}"
 CMAKE_CXX_COMPILER_PATH="${HHVM_OSS_CXX_COMPILER:-}"
@@ -149,12 +149,12 @@ case "$(uname -m)" in
     HHVM_CMAKE_ARCHITECTURE="IS_X64"
     NEED_XED=true
     RUST_TARGET="x86_64-unknown-linux-gnu"
-    RUST_SHA256="a2edc6497cc5bef5d19f75fb16792f36e5972cf8a0d1af765613041921050821"
+    RUST_SHA256="3a97c5f0abfe5663d13c78b8c22e76c8f4d87b7dee26de8cdd86f698395dc09f"
     ;;
   aarch64|arm64)
     HHVM_CMAKE_ARCHITECTURE="IS_AARCH64"
     RUST_TARGET="aarch64-unknown-linux-gnu"
-    RUST_SHA256="a76786cd5ebff9c61579c711a60d0a8af55b07204c0eff3065f2555d11bcde75"
+    RUST_SHA256="b0a70f82393ce4a9df4c5006806fc24537ea8e67293bb26737c32d0c99992d9a"
     ;;
   *)
     echo "ERROR: Unsupported architecture: $(uname -m)"
@@ -1780,7 +1780,7 @@ fi
 # Phase 7: Prepare Rust toolchain and crate cache
 # ---------------------------------------------------------------------------
 # Install rust nightly to a persistent location (not inside build dir)
-RUST_PREFIX="$HHVM_OSS_WORK_ROOT/installed/rust-nightly"
+RUST_PREFIX="$HHVM_OSS_WORK_ROOT/installed/rust-nightly-$RUST_NIGHTLY"
 if [ -x "$RUST_PREFIX/bin/rustc" ]; then
   echo ">>> Rust nightly already installed. Skipping."
 else
