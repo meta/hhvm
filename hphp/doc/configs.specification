@@ -999,10 +999,6 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   Maximum size in bytes of the serialized UnitEmitter section in an SBCC file.
   Set to 0 to disable the limit.
 
-- uint32_t Eval.LogDeclDeps = 0, UNKNOWN
-
-- bool Eval.LogAllDeclTearing = false, UNKNOWN
-
 - std::string Eval.EmbeddedDataExtractPath = "/var/run/hhvm_%{type}_%{buildid}", UNKNOWN, postprocess
 
   When using embedded data, extract it to the ExtractPath or the

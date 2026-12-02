@@ -1533,7 +1533,6 @@ void ExecutionContext::requestExit() {
   if (Logger::UseRequestLog) Logger::SetThreadHook(nullptr);
   if (m_requestTrace) record_trace(std::move(*m_requestTrace));
   if (!Cfg::Repo::Authoritative) m_requestStartForTearing.reset();
-  if (Cfg::Eval::LogDeclDeps) m_loadedRdepMap.clear();
 }
 
 /**

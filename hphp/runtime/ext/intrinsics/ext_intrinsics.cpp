@@ -393,17 +393,6 @@ OptString HHVM_FUNCTION(debug_get_bytecode) {
   });
 }
 
-Array HHVM_FUNCTION(debug_file_deps) {
-  return fromCaller([] (const BTFrame& frame) {
-    auto const& deps = frame.func()->unit()->deps();
-    VecInit vinit{deps.size()};
-    for (auto const& [name, sha] : deps) {
-      vinit.append(OptString(name));
-    }
-    return vinit.toArray();
-  });
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 void HHVM_FUNCTION(check_for_stuck_treadmill) {
@@ -496,7 +485,6 @@ static struct IntrinsicsExtension final : Extension {
     HHVM_FALIAS(__hhvm_intrinsics\\drain_unit_prefetcher, drain_unit_prefetcher);
 
     HHVM_FALIAS(__hhvm_intrinsics\\debug_get_bytecode, debug_get_bytecode);
-    HHVM_FALIAS(__hhvm_intrinsics\\debug_file_deps, debug_file_deps);
 
     HHVM_FALIAS(__hhvm_intrinsics\\check_for_stuck_treadmill, check_for_stuck_treadmill);
 

@@ -25,7 +25,6 @@
 #include "hphp/runtime/vm/class.h"
 #include "hphp/runtime/vm/constant.h"
 #include "hphp/runtime/vm/containers.h"
-#include "hphp/runtime/vm/decl-dep.h"
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/module.h"
 #include "hphp/runtime/vm/named-entity.h"
@@ -533,20 +532,6 @@ public:
   void logTearing(int64_t nsecs);
 
   /*
-   * Log information about decls observed during compilation and any potential
-   * tearing that may be occurring.
-   *
-   * For a given unit `U' we say that:
-   *   - rdep tearing has occurred if we previously loaded decls from different
-   *     version of U in the same request. We have `torn' a reverse-dependency
-   *     of U.
-   *   - dep tearing has occurred if for a dependency `D' of U, we had
-   *     previously loaded bytecode from a different version of `D' in the same
-   *     request.
-   */
-  void logDeclInfo() const;
-
-  /*
    * Get parse/runtime failure information if this unit is created as
    * a result of one.
    */
@@ -576,8 +561,6 @@ public:
   static constexpr ptrdiff_t isSoftDeployedRepoOnlyOff() {
     return offsetof(Unit, m_softDeployedRepoOnly);
   }
-
-  const std::vector<DeclDep>& deps() const { return m_deps; }
 
   const Extension* extension() const { return m_extension; }
 
@@ -644,7 +627,6 @@ private:
   std::unique_ptr<FatalInfo> m_fatalInfo{nullptr};
   PackedStringPtr m_moduleName{makeStaticString(Module::DEFAULT)};
   PackedStringPtr m_strictPackage{nullptr};
-  std::vector<DeclDep> m_deps;
 
   mutable rds::Link<req::unique_ptr<req::dynamic_bitset>, rds::Mode::Normal>
     m_coverage;
@@ -660,7 +642,7 @@ private:
   const Extension* m_extension{nullptr};
 };
 
-static_assert(CheckSize<Unit, 216>(), "");
+static_assert(CheckSize<Unit, 192>(), "");
 
 struct UnitExtended : Unit {
   friend struct Unit;
@@ -684,7 +666,7 @@ struct UnitExtended : Unit {
   std::atomic<Unit*> m_nextCachedByHash{nullptr};
 };
 
-static_assert(CheckSize<UnitExtended, 272>(), "");
+static_assert(CheckSize<UnitExtended, 248>(), "");
 
 ///////////////////////////////////////////////////////////////////////////////
 }

@@ -464,15 +464,13 @@ bool stressUnitCache() {
  */
 enum class UnitChange {
   /* This unit does not require re-compilation: the file on disk has not
-   * changed **and** none of it's dependencies have changed.
+   * changed.
    */
   NONE,
   /* This unit's backing file has potentially been modified according to the
-   * stat data. The dependencies **may** also have changed.
+   * stat data.
    */
   STAT,
-  /* At least one dependency file hash has changed. */
-  DEPS,
   /* We have decided to stress test the unit cache: *always* consider this
    * file changed.
    */
@@ -488,66 +486,20 @@ enum class UnitChange {
 };
 
 /*
- * Iterate over the dependencies of `u` and check if the hash of any of those
- * dependencies on disk differs from the hash recorded in the unit.
- * See `changeReason` for more details. This functions asserts that either:
- * - `Cfg::Eval::EnableDecl` is false
- * - `u->deps()` is empty.
- * If `Cfg::Eval::EnableDecl` is true and `u->deps()` is non-empty, then we are in
- * an invalid state: tracking declarations despite not having decl driven
- * bytecode enabled.
- *
- * @precondition `u != nullptr`
- */
-bool anyDepsChanged(
-  const Unit* u,
-  const RepoOptions& options,
-  Stream::Wrapper* wrapper
-) {
-  assertx(u);
-  assertx(Cfg::Eval::EnableDecl || u->deps().empty());
-  for (auto& [file, hash] : u->deps()) {
-    if (getHashForFile(file, wrapper, options.dir()) != hash) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/*
  * Determine whether or not cachedUnit can be used from the cache or requires
  * recompilation from disk.
  *
- * When Cfg::Eval::EnableDecl is false this a pure function of whether or not the
- * source text of the file has been modified. In this function we check to see
- * if the stat() information has changed on disk as a shortcut.
+ * This is a function of whether or not the source text of the file has been
+ * modified. In this function we check to see if the stat() information has
+ * changed on disk as a shortcut.
  *
- * When decls are enabled we must also know if any files that the requested
- * source file depended on have been modified. For this purpose each unit
- * stores a vector of dependent files and their SHA-1 hashes. We check each
- * file in this list to see if a dependency has changed.
- *
- * To speed up this operation on non-eden filesystems we store a separate cache
- * of SHA-1 sums for each repository, again leveraging stat to determine when
- * entries require recomputation.
- *
- * Notice that this cache is lazily invalidated both with and without decl
- * information. Entries are not preemptively evicted when changed on disk or
- * when dependencies are modified. This allows us to avoid maintaining a reverse
- * dependency map and can save substantial time when files with significant fan-
- * out are modified.
- *
- * While systems that require a "complete" compilation of the world (e.g. a type
- * checker) benefit from eager recomputation, hhvm seldom requires a substantial
- * working set when running in sandbox mode and thus a lazy approach is well
- * suited to appear more responsive even after changes that ultimately cause
- * large invalidation fan-out.
+ * Notice that this cache is lazily invalidated: entries are not preemptively
+ * evicted when changed on disk.
  */
 UnitChange changeReason(
   const CachedFilePtr& cachedUnit,
   const struct stat& s,
   const RepoOptions& options,
-  Stream::Wrapper* wrapper,
   bool forAutoloadHit
 ) {
   auto const checkStat = [&] {
@@ -568,8 +520,6 @@ UnitChange changeReason(
     return UnitChange::EMPTY_UNIT;
   } else if (checkStat()) {
     return UnitChange::STAT;
-  } else if (anyDepsChanged(cachedUnit->cu.unit, options, wrapper)) {
-    return UnitChange::DEPS;
   } else if (cachedUnit->repoOptionsHash != options.flags().cacheKeySha1()) {
     return UnitChange::REPO_OPTION_DIFF;
   } else if (stressUnitCache()) {
@@ -745,19 +695,13 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
     // The stat may have indicated that the file was touched, but the
     // contents may not have actually changed. In that case, the hash we
     // just calculated may be the same as the pre-existing Unit's
-    // hash. In that case, we just use the old unit.
+    // hash. In that case, we just use the old unit, unless the reason for
+    // the change requires recompiling it anyway.
     if (
       orig &&
       orig->cu.unit &&
       loader.sha1() == orig->cu.unit->sha1() &&
-      // Earlier we checked if we think this unit has changed: if we've already
-      // checked the dependencies and they **have** changed, then there's no
-      // need to do so again. If the reason for change was not due to the
-      // dependencies and doesn't *further* require we recompile the unit, then
-      // we check the dependencies here and re-use the original unit if no
-      // dependencies have changed.
-      reason < UnitChange::DEPS &&
-      !anyDepsChanged(orig->cu.unit, options, wrapper)
+      reason <= UnitChange::STAT
     ) {
       return CachedFilePtr{*orig, statInfo};
     }
@@ -815,15 +759,8 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
           return CachedFilePtr{};
         };
 
-        auto const checkDeps = [&] (Unit* unit) -> Unit* {
-          for (; unit; unit = unit->nextCachedByHash()) {
-            if (!anyDepsChanged(unit, options, wrapper)) return unit;
-          }
-          return nullptr;
-        };
-
         // First check before acquiring the lock
-        if (auto const unit = checkDeps(cached.copy())) return hit(unit);
+        if (auto const unit = cached.copy()) return hit(unit);
 
         // No entry, so acquire the lock:
         auto lock = cached.try_lock_for_update();
@@ -833,7 +770,7 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
         }
 
         // Try again now that we have the lock
-        if (auto const unit = checkDeps(cached.copy())) {
+        if (auto const unit = cached.copy()) {
           // NB: Its safe to unlock first. The Unit can only be freed by
           // releaseFromHashCache() which acquires an exclusive lock on
           // this table slot first (so cannot happen concurrently).
@@ -879,7 +816,7 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
         auto unit_ptr_copy = unit;
         // Store the Unit in the cache.
         auto const DEBUG_ONLY old = lock->update(std::move(unit_ptr_copy));
-        assertx(!old || !checkDeps(old));
+        assertx(!old);
         assertx(old == unit->nextCachedByHash());
         return makeCachedFilePtr(unit);
       }();
@@ -1180,7 +1117,7 @@ CachedUnit loadUnitNonRepoAuth(const StringData* rpath,
   auto changeRes = UnitChange::NONE;
 
   if (auto const tmp = cachedUnit.copy()) {
-    changeRes = changeReason(tmp, statInfo, options, wrapper, false);
+    changeRes = changeReason(tmp, statInfo, options, false);
     if (changeRes == UnitChange::NONE) {
       if (forPrefetch || canBeBoundToPath(tmp, rpath)) {
         lock->release();
@@ -1281,7 +1218,7 @@ CachedUnit lookupUnitNonRepoAuth(const StringData* requestedPath,
       NonRepoUnitCache::const_accessor acc;
       if (cache->find(acc, rpath)) {
         auto const cachedUnit = acc->second.cachedUnit.copy();
-        if (changeReason(cachedUnit, statInfo, options, wrapper, forAutoload) ==
+        if (changeReason(cachedUnit, statInfo, options, forAutoload) ==
             UnitChange::NONE) {
           if (forPrefetch || canBeBoundToPath(cachedUnit, rpath)) {
             if (ent) ent->setStr("type", "cache_hit_readlock");
@@ -1865,7 +1802,7 @@ void prefetchUnit(StringData* requestedPath,
     // you capture here.
     [path, fileStat, cache = cache,
      loadingUnitPath = loadingUnit ? loadingUnit->filepath() : nullptr,
-     gate = std::move(gate), w = wrapper] () mutable {
+     gate = std::move(gate)] () mutable {
       // RepoOptions are currently reclaimed through the treadmill, so this
       // worker needs a session to keep its borrowed options alive.
       Treadmill::Session session{Treadmill::SessionKind::UnitPrefetch};
@@ -1930,7 +1867,7 @@ void prefetchUnit(StringData* requestedPath,
       // Unit was created. If not, there's nothing to do.
       auto changeRes = UnitChange::NONE;
       if (auto const tmp = cachedUnit.copy()) {
-        changeRes = changeReason(tmp, *fileStat, options, w, false);
+        changeRes = changeReason(tmp, *fileStat, options, false);
         if (changeRes == UnitChange::NONE) return;
       }
 
@@ -2085,7 +2022,7 @@ void unitCacheSyncRepo(std::filesystem::path& root,
         // Unit was created. If not, there's nothing to do.
         auto changeRes = UnitChange::NONE;
         if (auto const tmp = cachedUnit.copy()) {
-          changeRes = changeReason(tmp, fileStat, *options, nullptr, false);
+          changeRes = changeReason(tmp, fileStat, *options, false);
           if (changeRes == UnitChange::NONE) continue;
         }
 

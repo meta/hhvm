@@ -211,13 +211,6 @@ function drain_unit_prefetcher(): void;
 function debug_get_bytecode(): ?string;
 
 /*
- * Return an array of recorded dependencies for the file in which this builtin
- * is called.
- */
-<<__Native>>
-function debug_file_deps(): vec<string>;
-
-/*
  * Check if the treadmill is stuck with a long running request
  * (killing the process if there is).
  */

@@ -27,7 +27,6 @@
 #include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/base/typed-value.h"
 #include "hphp/runtime/vm/constant.h"
-#include "hphp/runtime/vm/decl-dep.h"
 #include "hphp/runtime/vm/module.h"
 #include "hphp/runtime/vm/native.h"
 #include "hphp/runtime/vm/preclass.h"
@@ -282,10 +281,6 @@ public:
   bool m_raiseStrictPackageDynamicClassLoadError{false};
   UserAttributeMap m_metaData;
   UserAttributeMap m_fileAttributes;
-
-  // A list of dependencies queried by the frontend while compiling
-  // this unit.
-  std::vector<DeclDep> m_deps;
 
   // A list of symbols which will be required by this unit at runtime.
   SymbolRefs m_symbol_refs;

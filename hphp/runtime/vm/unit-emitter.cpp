@@ -720,7 +720,6 @@ std::unique_ptr<Unit> UnitEmitter::create() const {
   u->m_raiseStrictPackageDynamicClassLoadError =
     m_raiseStrictPackageDynamicClassLoadError;
   u->m_ICE = m_ICE;
-  u->m_deps = m_deps;
 
   u->m_modules.reserve(m_modules.size());
   for (auto const& m : m_modules) u->m_modules.emplace_back(m);
@@ -886,7 +885,6 @@ void UnitEmitter::serde(SerDe& sd, bool lazy) {
         (m_bcSha1)
         (m_fatalUnit)
         (m_entryPointId)
-        (m_deps)
         (m_softDeployedRepoOnly)
         (m_ICE);
 
