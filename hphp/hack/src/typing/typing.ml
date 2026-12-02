@@ -9339,7 +9339,11 @@ end = struct
         `this` *)
     let (env, fun_ty) =
       let ((env, err_opt), fun_ty) =
-        Typing_phase.localize_fun_type_no_subst fun_ty ~env ~ignore_errors:false
+        Typing_phase.localize_fun_type_no_subst
+          fun_ty
+          ~env
+          ~use_pos:(fst method_name)
+          ~ignore_errors:false
       in
       let () =
         Option.iter ~f:(Typing_error_utils.add_typing_error ~env) err_opt
@@ -9945,6 +9949,7 @@ end = struct
               Typing_phase.localize_fun_type_no_subst
                 fun_ty
                 ~env
+                ~use_pos:(fst method_name)
                 ~ignore_errors:false
             in
             let () =

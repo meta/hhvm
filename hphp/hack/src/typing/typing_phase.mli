@@ -77,6 +77,7 @@ val localize_no_subst :
 val localize_fun_type_no_subst :
   decl_ty fun_type ->
   env:env ->
+  use_pos:Pos.t ->
   ignore_errors:bool ->
   (env * Typing_error.t option) * locl_ty fun_type
 

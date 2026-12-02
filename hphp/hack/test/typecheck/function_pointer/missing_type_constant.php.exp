@@ -1,0 +1,80 @@
+error: Typing[4090] Invalid type hint [1]
+-> No type constant `TMissing` in `Example` [2]
+-> Declaration of `Example` is here [3]
+
+missing_type_constant.php:5:16
+ 1 | <?hh
+ 2 | 
+ 3 | final class Example {
+   |             ^^^^^^^ [3]
+ 4 |   public static function test(): void {
+ 5 |     $_ = self::static_method<>;
+   |                ^^^^^^^^^^^^^ [1]
+ 6 |     $_ = HH\meth_caller(Example::class, 'instance_method');
+ 7 |   }
+ 8 | 
+ 9 |   public static function static_method(): self::TMissing {
+   |                                                 ^^^^^^^^ [2]
+10 |     throw new Exception();
+11 |   }
+
+error: Typing[4090] Invalid type hint [1]
+-> No type constant `TMissing` in `Example` [2]
+-> Declaration of `Example` is here [3]
+
+missing_type_constant.php:6:41
+ 1 | <?hh
+ 2 | 
+ 3 | final class Example {
+   |             ^^^^^^^ [3]
+ 4 |   public static function test(): void {
+ 5 |     $_ = self::static_method<>;
+ 6 |     $_ = HH\meth_caller(Example::class, 'instance_method');
+   |                                         ^^^^^^^^^^^^^^^^^ [1]
+ 7 |   }
+ 8 | 
+   :
+11 |   }
+12 | 
+13 |   public function instance_method(): self::TMissing {
+   |                                            ^^^^^^^^ [2]
+14 |     throw new Exception();
+15 |   }
+
+error: Typing[4090] No type constant `TMissing` in `Example` [1]
+-> Declaration of `Example` is here [2]
+
+missing_type_constant.php:9:49
+ 1 | <?hh
+ 2 | 
+ 3 | final class Example {
+   |             ^^^^^^^ [2]
+ 4 |   public static function test(): void {
+ 5 |     $_ = self::static_method<>;
+ 6 |     $_ = HH\meth_caller(Example::class, 'instance_method');
+ 7 |   }
+ 8 | 
+ 9 |   public static function static_method(): self::TMissing {
+   |                                                 ^^^^^^^^ [1]
+10 |     throw new Exception();
+11 |   }
+
+error: Typing[4090] No type constant `TMissing` in `Example` [1]
+-> Declaration of `Example` is here [2]
+
+missing_type_constant.php:13:44
+ 1 | <?hh
+ 2 | 
+ 3 | final class Example {
+   |             ^^^^^^^ [2]
+ 4 |   public static function test(): void {
+ 5 |     $_ = self::static_method<>;
+   :
+11 |   }
+12 | 
+13 |   public function instance_method(): self::TMissing {
+   |                                            ^^^^^^^^ [1]
+14 |     throw new Exception();
+15 |   }
+
+4 errors found

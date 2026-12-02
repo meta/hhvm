@@ -1775,12 +1775,10 @@ let localize_no_subst env ~ignore_errors ty =
   let ((env, err, _cycles), ty) = localize_no_subst_ env ~ignore_errors ty in
   ((env, err), ty)
 
-let localize_fun_type_no_subst fun_type ~env ~ignore_errors =
+let localize_fun_type_no_subst fun_type ~env ~use_pos ~ignore_errors =
+  let reason = Reason.witness_from_decl (Pos_or_decl.of_raw_pos use_pos) in
   let (env_err, ty) =
-    localize_no_subst
-      env
-      ~ignore_errors
-      (mk (Typing_reason.none, Tfun fun_type))
+    localize_no_subst env ~ignore_errors (mk (reason, Tfun fun_type))
   in
   match get_node ty with
   | Tfun fun_type -> (env_err, fun_type)
