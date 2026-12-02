@@ -41,7 +41,7 @@ GETDEPS_DIR="$SCRATCH_DIR/installed"
 GETDEPS_PUBLIC_CWD="${HHVM_OSS_GETDEPS_CWD:-${XDG_CACHE_HOME:-$HOME/.cache}/hhvm-getdeps-cwd}"
 GETDEPS_LOCAL_SOURCE_ROOT="${HHVM_OSS_GETDEPS_SOURCE_ROOT:-}"
 GETDEPS_SOURCE_MODE_FILE="$SCRATCH_DIR/.hhvm_getdeps_source_mode"
-RELEASE_TRAIN_TAG="v2026.08.24.00"
+RELEASE_TRAIN_TAG="v2026.11.30.00"
 GETDEPS_SOURCE_MODE_BASE="public-git-release-train-${RELEASE_TRAIN_TAG}-shadow-manifests-local-sources-hhvm-toolchain-v5"
 GETDEPS_SOURCE_MODE="$GETDEPS_SOURCE_MODE_BASE"
 GETDEPS_MANIFEST_OVERRIDE_DIR="$SCRATCH_DIR/manifest-overrides"
@@ -129,18 +129,14 @@ MAGIC_ENUM_VERSION="v0.9.7"
 MAGIC_ENUM_DOWNLOAD_URL="https://github.com/Neargye/magic_enum/releases/download/${MAGIC_ENUM_VERSION}/magic_enum-${MAGIC_ENUM_VERSION}.tar.gz"
 MAGIC_ENUM_DOWNLOAD_ARCHIVE="magic_enum-${MAGIC_ENUM_VERSION}.tar.gz"
 MAGIC_ENUM_DOWNLOAD_SHA256="c047bc7ca0b76752168140e7ae9a4a30d72bf6530c196fdfbf5105a39d40cc46"
-# The release-train proxygen predates its c-ares 1.34.7 callback signature fix.
-C_ARES_VERSION="1.34.6"
-C_ARES_DOWNLOAD_URL="https://github.com/c-ares/c-ares/releases/download/v${C_ARES_VERSION}/c-ares-${C_ARES_VERSION}.tar.gz"
-C_ARES_DOWNLOAD_SHA256="912dd7cc3b3e8a79c52fd7fb9c0f4ecf0aaa73e45efda880266a2d6e26b84ef5"
 RELEASE_TRAIN_DEPENDENCIES=(
-  "folly|facebook/folly|ff98381ea68687a95c6185326db933aa6124d4c5|b614255dd844dba1a694fff7b80b4ca1f28fa69cf7d1dff30ebdb1ea2c7a4c33"
-  "fizz|facebookincubator/fizz|545cd6d4546fb1ace279a6253a32f3806fb9436f|630e468d03101be8e24c108db434192bac1a7b3ca8dad5e3681404b322444917"
-  "wangle|facebook/wangle|63199ba851bdba623ba5a503f5b23391e23a53cb|efcb920aca68e731f2fa470d1fed66ddd33c73bca53bfb5c3c996fe9af804872"
-  "mvfst|facebookincubator/mvfst|979f26a9305523b95181a9fc1ef895ee772b01ba|bbbace4686f55a5ca5aed9e8a3956ee428d5574dc0fd5d97e9b93bd57ce5104c"
-  "fbthrift|facebook/fbthrift|28b6907cb5c94ca2314adcbed5e3b34e61494484|0c7b41db055586de12e3fd9aa9f5b266a1e0eee105bb4e6963b7fb71af5fa2d0"
-  "proxygen|facebook/proxygen|2de9da0b907e22d1d3b9561bb270fb312da7bd9b|2d6e2a9a592bc12560d33fe4ea53433f094d7e77ab86d034ddce7cef83d1a616"
-  "mcrouter|facebook/mcrouter|390797061dcf8b060fbd36d4a3f0385061f56d09|019434646b7af28156b5ca0b4d4ef53d6822411f5c6f51a5e6cdee5a2d19cf85"
+  "folly|facebook/folly|6f6e650cd29674661d8bad040e29b12fc6df6676|36791bf96eb4769930b63de4efc81af14b653e1d39b482155a51776e6cf66fba"
+  "fizz|facebookincubator/fizz|41fb77ed28b0296fee2845a10727399f26c1ac2d|33f63e95caa632d0ef28f1a66e679a1a20372610aa3cdfbc2641d5275129c75b"
+  "wangle|facebook/wangle|d13abfeccfc395219343158707e282c1b80428f8|337c7aaa33f84043d54633d9578f07387ae06939328cbf9e0fc95ca92b2d8ce5"
+  "mvfst|facebookincubator/mvfst|9fe7a61042f4854cf0965212ed03f3c4e83abbf7|fe4a3241774481afa1ec175253f007716fd7126d0aa3aef930e49149e01b23bd"
+  "fbthrift|facebook/fbthrift|80d006005a1b16a1683503aee780ecf14104ac84|4a7ef81915d5c4863aaff9813396372f108266769e7c11307756eaecb76127c9"
+  "proxygen|facebook/proxygen|02a2340248e82f595c95d34148f340a1268a9c3b|51427cec8850b5e59730d05abe952c91c22866aa4abaa69e1d7454c361c41ea3"
+  "mcrouter|facebook/mcrouter|4871e9d05633db2c6f66ef7f55cd2a8ad32975bf|a5449b4953b965dea65a21f40dbb735b0c055c19c85bb5af777f8294a0391a52"
 )
 GETDEPS_SOURCE_ARGS=()
 
@@ -1141,6 +1137,28 @@ find_getdeps_prefix() {
   return 1
 }
 
+relocate_systemd_pkgconfig() {
+  local prefix pc_file
+
+  prefix="$(find_getdeps_prefix systemd || true)"
+  [ -n "$prefix" ] || return 0
+  for pc_file in "$prefix/lib/pkgconfig/libsystemd.pc" \
+                 "$prefix/lib64/pkgconfig/libsystemd.pc"; do
+    [ -f "$pc_file" ] || continue
+    awk '/^prefix=\/$/ { found = 1 } END { exit !found }' "$pc_file" || continue
+    # getdeps installs systemd with DESTDIR; its root-prefixed .pc paths
+    # otherwise escape the staged install when consumed through CMake.
+    awk -v prefix="$prefix" '
+      /^prefix=\/$/ { print "prefix=" prefix; next }
+      /^exec_prefix=\/$/ { print "exec_prefix=${prefix}"; next }
+      /^libdir=\// { sub(/^libdir=\//, "libdir=${prefix}/") }
+      /^includedir=\// { sub(/^includedir=\//, "includedir=${prefix}/") }
+      { print }
+    ' "$pc_file" > "$pc_file.tmp"
+    mv "$pc_file.tmp" "$pc_file"
+  done
+}
+
 find_mcrouter_install_prefix() {
   local prefix libdir
 
@@ -1207,24 +1225,30 @@ find_boost_install_prefix() {
 find_public_fbcode_builder_cmake() {
   local candidate repo
 
-  candidate="$GETDEPS_RELEASE_TRAIN_SRC_DIR/fbthrift/build/fbcode_builder/CMake"
-  if [ -f "$candidate/FBBuildOptions.cmake" ] && \
-     [ -f "$candidate/FBThriftCppLibrary.cmake" ]; then
-    printf '%s\n' "$candidate"
-    return 0
-  fi
+  for candidate in \
+    "$GETDEPS_RELEASE_TRAIN_SRC_DIR/fbthrift/tool/fbcode_builder/CMake" \
+    "$GETDEPS_RELEASE_TRAIN_SRC_DIR/fbthrift/build/fbcode_builder/CMake"; do
+    if [ -f "$candidate/FBBuildOptions.cmake" ] && \
+       [ -f "$candidate/FBThriftCppLibrary.cmake" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
 
   for repo in \
     github.com-facebookincubator-fizz.git \
     github.com-facebook-wangle.git \
     github.com-facebook-mvfst.git \
     github.com-facebook-fbthrift.git; do
-    candidate="$SCRATCH_DIR/repos/$repo/build/fbcode_builder/CMake"
-    if [ -f "$candidate/FBBuildOptions.cmake" ] && \
-       [ -f "$candidate/FBThriftCppLibrary.cmake" ]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
+    for candidate in \
+      "$SCRATCH_DIR/repos/$repo/tool/fbcode_builder/CMake" \
+      "$SCRATCH_DIR/repos/$repo/build/fbcode_builder/CMake"; do
+      if [ -f "$candidate/FBBuildOptions.cmake" ] && \
+         [ -f "$candidate/FBThriftCppLibrary.cmake" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
   done
 
   return 1
@@ -1431,10 +1455,6 @@ rm -rf "$GETDEPS_MANIFEST_OVERRIDE_DIR"
 prepare_release_train
 prepare_local_getdeps_sources
 prepare_getdeps_download_manifest_override magic_enum "$MAGIC_ENUM_DOWNLOAD_URL" "$MAGIC_ENUM_DOWNLOAD_SHA256" >/dev/null
-C_ARES_MANIFEST_OVERRIDE="$(prepare_getdeps_download_manifest_override \
-  c-ares "$C_ARES_DOWNLOAD_URL" "$C_ARES_DOWNLOAD_SHA256")"
-sed -i "s|^subdir = c-ares-.*|subdir = c-ares-${C_ARES_VERSION}|" \
-  "$C_ARES_MANIFEST_OVERRIDE"
 prepare_getdeps_gnu_mirror_overrides
 prepare_getdeps_runner_root
 MCROUTER_INSTALL="$(find_mcrouter_install_prefix || true)"
@@ -1459,7 +1479,7 @@ else
   echo "    Using $CMAKE_COMPILER_DESCRIPTION"
 
   # Keep the main Meta C++ stack on one coherent public weekly release train.
-  for dep in boost blake3 folly fizz wangle mvfst fbthrift proxygen ragel mcrouter; do
+  for dep in boost blake3 folly fizz wangle mvfst fbthrift proxygen ragel systemd mcrouter; do
     label="$dep"
     extra_args=()
     dep_cmake_defines="$GETDEPS_CMAKE_DEFINES"
@@ -1473,6 +1493,7 @@ else
         extra_args+=(--no-deps)
         ;;
       mcrouter)
+        relocate_systemd_pkgconfig
         MCROUTER_FBCODE_BUILDER_CMAKE="$(find_public_fbcode_builder_cmake || true)"
         if [ -z "$MCROUTER_FBCODE_BUILDER_CMAKE" ]; then
           echo "ERROR: public fbcode_builder CMake modules were not found in the getdeps repo cache"
@@ -1527,6 +1548,7 @@ PY
   echo "    boost install: $BOOST_INSTALL"
   echo "    mcrouter install: $MCROUTER_INSTALL"
 fi
+relocate_systemd_pkgconfig
 
 # ---------------------------------------------------------------------------
 # Phase 3b: Build the header-only magic_enum dependency

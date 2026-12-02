@@ -964,10 +964,7 @@ function (HHVM_EXTENSION_INTERNAL_HANDLE_LIBRARY_DEPENDENCY extensionID dependen
   elseif (${libraryName} STREQUAL "squangle")
     HHVM_EXTENSION_INTERNAL_ADD_LINK_LIBRARIES(squangle)
   elseif (${libraryName} STREQUAL "thrift")
-    set(THRIFT_LIBRARIES
-      FBThrift::thriftcpp2 FBThrift::thriftprotocol FBThrift::transport FBThrift::async FBThrift::concurrency FBThrift::rpcmetadata FBThrift::thriftmetadata FBThrift::thriftannotation FBThrift::thrift-core FBThrift::thriftfrozen2
-      FBThrift::thrifttyperep FBThrift::thrifttype FBThrift::thriftanyrep
-    )
+    set(THRIFT_LIBRARIES thrift::rpc)
     HHVM_EXTENSION_INTERNAL_ADD_LINK_LIBRARIES(${THRIFT_LIBRARIES})
   elseif (${libraryName} STREQUAL "vpx")
     find_package(LibVpx ${requiredVersion})
