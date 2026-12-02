@@ -29,7 +29,6 @@
 #include <fmt/compile.h>
 #include <fmt/format.h>
 
-#include <folly/FmtUtility.h>
 #include <folly/String.h>
 
 #include "hphp/system/systemlib.h"
@@ -959,7 +958,7 @@ std::string mangleReifiedGenericsName(const ArrayData* tsList) {
       l.emplace_back(str);
     }
   );
-  return folly::fmt_sized_format(FMT_COMPILE("<{}>"), folly::join(",", l));
+  return fmt::format(FMT_COMPILE("<{}>"), folly::join(",", l));
 }
 
 }

@@ -27,7 +27,9 @@
 #include "hphp/util/atomic-vector.h"
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/roar.h"
+#ifdef __roar__
 #include "hphp/util/roar-pid-map.h"
+#endif
 
 #include <cerrno>
 
@@ -322,6 +324,7 @@ void CGMeta::processNativeCalls() {
 }
 
 void CGMeta::processPidMapEntries() {
+#ifdef __roar__
   if constexpr (use_roar) {
     if (!roarPidMapEntries.empty()) {
       auto const retval = [&] {
@@ -356,6 +359,7 @@ void CGMeta::processPidMapEntries() {
       }
     }
   }
+#endif
 
   roarPidMapEntries.clear();
 }
