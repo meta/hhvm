@@ -68,9 +68,8 @@ let report_duplicate_runtime_value
   else
     let runtime_value_text =
       match runtime_value with
-      | Const_value.SKVInt value
-      | Const_value.SKVString value ->
-        value
+      | Const_value.SKVInt value -> Int64.to_string value
+      | Const_value.SKVString value -> value
     in
     let diagnostic =
       Naming_error_utils.to_user_diagnostic

@@ -184,14 +184,14 @@ module Const_value = struct
 
   (** Values used only for shape key normalisation. *)
   type concrete_value =
-    | SKVInt of string
+    | SKVInt of Int64.t
     | SKVString of string
   [@@deriving ord]
 
   let concrete_value ~member_name (value : t) =
     match value with
-    | CVInt value -> Some (SKVInt (string_of_int value))
-    | CVLargeInt value -> Some (SKVInt value)
+    | CVInt value -> Some (SKVInt (Int64.of_int value))
+    | CVLargeInt value -> Some (SKVInt (Int64.of_string value))
     | CVString value -> Some (SKVString value)
     | CVLabel -> Some (SKVString member_name)
     | CVNameof value -> Some (SKVString (Utils.strip_ns value))

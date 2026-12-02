@@ -6,3 +6,5 @@
  *)
 
 external mangle_class_name : string -> string = "hh_mangle_class_name"
+
+external parse_int_literal : string -> int64 option = "hh_parse_int_literal"

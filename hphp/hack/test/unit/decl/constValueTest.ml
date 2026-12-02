@@ -56,7 +56,7 @@ use Other\Target as Alias;
 let show_value value =
   let open Typing_defs.Const_value in
   match value with
-  | Some (SKVInt value) -> "int " ^ value
+  | Some (SKVInt value) -> "int " ^ Int64.to_string value
   | Some (SKVString value) -> Printf.sprintf "string %S" value
   | None -> "None"
 
@@ -64,34 +64,34 @@ let show_value value =
 let cases =
   let open Typing_defs.Const_value in
   [
-    ("integer", "class", "0x2a", Some (SKVInt "42"));
-    ("integer_decimal", "class", "42", Some (SKVInt "42"));
-    ("negative_integer", "class", "-1", Some (SKVInt "-1"));
-    ("unary_plus_integer", "class", "+1", Some (SKVInt "1"));
+    ("integer", "class", "0x2a", Some (SKVInt 42L));
+    ("integer_decimal", "class", "42", Some (SKVInt 42L));
+    ("negative_integer", "class", "-1", Some (SKVInt (-1L)));
+    ("unary_plus_integer", "class", "+1", Some (SKVInt 1L));
     ( "ocaml_max_integer_decimal",
       "class",
       "4611686018427387903",
-      Some (SKVInt "4611686018427387903") );
+      Some (SKVInt 4611686018427387903L) );
     ( "ocaml_max_integer_hex",
       "class",
       "0x3fffffffffffffff",
-      Some (SKVInt "4611686018427387903") );
+      Some (SKVInt 4611686018427387903L) );
     ( "first_large_integer_decimal",
       "class",
       "4611686018427387904",
-      Some (SKVInt "4611686018427387904") );
+      Some (SKVInt 4611686018427387904L) );
     ( "first_large_integer_hex",
       "class",
       "0x4000000000000000",
-      Some (SKVInt "4611686018427387904") );
+      Some (SKVInt 4611686018427387904L) );
     ( "minimum_int64",
       "class",
       "-9223372036854775808",
-      Some (SKVInt "-9223372036854775808") );
+      Some (SKVInt Stdlib.Int64.min_int) );
     ( "large_integer",
       "class",
       "0x7fffffffffffffff",
-      Some (SKVInt "9223372036854775807") );
+      Some (SKVInt Stdlib.Int64.max_int) );
     ("string", "class", "'text'", Some (SKVString "text"));
     ("member_name_string", "class", "'KEY'", Some (SKVString "KEY"));
     ("numeric_string", "class", "'42'", Some (SKVString "42"));
@@ -204,6 +204,17 @@ let () =
                       "class"
                       expression)))
        @ [
+           ( "integer_literals_match_decl" >:: fun _ ->
+             List.iter
+               ["-012"; "-9223372036854775808"; "0x7fffffffffffffff"]
+               ~f:(fun literal ->
+                 assert_equal
+                   ~msg:literal
+                   ~printer:show_value
+                   (parse_value "class" literal)
+                   (Option.map
+                      (Hhbc_string_utils.parse_int_literal literal)
+                      ~f:(fun n -> Typing_defs.Const_value.SKVInt n))) );
            ( "enum_xhp_nameof" >:: fun _ ->
              assert_equal
                ~printer:show_value

@@ -120,7 +120,7 @@ module Const_value : sig
 
   (** Values used only for shape key normalisation. *)
   type concrete_value =
-    | SKVInt of string
+    | SKVInt of Int64.t
     | SKVString of string
   [@@deriving ord]
 
