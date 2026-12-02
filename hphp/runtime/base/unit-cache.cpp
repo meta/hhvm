@@ -630,17 +630,7 @@ void releaseFromHashCache(Unit* unit) {
   // for the accessor. Check if the entry for the hash is the same
   // Unit. If it is, the Unit still exists and we can access it
   // safely.
-  if (cached.copy() != unit) {
-    // See if the unit is anywhere in the linked list of cached units
-    for (auto u = cached.copy(); u; u = u->nextCachedByHash()) {
-      if (u->nextCachedByHash() == unit) {
-        if (unit->hasCacheRef()) return;
-        u->setNextCachedByHash(unit->nextCachedByHash());
-        unit->startDestroy();
-      }
-    }
-    return;
-  }
+  if (cached.copy() != unit) return;
   // Check if the ref-count went back up since we decremented it. If
   // so, freeing it will happen later and be some other thread's
   // responsibility.
@@ -657,7 +647,7 @@ void releaseFromHashCache(Unit* unit) {
   // Unit since we already checked that. Treadmill the Unit and we're
   // done. Once we release the accessor, any other thread waiting to
   // delete this Unit will see that the entry is gone.
-  auto const DEBUG_ONLY old = lock.update(unit->nextCachedByHash());
+  auto const DEBUG_ONLY old = lock.update(nullptr);
   assertx(old == unit);
   unit->startDestroy();
 }
@@ -807,7 +797,6 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
           return makeCachedFilePtr(unit);
         }
         unit->makeFilepathPerRequest();
-        unit->setNextCachedByHash(cached.copy());
 
         // We make a copy of the ptr so we can move *that* into the cache. If,
         // in the future, `unit` became a smart pointer of some kind, we'd
@@ -817,7 +806,6 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
         // Store the Unit in the cache.
         auto const DEBUG_ONLY old = lock->update(std::move(unit_ptr_copy));
         assertx(!old);
-        assertx(old == unit->nextCachedByHash());
         return makeCachedFilePtr(unit);
       }();
       if (cachedFilePtr) {

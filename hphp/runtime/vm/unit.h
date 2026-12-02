@@ -300,14 +300,6 @@ public:
    */
   bool hasCacheRef() const;
 
-  /*
-   * When Eval.EnableDecl is set we may have multiple versions of the same unit
-   * cached under a particular SHA-1 because of differing versions of
-   * dependencies in different repos.
-   */
-  Unit* nextCachedByHash() const;
-  void setNextCachedByHash(Unit* u);
-
   /////////////////////////////////////////////////////////////////////////////
   // Idle unit reaping
 
@@ -662,11 +654,9 @@ struct UnitExtended : Unit {
   // Used by Eval.IdleUnitTimeoutSecs:
   std::atomic<Treadmill::Clock::time_point> m_lastTouchRequestStartTime{};
   std::atomic<TouchClock::time_point> m_lastTouchTime{};
-
-  std::atomic<Unit*> m_nextCachedByHash{nullptr};
 };
 
-static_assert(CheckSize<UnitExtended, 248>(), "");
+static_assert(CheckSize<UnitExtended, 240>(), "");
 
 ///////////////////////////////////////////////////////////////////////////////
 }
