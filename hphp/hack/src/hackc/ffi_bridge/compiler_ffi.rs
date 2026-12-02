@@ -6,23 +6,17 @@
 
 mod compiler_ffi_impl;
 mod ext_decl;
-pub mod external_decl_provider;
 
 use std::ffi::OsStr;
-use std::ffi::c_void;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::Arc;
 
 use anyhow::Result;
 use compile::EnvFlags;
 use cxx::CxxString;
-use decl_provider::DeclProvider;
-use decl_provider::SelfProvider;
 use direct_decl_parser::DeclParserOptions;
 use direct_decl_parser::ParsedFile;
-use external_decl_provider::ExternalDeclProvider;
 use hhbc::Unit;
 use options::Hhvm;
 use options::ParserOptions;
@@ -39,9 +33,6 @@ const FILE_FACTS_FORMAT_VERSION: u16 = 1;
 #[cxx::bridge(namespace = "HPHP::hackc")]
 mod ffi {
     struct NativeEnv {
-        /// Pointer to decl_provider opaque object, cast to usize. 0 means null.
-        decl_provider: usize,
-
         filepath: String,
         aliased_namespaces: Vec<StringMapEntry>,
         include_roots: Vec<StringMapEntry>,
@@ -79,12 +70,6 @@ mod ffi {
         disallow_non_annotated_memoize: bool,
         treat_non_annotated_memoize_as_kbic: bool,
         use_obr_decls: bool,
-    }
-
-    pub struct DeclsAndBlob {
-        serialized: Vec<u8>,
-        decls: Box<DeclsHolder>,
-        has_errors: bool,
     }
 
     /// Toplevel symbols from a single source file
@@ -421,14 +406,6 @@ mod ffi {
         /// Compile Hack source code to either HHAS or an error.
         fn compile_from_text(env: &NativeEnv, source_text: &[u8]) -> Result<Vec<u8>>;
 
-        /// Invoke the hackc direct decl parser and return every shallow decl in the file,
-        /// as well as a serialized blob holding the same content.
-        fn direct_decl_parse_and_serialize(
-            config: &DeclParserConfig,
-            filename: &CxxString,
-            text: &[u8],
-        ) -> DeclsAndBlob;
-
         /// Invoke the hackc direct decl parser and return every shallow decl in the file.
         /// Return Err(_) if there were decl parsing errors, which will translate to
         /// throwing an exception to the C++ caller.
@@ -442,9 +419,6 @@ mod ffi {
 
         /// Return true if this type (class or alias) is in the given Decls.
         fn type_exists(decls: &DeclsHolder, symbol: &str) -> bool;
-
-        /// For testing: return true if deserializing produces the expected Decls.
-        fn verify_deserialization(decls: &DeclsAndBlob) -> bool;
 
         /// Extract toplevel symbols from Decls
         fn decls_to_symbols(decls: &DeclsHolder) -> FileSymbols;
@@ -461,9 +435,6 @@ mod ffi {
 
         /// Decode a binary DeclsHolder blob back to DeclsHolder
         fn binary_to_decls_holder(json: &CxxString) -> Result<Box<DeclsHolder>>;
-
-        /// Decode a binary DeclsHolder blob back to DeclsAndBlob
-        fn binary_to_decls_and_blob(json: &CxxString) -> Result<DeclsAndBlob>;
 
         /// Format facts into a human readable string for debugging.
         fn facts_debug(facts: &FileFacts) -> String;
@@ -610,27 +581,12 @@ fn compile_from_text(env: &ffi::NativeEnv, source_text: &[u8]) -> Result<Vec<u8>
         source_text,
     );
 
-    let external_decl_provider: Option<Arc<dyn DeclProvider>> = if env.decl_provider != 0 {
-        #[allow(clippy::arc_with_non_send_sync)]
-        Some(Arc::new(ExternalDeclProvider::new(
-            env.decl_provider as *const c_void,
-        )))
-    } else {
-        None
-    };
-
-    let decl_provider = SelfProvider::wrap_existing_provider(
-        external_decl_provider,
-        native_env.to_decl_parser_options(),
-        text.clone(),
-    );
-
     let mut output = Vec::new();
     compile::from_text(
         &mut output,
         text,
         &native_env,
-        decl_provider,
+        None,
         &mut Default::default(),
     )
     .map_err(|e| e.to_string())?;
@@ -647,24 +603,6 @@ fn type_exists(holder: &DeclsHolder, symbol: &str) -> bool {
             sym == symbol
         }
     })
-}
-
-pub fn direct_decl_parse_and_serialize(
-    config: &ffi::DeclParserConfig,
-    filename: &CxxString,
-    text: &[u8],
-) -> ffi::DeclsAndBlob {
-    match parse_decls(config, filename, text) {
-        Ok(decls) | Err(DeclsError(decls, _)) => {
-            let serialized = decl_provider::serialize_decls(&decls.parsed_file.decls).unwrap();
-            let has_errors = decls.parsed_file.has_first_pass_parse_errors;
-            ffi::DeclsAndBlob {
-                serialized,
-                decls,
-                has_errors,
-            }
-        }
-    }
 }
 
 pub fn parse_decls(
@@ -695,21 +633,15 @@ pub fn parse_decls(
     let holder = Box::new(DeclsHolder { parsed_file });
     match has_errors {
         false => Ok(holder),
-        true => Err(DeclsError(
-            holder,
-            PathBuf::from(OsStr::from_bytes(filename.as_bytes())),
-        )),
+        true => Err(DeclsError(PathBuf::from(OsStr::from_bytes(
+            filename.as_bytes(),
+        )))),
     }
 }
 
 #[derive(thiserror::Error, Debug)]
-#[error("{}: File contained first-pass parse errors", .1.display())]
-pub struct DeclsError(Box<DeclsHolder>, PathBuf);
-
-fn verify_deserialization(result: &ffi::DeclsAndBlob) -> bool {
-    let decls = decl_provider::deserialize_decls(&result.serialized).unwrap();
-    decls == result.decls.parsed_file.decls
-}
+#[error("{}: File contained first-pass parse errors", .0.display())]
+pub struct DeclsError(PathBuf);
 
 fn compile_unit_from_text(
     env: &ffi::NativeEnv,
@@ -721,22 +653,7 @@ fn compile_unit_from_text(
         source_text,
     );
 
-    let external_decl_provider: Option<Arc<dyn DeclProvider>> = if env.decl_provider != 0 {
-        #[allow(clippy::arc_with_non_send_sync)]
-        Some(Arc::new(ExternalDeclProvider::new(
-            env.decl_provider as *const c_void,
-        )))
-    } else {
-        None
-    };
-
-    let decl_provider = SelfProvider::wrap_existing_provider(
-        external_decl_provider,
-        native_env.to_decl_parser_options(),
-        text.clone(),
-    );
-
-    compile::unit_from_text(text, &native_env, decl_provider, &mut Default::default())
+    compile::unit_from_text(text, &native_env, None, &mut Default::default())
         .map(|unit| Box::new(UnitWrapper(unit)))
         .map_err(|e| e.to_string())
 }
@@ -785,19 +702,6 @@ fn binary_to_decls_holder(
     let (parsed_file, _) =
         bincode::serde::decode_from_slice::<ParsedFile, _>(data, bincode::config::standard())?;
     Ok(Box::new(DeclsHolder { parsed_file }))
-}
-
-fn binary_to_decls_and_blob(
-    blob: &CxxString,
-) -> Result<ffi::DeclsAndBlob, bincode::error::DecodeError> {
-    let decls = binary_to_decls_holder(blob)?;
-    let serialized = decl_provider::serialize_decls(&decls.parsed_file.decls).unwrap();
-    let has_errors = decls.parsed_file.has_first_pass_parse_errors;
-    Ok(ffi::DeclsAndBlob {
-        serialized,
-        has_errors,
-        decls,
-    })
 }
 
 fn facts_debug(facts: &ffi::FileFacts) -> String {

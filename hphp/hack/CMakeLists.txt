@@ -369,7 +369,6 @@ add_custom_target(hack_rust_ffi_symlink DEPENDS ${COMPILER_FFI_HEADER_SYMLINKS})
 add_library(
     hack_rust_ffi_bridge
     ${FFI_CXXBRIDGE_SRCS}
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/hackc/ffi_bridge/external_decl_provider.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/hackc/hhvm_cxx/hhvm_types/as-base-ffi.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/hackc/hhvm_cxx/hhvm_hhbc_defs/as-hhbc-ffi.cpp"
 )

@@ -16,16 +16,13 @@ anyhow = "1.0.104"
 bincode = { version = "2", features = ["serde"] }
 compile = { path = "../compile/cargo/compile" }
 cxx = "1.0.194"
-decl_provider = { path = "../decl_provider" }
 digest-io = "0.1.0"
 direct_decl_parser = { path = "../../parser/api/cargo/direct_decl_parser" }
 facts = { path = "../facts/cargo/facts_rust" }
-hash = { path = "../../utils/hash" }
 hhbc = { path = "../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../utils/cargo/hhbc_string_utils" }
 intern = { version = "0.1.0", path = "../../utils/intern" }
 itertools = "0.15.0"
-libc = "0.2.186"
 options = { path = "../compile/cargo/options" }
 oxidized = { path = "../../oxidized" }
 parser_core_types = { path = "../../parser/cargo/core_types" }
