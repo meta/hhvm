@@ -14,6 +14,32 @@
    +----------------------------------------------------------------------+
 */
 
+#include <fmt/core.h>
+#include <folly/hash/Hash.h>
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/base/request-tracing.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/jit/abi-regs.h"
+#include "hphp/runtime/vm/jit/alignment.h"
+#include "hphp/runtime/vm/jit/cg-meta.h"
+#include "hphp/runtime/vm/jit/containers.h"
+#include "hphp/runtime/vm/jit/fixup.h"
+#include "hphp/runtime/vm/jit/phys-reg.h"
+#include "hphp/runtime/vm/jit/srcdb.h"
+#include "hphp/runtime/vm/jit/tc.h"
+#include "hphp/runtime/vm/jit/translator.h"
+#include "hphp/runtime/vm/jit/unique-stubs.h"
+#include "hphp/runtime/vm/jit/vasm-data.h"
+#include "hphp/runtime/vm/jit/vasm-gen.h"
+#include "hphp/runtime/vm/jit/vasm-reg.h"
+#include "hphp/runtime/vm/jit/vasm-text.h"
+#include "hphp/runtime/vm/srckey.h"
+#include "hphp/util/asm-x64.h"
+#include "hphp/util/growable-vector.h"
+#include "hphp/util/immed.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/vm/jit/vasm-emit.h"
 
 #include "hphp/runtime/base/tracing.h"
@@ -39,6 +65,14 @@
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/roar.h"
 
+#include <stdint.h>
+#include <stdlib.h>
+#include <functional>
+#include <map>
+#include <new>
+#include <string>
+#include <utility>
+#include <vector>
 #include <tuple>
 
 TRACE_SET_MOD(vasm)

@@ -16,9 +16,15 @@
 
 #include "hphp/runtime/vm/jit/smashable-instr-x64.h"
 
+#include "hphp/runtime/vm/jit/align-x64.h"
+#include "hphp/runtime/vm/jit/alignment.h"
+#include "hphp/runtime/vm/jit/phys-reg.h"
+#include "hphp/util/immed.h"
+#include "hphp/util/safe-cast.h"
 #include "hphp/util/asm-x64.h"
 #include "hphp/util/data-block.h"
 
+#include <folly/synchronization/MicroSpinLock.h>
 #include <folly/MicroSpinLock.h>
 
 namespace HPHP::jit::x64 {

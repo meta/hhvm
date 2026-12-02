@@ -14,6 +14,20 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+#include <utility>
+
+#include <boost/dynamic_bitset/dynamic_bitset.hpp>
+
+#include "hphp/runtime/vm/jit/bc-marker.h"
+#include "hphp/runtime/vm/jit/containers.h"
+#include "hphp/runtime/vm/jit/ir-instruction.h"
+#include "hphp/runtime/vm/jit/vasm-reg.h"
+#include "hphp/runtime/vm/jit/vasm-unit.h"
+#include "hphp/runtime/vm/srckey.h"
+#include "hphp/util/asm-x64.h"
+#include "hphp/util/immed.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/vm/jit/vasm-fold-imms.h"
 
 TRACE_SET_MOD(hhir)

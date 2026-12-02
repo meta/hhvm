@@ -14,6 +14,14 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stddef.h>
+#include <stdint.h>
+#include <limits>
+
+#include "hphp/runtime/vm/jit/vasm-reg.h"
+#include "hphp/util/asm-x64.h"
+#include "hphp/util/immed.h"
+#include "hphp/util/optional.h"
 #include "hphp/runtime/vm/jit/vasm-simplify-internal.h"
 
 #include "hphp/runtime/vm/jit/vasm.h"

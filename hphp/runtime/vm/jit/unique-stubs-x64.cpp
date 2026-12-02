@@ -16,6 +16,12 @@
 
 #include "hphp/runtime/vm/jit/unique-stubs-x64.h"
 
+#include <stdint.h>
+
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/vasm-reg.h"
+#include "hphp/util/immed.h"
+#include "hphp/util/portability.h"
 #include "hphp/runtime/base/header-kind.h"
 #include "hphp/runtime/base/stats.h"
 

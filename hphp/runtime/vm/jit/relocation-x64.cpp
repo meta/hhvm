@@ -14,6 +14,22 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stddef.h>
+#include <stdint.h>
+#include <exception>
+#include <functional>
+#include <map>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/vm/jit/alignment.h"
+#include "hphp/util/asm-x64.h"
+#include "hphp/util/hash-set.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/vm/jit/relocation.h"
 
 #include "hphp/runtime/vm/jit/align-x64.h"
