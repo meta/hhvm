@@ -26,7 +26,5 @@ pub fn bc_to_ir(unit: Unit) -> ir::Unit {
         modules: unit.modules,
         symbol_refs: unit.symbol_refs,
         typedefs: unit.typedefs,
-        error_symbols: unit.error_symbols,
-        missing_symbols: unit.missing_symbols,
     }
 }

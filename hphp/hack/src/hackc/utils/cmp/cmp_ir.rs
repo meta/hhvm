@@ -1545,8 +1545,6 @@ fn cmp_unit(a_unit: &Unit, b_unit: &Unit) -> Result {
         module_use: a_module_use,
         symbol_refs: a_symbol_refs,
         typedefs: a_typedefs,
-        error_symbols: _,
-        missing_symbols: _,
     } = a_unit;
     let Unit {
         classes: b_classes,
@@ -1559,8 +1557,6 @@ fn cmp_unit(a_unit: &Unit, b_unit: &Unit) -> Result {
         module_use: b_module_use,
         symbol_refs: b_symbol_refs,
         typedefs: b_typedefs,
-        error_symbols: _,
-        missing_symbols: _,
     } = b_unit;
 
     cmp_map_t(a_classes, b_classes, cmp_class).qualified("classes")?;

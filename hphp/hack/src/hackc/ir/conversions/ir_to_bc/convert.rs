@@ -33,8 +33,6 @@ pub fn ir_to_bc(ir_unit: ir::Unit) -> hhbc::Unit {
         module_use: ir_unit.module_use,
         symbol_refs: ir_unit.symbol_refs,
         fatal: ir_unit.fatal,
-        missing_symbols: ir_unit.missing_symbols,
-        error_symbols: ir_unit.error_symbols,
     }
 }
 

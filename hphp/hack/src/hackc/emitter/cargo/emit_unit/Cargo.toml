@@ -18,7 +18,6 @@ bitflags = { version = "2.13.2", features = ["serde", "std"], default-features =
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 constant_folder = { path = "../constant_folder" }
 core_utils_rust = { path = "../../../../utils/core" }
-decl_provider = { path = "../../../decl_provider" }
 decl_vars = { path = "../decl_vars" }
 emit_pos = { path = "../emit_pos" }
 emit_type_hint = { path = "../emit_type_hint" }

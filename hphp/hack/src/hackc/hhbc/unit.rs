@@ -16,7 +16,6 @@ use crate::FunctionImpl;
 use crate::Module;
 use crate::ModuleName;
 use crate::SrcLoc;
-use crate::StringId;
 use crate::SymbolRefs;
 use crate::Typedef;
 
@@ -87,9 +86,6 @@ pub struct UnitImpl<R> {
     // NB: It could be argued that Unit should be an enum with Fatal/Success
     // being two separate variants.
     pub fatal: Maybe<Fatal>,
-
-    pub missing_symbols: Vector<StringId>,
-    pub error_symbols: Vector<StringId>,
 }
 
 /// Fields used when a unit had compile-time errors that should be reported

@@ -1438,7 +1438,6 @@ dependencies = [
  "bstr",
  "constant_folder",
  "core_utils_rust",
- "decl_provider",
  "decl_vars",
  "emit_pos",
  "emit_type_hint",

@@ -120,8 +120,6 @@ impl UnitBuilder {
             },
             constants: self.constants.into(),
             fatal: self.fatal.into(),
-            missing_symbols: Default::default(),
-            error_symbols: Default::default(),
         }
     }
 

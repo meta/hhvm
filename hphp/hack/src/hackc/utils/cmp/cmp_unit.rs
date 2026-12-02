@@ -813,8 +813,6 @@ fn cmp_unit(a_unit: &Unit, b_unit: &Unit) -> Result {
         symbol_refs: a_symbol_refs,
         constants: a_constants,
         fatal: a_fatal,
-        missing_symbols: _,
-        error_symbols: _,
     } = a_unit;
     let Unit {
         functions: b_functions,
@@ -827,8 +825,6 @@ fn cmp_unit(a_unit: &Unit, b_unit: &Unit) -> Result {
         symbol_refs: b_symbol_refs,
         constants: b_constants,
         fatal: b_fatal,
-        missing_symbols: _,
-        error_symbols: _,
     } = b_unit;
 
     cmp_map_t(a_typedefs, b_typedefs, cmp_typedef).qualified("typedefs")?;
