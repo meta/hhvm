@@ -19,6 +19,11 @@
 #include "hphp/util/hash-map.h"
 #include "hphp/util/lock-free-lazy.h"
 
+#include <folly/ExceptionWrapper.h>
+#include <folly/Executor.h>
+#include <folly/ScopeGuard.h>
+#include <folly/coro/Invoke.h>
+#include <folly/coro/ViaIfAsync.h>
 #include <folly/Try.h>
 #include <folly/Unit.h>
 #include <folly/executors/CPUThreadPoolExecutor.h>
@@ -29,6 +34,11 @@
 #include <folly/coro/Sleep.h>
 #include <folly/coro/Task.h>
 
+#include <stdint.h>
+#include <atomic>
+#include <coroutine>
+#include <exception>
+#include <utility>
 #include <cstddef>
 #include <chrono>
 #include <functional>

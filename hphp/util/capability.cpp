@@ -14,6 +14,7 @@
    +----------------------------------------------------------------------+
 */
 
+#include <memory>
 #if !defined(SKIP_USER_CHANGE)
 
 #include "hphp/util/capability.h"

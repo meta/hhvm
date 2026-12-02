@@ -18,6 +18,8 @@
 
 #include <cstring>
 
+#include <folly/Range.h>
+
 namespace HPHP {
 
 namespace {

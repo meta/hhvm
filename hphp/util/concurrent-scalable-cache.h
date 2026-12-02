@@ -18,7 +18,10 @@
 
 #include "hphp/util/concurrent-lru-cache.h"
 #include "hphp/util/lru-cache-key.h"
+#include <tbb/concurrent_hash_map.h>
 #include <folly/system/HardwareConcurrency.h>
+#include <stddef.h>
+#include <vector>
 #include <limits>
 #include <memory>
 

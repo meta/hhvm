@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #include <folly/Range.h>
 
 namespace HPHP {

@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #include <folly/portability/Asm.h>
 
 #include "hphp/util/assertions.h"

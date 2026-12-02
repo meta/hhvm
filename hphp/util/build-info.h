@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <stdint.h>
+#include <string>
+
 #include "hphp/util/hash-map.h"
 #include <folly/Range.h>
 

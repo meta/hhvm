@@ -16,11 +16,16 @@
 
 #include "hphp/util/build-info.h"
 
+#include "hphp/util/hash-map.h"
 #include "hphp/util/embedded-data-reader.h"
 
+#include <folly/lang/Hint.h>
 #include <folly/Conv.h>
 #include <folly/Range.h>
 
+#include <string.h>
+#include <exception>
+#include <utility>
 #include <atomic>
 #include <cstdlib>
 #include <mutex>

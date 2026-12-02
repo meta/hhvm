@@ -14,10 +14,15 @@
    +----------------------------------------------------------------------+
 */
 #include "hphp/util/cronolog.h"
+#include "hphp/util/cronoutils.h"
 #include "hphp/util/user-info.h"
 
+#include <string.h>
+#include <memory>
 #include <filesystem>
 
+#include <folly/portability/SysTypes.h>
+#include <folly/portability/Unistd.h>
 #include <pwd.h>
 
 #include <folly/portability/Fcntl.h>

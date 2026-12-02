@@ -15,6 +15,8 @@
 */
 #pragma once
 
+#include <stdint.h>
+#include <new>
 #include <atomic>
 #include <cstdlib>
 #include <memory>

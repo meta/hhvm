@@ -23,6 +23,7 @@
 #include <boost/mpl/identity.hpp>
 #include <folly/Memory.h>
 
+#include <stdint.h>
 #include <cstring>
 #include <memory>
 #include <utility>

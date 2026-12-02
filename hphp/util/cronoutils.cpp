@@ -70,6 +70,14 @@
  */
 
 #include "hphp/util/cronoutils.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
 #include "hphp/util/portability.h"
 
 #include <folly/portability/Dirent.h>

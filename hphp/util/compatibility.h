@@ -15,10 +15,12 @@
 */
 #pragma once
 
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <time.h>
 
+#include <folly/portability/SysTypes.h>
 #include <folly/Singleton.h>
 #include <folly/portability/Unistd.h>
 

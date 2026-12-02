@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <stddef.h>
+#include <iterator>
+#include <utility>
 #include <atomic>
 #include <mutex>
 #include <new>

@@ -16,6 +16,13 @@
 
 #pragma once
 
+#include <stddef.h>
+#include <stdlib.h>
+#include <algorithm>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
 #include <cstdint>
 #include <cstring>
 #include <map>

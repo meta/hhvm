@@ -15,6 +15,7 @@
 */
 #pragma once
 
+#include <sstream>
 #include <cstdint>
 #include <queue>
 #include <vector>
@@ -24,6 +25,7 @@
 #include <utility>
 #include <cassert>
 
+#include <boost/dynamic_bitset/dynamic_bitset.hpp>
 #include <boost/dynamic_bitset.hpp>
 
 namespace HPHP {

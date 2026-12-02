@@ -17,6 +17,10 @@
 
 #include "hphp/util/assertions.h"
 
+#include <stddef.h>
+#include <limits>
+#include <type_traits>
+#include <utility>
 #include <cstdint>
 
 /*

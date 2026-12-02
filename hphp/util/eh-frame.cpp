@@ -16,6 +16,10 @@
 
 #include "hphp/util/eh-frame.h"
 
+#include <dwarf.h>
+
+#include "hphp/util/data-block.h"
+#include "hphp/util/portability.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/trace.h"
 

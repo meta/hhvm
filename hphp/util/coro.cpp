@@ -16,13 +16,23 @@
 
 #include "hphp/util/coro.h"
 
+#include <folly/Optional.h>
+#include <folly/portability/SysMman.h>
+#include <folly/portability/SysTypes.h>
+#include <folly/Function.h>
+#include <folly/io/async/Request.h>
+#include <folly/synchronization/AtomicUtil.h>
 #include <folly/executors/CPUThreadPoolExecutor.h>
 #include <folly/executors/task_queue/BlockingQueue.h>
 #include <folly/executors/thread_factory/NamedThreadFactory.h>
 #include <folly/synchronization/LifoSem.h>
 
+#include <thread>
 #include <mutex>
 #include <queue>
+
+#include "hphp/util/assertions.h"
+#include "hphp/util/portability.h"
 
 namespace HPHP {
 

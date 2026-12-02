@@ -16,6 +16,12 @@
 
 #pragma once
 
+#include <assert.h>
+#include <stdint.h>
+#include <algorithm>
+#include <new>
+#include <utility>
+#include <vector>
 #include <stdlib.h>
 #include <cstring>
 #include <memory>

@@ -18,6 +18,7 @@
 
 #include <folly/Range.h>
 
+#include <ctype.h>
 #include <stdlib.h>
 
 namespace HPHP {

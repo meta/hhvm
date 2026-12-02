@@ -15,6 +15,9 @@
 */
 #pragma once
 
+#include <stddef.h>
+#include <string>
+#include <utility>
 #include <cstdint>
 
 #if defined(__x86_64__)

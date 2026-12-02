@@ -16,6 +16,13 @@
 
 #include "hphp/util/data-block.h"
 
+#include <limits>
+#include <utility>
+
+#include <fmt/format.h>
+
+#include "hphp/util/assertions.h"
+
 namespace HPHP {
 
 void* DataBlock::allocInner(size_t len) {

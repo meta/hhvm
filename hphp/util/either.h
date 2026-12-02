@@ -15,6 +15,7 @@
 */
 #pragma once
 
+#include <version>
 #include <cassert>
 #include <cstdint>
 #include <cstddef>

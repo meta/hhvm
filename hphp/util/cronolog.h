@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <limits.h>
+#include <time.h>
 #include <atomic>
 #include <string>
 #include <cstdio>

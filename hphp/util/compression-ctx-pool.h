@@ -16,9 +16,13 @@
 
 #pragma once
 
+#include <stdexcept>
+#include <utility>
+#include <vector>
 #include <memory>
 #include <string>
 
+#include <glog/logging.h>
 #include <folly/Memory.h>
 #include <folly/Synchronized.h>
 
