@@ -203,7 +203,7 @@ bool collect_component(AliasAnalysis& aa,
     add_class(aa, *loc);
   } else {
     auto const inserted = map.insert({*loc, {}}).second;
-    if (!inserted && loc->ids.size() <= kMaxExpandedSize) {
+    if (inserted && loc->ids.size() <= kMaxExpandedSize) {
       for (uint32_t id = 0; id < AliasIdSet::BitsetMax; ++id) {
         if (!loc->ids.test(id)) continue;
         add_class(aa, T { loc->frameIdx, id });
@@ -222,7 +222,7 @@ bool collect_component(AliasAnalysis& aa,
     add_class(aa, *stk);
   } else {
     auto const inserted = map.insert({*stk, {}}).second;
-    if (!inserted && stk->size() <= kMaxExpandedSize) {
+    if (inserted && stk->size() <= kMaxExpandedSize) {
       for (auto stkidx = stk->low; stkidx < stk->high; ++stkidx) {
         add_class(aa, AStack::at(stkidx));
       }
@@ -397,7 +397,7 @@ AliasAnalysis collect_aliases(const IRUnit& unit, const BlockList& blocks) {
    * object property offsets, and for arrays based only on index.  Everything
    * colliding in that regard is assumed to possibly alias.
    */
-  
+
   auto conflict_closure_arg_offset = jit::fast_map<uint32_t,ALocBits>{};
   auto conflict_prop_offset = jit::fast_map<uint32_t,ALocBits>{};
   auto conflict_array_index = jit::fast_map<int64_t,ALocBits>{};
