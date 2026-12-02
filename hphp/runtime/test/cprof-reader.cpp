@@ -37,6 +37,7 @@
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/jit/cprof-checkpoint.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/sha1.h"
@@ -665,6 +666,35 @@ TEST_F(ContProfReaderBytecodeTest, ValidatesTargetProfileSites) {
 
   record.translations.front().regionLength = 2;
   EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func()));
+}
+
+TEST_F(ContProfReaderBytecodeTest, ValidatesSyntheticTargetProfileSites) {
+  auto const key = makeContProfFuncKey(*func());
+  ASSERT_TRUE(key);
+  for (auto const kind : {
+    ContProfStartKind::FuncEntry, ContProfStartKind::NamedParamsFuncEntry,
+  }) {
+    auto record = makeBytecodeRecord(*key, trueOffset(), 1);
+    auto& entry = record.translations.front();
+    entry.startKind = kind;
+    entry.regionLength = 2;
+    auto const named = kind == ContProfStartKind::NamedParamsFuncEntry;
+    auto const site = named
+      ? kTargetProfileNamedParamsFuncEntryOffset : kTargetProfileFuncEntryOffset;
+    entry.targetProfiles = {
+      makeDecRefTargetProfile(site),
+      makeDecRefTargetProfile(named ? namedEntry() : 0),
+    };
+    ASSERT_TRUE(isValidContProfProfileRecord(record));
+    EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func()));
+
+    entry.targetProfiles.front().bytecodeOffset = named
+      ? kTargetProfileFuncEntryOffset : kTargetProfileNamedParamsFuncEntryOffset;
+    EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
+
+    entry.targetProfiles = {makeSwitchTargetProfile(site, 3)};
+    EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
+  }
 }
 
 TEST_F(ContProfReaderBytecodeTest, ValidatesSwitchProfileSize) {

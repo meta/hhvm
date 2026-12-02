@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 
 #include "hphp/runtime/vm/jit/cprof-record.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/util/sha1.h"
 
 namespace HPHP::jit::cprof {
@@ -211,6 +212,33 @@ TEST(ContProfSerde, ProfileRecordRoundTrip) {
   EXPECT_EQ((uint64_t{1} << 40) + 7 + 11, deserialized->functionExecutions());
   EXPECT_EQ(1, deserialized->translations[1].numEntryArgs());
   EXPECT_EQ(4, deserialized->translations[3].offset());
+}
+
+TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
+  for (auto const index : {size_t{0}, size_t{2}, size_t{3}}) {
+    for (auto const offset : {
+      Offset{-4}, kTargetProfileNamedParamsFuncEntryOffset,
+      kTargetProfileFuncEntryOffset, kTargetProfilePrologueOffset, Offset{0},
+    }) {
+      SCOPED_TRACE(index);
+      SCOPED_TRACE(offset);
+      auto record = exampleProfileRecord();
+      record.translations[index].targetProfiles = {
+        exampleDecRefTargetProfile(offset, -1, 9, 4, 1, 2, 0, KindOfString),
+      };
+      auto const valid = offset == 0 ||
+        (index == 0 && offset == kTargetProfileFuncEntryOffset) ||
+        (index == 2 && offset == kTargetProfileNamedParamsFuncEntryOffset);
+      auto const serialized = serializeContProfProfileRecord(record);
+      ASSERT_EQ(valid, serialized.has_value());
+      if (!serialized) continue;
+      auto const decoded = deserializeContProfProfileRecord(
+        folly::ByteRange{serialized->data(), serialized->size()}
+      );
+      ASSERT_TRUE(decoded);
+      EXPECT_EQ(record, *decoded);
+    }
+  }
 }
 
 TEST(ContProfSerde, PreservesDecRefPayloadAndName) {

@@ -48,6 +48,7 @@
 #include "hphp/runtime/vm/jit/is-type-struct-profile.h"
 #include "hphp/runtime/vm/jit/prof-data-target-profile.h"
 #include "hphp/runtime/vm/jit/switch-profile.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/jit/target-profile.h"
 #include "hphp/runtime/vm/jit/type-profile.h"
 #include "hphp/runtime/vm/preclass-emitter.h"
@@ -118,6 +119,38 @@ const TargetProfileCounters* targetCounters(ContProfTargetProfileKind kind) {
   return nullptr;
 }
 #undef CPROF_TARGET_KINDS
+
+struct TargetProfileSiteCounters {
+  ContProfCounter captured;
+  ContProfCounter installed;
+};
+
+TargetProfileSiteCounters const s_bytecodeSiteCounters{
+  ContProfCounter("jit.cprof.target.site.bytecode.captured"),
+  ContProfCounter("jit.cprof.target.site.bytecode.installed"),
+};
+TargetProfileSiteCounters const s_funcEntrySiteCounters{
+  ContProfCounter("jit.cprof.target.site.func_entry.captured"),
+  ContProfCounter("jit.cprof.target.site.func_entry.installed"),
+};
+TargetProfileSiteCounters const s_namedEntrySiteCounters{
+  ContProfCounter("jit.cprof.target.site.named_entry.captured"),
+  ContProfCounter("jit.cprof.target.site.named_entry.installed"),
+};
+TargetProfileSiteCounters const s_prologueSiteCounters{
+  ContProfCounter("jit.cprof.target.site.prologue.captured"),
+  ContProfCounter("jit.cprof.target.site.prologue.installed"),
+};
+
+const TargetProfileSiteCounters& siteCounters(Offset offset) {
+  assertx(isValidTargetProfileOffset(offset));
+  switch (offset) {
+    case kTargetProfilePrologueOffset: return s_prologueSiteCounters;
+    case kTargetProfileFuncEntryOffset: return s_funcEntrySiteCounters;
+    case kTargetProfileNamedParamsFuncEntryOffset: return s_namedEntrySiteCounters;
+    default: return s_bytecodeSiteCounters;
+  }
+}
 
 auto const s_captureAttempts = ContProfCounter(
   "jit.cprof.target.capture.attempts");
@@ -482,7 +515,7 @@ bool isValidRawTargetProfileSize(size_t size) {
 template<class T>
 bool isValidRawTargetProfile(const ContProfTargetProfile& profile) {
   // The kind determines the layout; names are opaque RDS lookup keys.
-  return profile.bytecodeOffset >= 0 &&
+  return isValidTargetProfileOffset(profile.bytecodeOffset) &&
     isValidRawTargetProfileSize<T>(profile.payload.size());
 }
 
@@ -523,7 +556,7 @@ bool installRawTargetProfile(
   TransID transId,
   ProfDataTargetProfile& targetProfiles
 ) {
-  assertx(profile.bytecodeOffset >= 0);
+  assertx(isValidTargetProfileOffset(profile.bytecodeOffset));
   assertx(profile.name);
   assertx(isValidRawTargetProfileSize<T>(profile.payload.size()));
 
@@ -660,7 +693,7 @@ bool installTypeTargetProfile(
   ProfDataTargetProfile& targetProfiles
 ) {
   assertx(profile.kind == ContProfTargetProfileKind::Type);
-  assertx(profile.bytecodeOffset >= 0);
+  assertx(isValidTargetProfileOffset(profile.bytecodeOffset));
   assertx(profile.name);
 
   auto const decoded = decodeTypeProfilePayload(profile.payload);
@@ -684,7 +717,7 @@ bool installArrayIterTargetProfile(
   ProfDataTargetProfile& targetProfiles
 ) {
   assertx(profile.kind == ContProfTargetProfileKind::ArrayIter);
-  assertx(profile.bytecodeOffset >= 0);
+  assertx(isValidTargetProfileOffset(profile.bytecodeOffset));
   assertx(profile.name);
 
   auto const decoded = decodeArrayIterProfilePayload(profile.payload);
@@ -743,7 +776,7 @@ std::optional<DecRefProfile> decodeDecRefPayload(
 
 std::optional<int32_t>
 validateDecRefTargetProfile(const ContProfTargetProfile& profile) {
-  if (profile.bytecodeOffset < 0) return std::nullopt;
+  if (!isValidTargetProfileOffset(profile.bytecodeOffset)) return std::nullopt;
 
   auto const profileId = decodeDecRefProfileId(profile.name);
   auto const value = decodeDecRefPayload(profile.payload);
@@ -790,7 +823,7 @@ bool installDecRefTargetProfile(
   ProfDataTargetProfile& targetProfiles
 ) {
   assertx(profile.kind == ContProfTargetProfileKind::DecRef);
-  assertx(profile.bytecodeOffset >= 0);
+  assertx(isValidTargetProfileOffset(profile.bytecodeOffset));
   assertx(profile.name);
 
   auto const decoded = decodeDecRefPayload(profile.payload);
@@ -828,7 +861,8 @@ bool isValidContProfTargetProfile(const ContProfTargetProfile& profile) {
       return isValidRawTargetProfile<IsTypeStructProfile>(profile);
 
     case ContProfTargetProfileKind::Switch:
-      return isValidRawTargetProfile<SwitchProfile>(profile);
+      return profile.bytecodeOffset >= 0 &&
+        isValidRawTargetProfile<SwitchProfile>(profile);
 
     case ContProfTargetProfileKind::ArrayAccess:
       return isValidRawTargetProfile<ArrayAccessProfile>(profile);
@@ -837,15 +871,15 @@ bool isValidContProfTargetProfile(const ContProfTargetProfile& profile) {
       return isValidRawTargetProfile<ClsCnsProfile>(profile);
 
     case ContProfTargetProfileKind::Type:
-      return profile.bytecodeOffset >= 0 &&
+      return isValidTargetProfileOffset(profile.bytecodeOffset) &&
         decodeTypeProfilePayload(profile.payload).has_value();
 
     case ContProfTargetProfileKind::ArrayIter:
-      return profile.bytecodeOffset >= 0 &&
+      return isValidTargetProfileOffset(profile.bytecodeOffset) &&
         decodeArrayIterProfilePayload(profile.payload).has_value();
 
     case ContProfTargetProfileKind::CallTarget:
-      return profile.bytecodeOffset >= 0 &&
+      return isValidTargetProfileOffset(profile.bytecodeOffset) &&
         decodeCallTargetPayload(
           profile.payload, [](const ContProfFuncKey&) -> const Func* {
             return nullptr;
@@ -853,7 +887,7 @@ bool isValidContProfTargetProfile(const ContProfTargetProfile& profile) {
         ).has_value();
 
     case ContProfTargetProfileKind::Meth:
-      return profile.bytecodeOffset >= 0 &&
+      return isValidTargetProfileOffset(profile.bytecodeOffset) &&
         decodeMethProfilePayload(profile.payload).has_value();
   }
 
@@ -865,7 +899,8 @@ static std::optional<ContProfTargetProfile> snapshotTargetProfile(
   rds::Handle handle,
   uint32_t allocationSize
 ) {
-  if (profile.bcOff < 0) {
+  if (!isValidTargetProfileOffset(profile.bcOff) ||
+      (profile.bcOff < 0 && profile.kind == rds::ProfileKind::SwitchProfile)) {
     s_captureInvalidOffset->increment();
     return std::nullopt;
   }
@@ -961,6 +996,7 @@ std::optional<ContProfTargetProfile> snapshotContProfTargetProfile(
     s_captured->increment();
     assertx(counters);
     counters->captured->increment();
+    siteCounters(result->bytecodeOffset).captured->increment();
   }
   return result;
 }
@@ -998,7 +1034,7 @@ static std::optional<ContProfPreparedTargetProfile> prepareTargetProfile(
   const std::map<std::string, Unit*>& units,
   PrepareRejection& rejection
 ) {
-  if (profile.bytecodeOffset < 0) return std::nullopt;
+  if (!isValidTargetProfileOffset(profile.bytecodeOffset)) return std::nullopt;
 
   if (profile.kind == ContProfTargetProfileKind::Meth) {
     auto const decoded = decodeMethProfilePayload(profile.payload);
@@ -1199,6 +1235,7 @@ bool installContProfTargetProfile(
     auto const counters = targetCounters(profile.kind);
     assertx(counters);
     counters->installed->increment();
+    siteCounters(profile.bytecodeOffset).installed->increment();
   } else {
     s_installFailures->increment();
   }

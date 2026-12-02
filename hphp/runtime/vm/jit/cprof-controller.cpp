@@ -120,7 +120,8 @@ auto const s_emptyBlocks = ContProfCounter(
 auto const s_recordsCount = ContProfCounter(
   "jit.cprof.capture.records"
 );
-// Target sites in retained translations rejected before snapshot attempts.
+// Sites outside the function or the translation's synthetic entry, rejected
+// before snapshot attempts.
 auto const s_targetProfilesOutOfBounds = ContProfCounter(
   "jit.cprof.target.capture.out_of_bounds"
 );
@@ -221,7 +222,10 @@ void snapshotTargetProfiles(std::vector<CapturedRecord>& records) {
     if (it == destinations.end()) return;
 
     auto const& destination = it->second;
-    if (profile->bcOff >= destination.bytecodeLength) {
+    if (profile->bcOff >= destination.bytecodeLength ||
+        !isValidContProfTargetProfileSite(
+          destination.translation->startKind, profile->bcOff
+        )) {
       ++outOfBounds;
       return;
     }

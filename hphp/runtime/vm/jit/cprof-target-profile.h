@@ -39,7 +39,11 @@ struct ProfDataTargetProfile;
 
 namespace cprof {
 
-/* Process-local target profile ready to install under a fresh TransID. */
+/*
+ * Process-local target profile ready to install under a fresh TransID.
+ * bytecodeOffset can be a synthetic site from target-profile-key.h; its owner
+ * is validated separately by the containing translation or prologue record.
+ */
 struct ContProfPreparedTargetProfile {
   ContProfTargetProfileKind kind{ContProfTargetProfileKind::DecRef};
   Offset bytecodeOffset{0};

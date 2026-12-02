@@ -17,6 +17,7 @@
 #include "hphp/runtime/vm/jit/cprof-serde.h"
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -47,8 +48,7 @@ using EncodedPostConditionChanged = uint8_t;
 using EncodedPostConditionType = Type::bits_t;
 using EncodedTargetProfileCount = size_t;
 using EncodedTargetProfileKind = uint8_t;
-// Unsigned on the wire: bytecodeOffset is validated non-negative everywhere,
-// and writeValue only accepts unsigned types.
+// Preserve the signed site offset's representation through the unsigned writer.
 using EncodedTargetProfileOffset = uint32_t;
 using EncodedTargetProfilePayloadSize = size_t;
 
@@ -273,7 +273,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
     for (auto const& profile : translation.targetProfiles) {
       writer.writeByte(static_cast<EncodedTargetProfileKind>(profile.kind));
       writer.writeValue(
-        static_cast<EncodedTargetProfileOffset>(profile.bytecodeOffset)
+        std::bit_cast<EncodedTargetProfileOffset>(profile.bytecodeOffset)
       );
       writer.writeString(profile.name);
       writer.writeValue(profile.payload.size());
@@ -410,7 +410,7 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
         return std::nullopt;
       }
 
-      profile.bytecodeOffset = static_cast<int32_t>(encodedOffset);
+      profile.bytecodeOffset = std::bit_cast<int32_t>(encodedOffset);
       profile.kind = static_cast<ContProfTargetProfileKind>(encodedKind);
 
       profile.payload.resize(payloadSize);

@@ -46,6 +46,7 @@
 #include "hphp/runtime/vm/jit/decref-profile.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/named-entity.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
@@ -1115,7 +1116,7 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
     makeDecRefProfileValue(9, 6, 2, 3, 1, KindOfString);
   ScopedDecRefProfile selectedDefault{
     selectedMainTransId,
-    0,
+    kTargetProfileFuncEntryOffset,
     decRefProfileKey(-1),
     selectedDefaultValue,
   };
@@ -1210,7 +1211,9 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
   EXPECT_EQ(7, entry.executionCount);
   ASSERT_EQ(2, entry.targetProfiles.size());
   EXPECT_EQ(
-    makeContProfDecRefTargetProfile(0, -1, selectedDefaultValue),
+    makeContProfDecRefTargetProfile(
+      kTargetProfileFuncEntryOffset, -1, selectedDefaultValue
+    ),
     entry.targetProfiles[0]
   );
   EXPECT_EQ(

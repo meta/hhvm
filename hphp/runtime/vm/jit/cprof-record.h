@@ -76,7 +76,7 @@ enum class ContProfTargetProfileKind : uint8_t {
   Meth = 12,
 };
 
-/* Serialized target-profile payload associated with a bytecode site. */
+/* Serialized target-profile payload associated with a bytecode or entry site. */
 struct ContProfTargetProfile {
   ContProfTargetProfileKind kind{ContProfTargetProfileKind::DecRef};
   int32_t bytecodeOffset{0};
@@ -87,6 +87,9 @@ struct ContProfTargetProfile {
 };
 
 bool isValidContProfTargetProfile(const ContProfTargetProfile& profile);
+
+/* Whether a site can belong to a translation with this start kind. */
+bool isValidContProfTargetProfileSite(ContProfStartKind, int32_t offset);
 
 /* Order by identity, excluding payload. */
 inline bool contProfTargetProfileKeyLess(

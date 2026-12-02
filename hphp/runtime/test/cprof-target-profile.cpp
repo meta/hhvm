@@ -53,6 +53,7 @@
 #include "hphp/runtime/vm/jit/prof-data-target-profile.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/switch-profile.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/jit/target-profile.h"
 #include "hphp/runtime/vm/jit/type-profile.h"
 #include "hphp/runtime/vm/named-entity.h"
@@ -1002,6 +1003,46 @@ void expectContProfFixedTargetProfile(
   EXPECT_EQ(expected.toDynamic(), actual->toDynamic());
 }
 
+TEST(ContProfTargetProfile, PreservesSyntheticSiteKeys) {
+  auto const previousProfData = jit::profData();
+  ProfData isolatedProfData;
+  *rl_profData = &isolatedProfData;
+  SCOPE_EXIT { *rl_profData = previousProfData; };
+  isolatedProfData.setTargetProfile(std::make_unique<ProfDataTargetProfile>());
+  auto const imported = isolatedProfData.targetProfile();
+
+  constexpr auto sourceTransId = TransID{2'600'000};
+  constexpr auto importedTransId = TransID{2'600'001};
+  TransIDSet importedTransIds;
+  importedTransIds.insert(importedTransId);
+  auto const name = makeStaticString("SyntheticIncRefProfile");
+  IncRefProfile const value{17, 12, 5};
+  for (auto const offset : {
+    kTargetProfilePrologueOffset,
+    kTargetProfileFuncEntryOffset,
+    kTargetProfileNamedParamsFuncEntryOffset,
+  }) {
+    SCOPED_TRACE(offset);
+    ScopedTargetProfile<IncRefProfile> const source{
+      sourceTransId, offset, name, value
+    };
+    auto const snapshot = source.snapshot();
+    ASSERT_TRUE(snapshot);
+    expectContProfFixedTargetProfile(
+      *snapshot, ContProfTargetProfileKind::IncRef, offset, name, value,
+      importedTransId, *imported
+    );
+
+    auto const kind = offset == kTargetProfilePrologueOffset
+      ? TransKind::OptPrologue : TransKind::Optimize;
+    auto const profile = TargetProfile<IncRefProfile>::deserialize(
+      importedTransIds, kind, offset, name, 0
+    );
+    ASSERT_TRUE(profile.optimizing());
+    EXPECT_EQ(value.toDynamic(), profile.data().toDynamic());
+  }
+}
+
 TEST(ContProfTargetProfile, RoundTripsFixedTargetProfileKinds) {
   constexpr auto transId = TransID{2'300'000};
 
@@ -1330,6 +1371,34 @@ TEST(ContProfTargetProfile, RejectsInvalidSwitchPayloadSizes) {
   EXPECT_FALSE(prepareContProfTargetProfile(profile));
 }
 
+TEST(ContProfTargetProfile, RejectsSyntheticSwitchSites) {
+  for (auto const offset : {
+    kTargetProfilePrologueOffset,
+    kTargetProfileFuncEntryOffset,
+    kTargetProfileNamedParamsFuncEntryOffset,
+  }) {
+    SCOPED_TRACE(offset);
+    auto const key = rds::Profile{
+      static_cast<SwitchProfile*>(nullptr),
+      TransID{2'600'002}, offset, makeStaticString("SwitchProfile"),
+    };
+    auto const handle = rds::bind<SwitchProfile, rds::Mode::Local>(
+      rds::Symbol{key}
+    ).handle();
+    SCOPE_EXIT { rds::unbind(rds::Symbol{key}, handle); };
+    EXPECT_FALSE(snapshotContProfTargetProfile(
+      key, handle, sizeof(SwitchProfile)
+    ));
+
+    ContProfTargetProfile const profile{
+      ContProfTargetProfileKind::Switch, offset, "SwitchProfile",
+      std::vector<uint8_t>(sizeof(SwitchProfile)),
+    };
+    EXPECT_FALSE(isValidContProfTargetProfile(profile));
+    EXPECT_FALSE(prepareContProfTargetProfile(profile));
+  }
+}
+
 TEST(ContProfTargetProfile, RejectsInvalidRawTargetProfiles) {
   constexpr auto transId = TransID{2'500'000};
 
@@ -1341,7 +1410,7 @@ TEST(ContProfTargetProfile, RejectsInvalidRawTargetProfiles) {
   };
   ScopedTargetProfile<COWProfile> const negativeOffset{
     transId,
-    Offset{-1},
+    Offset{-4},
     makeStaticString("ArrayCOW"),
     COWProfile{},
   };
@@ -1351,7 +1420,7 @@ TEST(ContProfTargetProfile, RejectsInvalidRawTargetProfiles) {
   ASSERT_TRUE(snapshot);
 
   auto invalid = *snapshot;
-  invalid.bytecodeOffset = -1;
+  invalid.bytecodeOffset = -4;
   EXPECT_FALSE(prepareContProfTargetProfile(invalid));
 
   invalid = *snapshot;

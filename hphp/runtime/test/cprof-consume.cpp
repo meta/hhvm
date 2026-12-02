@@ -65,6 +65,7 @@
 #include "hphp/runtime/vm/jit/prof-data-target-profile.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-db.h"
 #include "hphp/runtime/vm/named-entity.h"
@@ -1380,6 +1381,30 @@ TEST_F(ContProfConsumeTest, DropsConflictingMethSitesAndKeepsAgreement) {
       EXPECT_EQ(nullptr, aggregate.baseMeth());
       EXPECT_EQ(nullptr, aggregate.interfaceMeth());
     }
+  }
+
+  // Different entry arities share offset -2 but have independent profile keys.
+  auto entries = m_alpha;
+  entries.translations = {
+    {ContProfStartKind::FuncEntry, 0, 1, 7},
+    {ContProfStartKind::FuncEntry, 1, 1, 11},
+  };
+  for (size_t i = 0; i < entries.translations.size(); ++i) {
+    auto site = i == 0 ? *firstSite : *secondSite;
+    site.bytecodeOffset = kTargetProfileFuncEntryOffset;
+    entries.translations[i].targetProfiles = {std::move(site)};
+  }
+  auto const entryCandidates = prepareContProfStartupCandidates(
+    {entries}, m_units, 1
+  );
+  ASSERT_EQ(1, entryCandidates.candidates.size());
+  auto const& entryTranslations = entryCandidates.candidates[0].translations;
+  ASSERT_EQ(2, entryTranslations.size());
+  for (size_t i = 0; i < entryTranslations.size(); ++i) {
+    ASSERT_EQ(1, entryTranslations[i].targetProfiles.size());
+    auto const& target = entryTranslations[i].targetProfiles[0].meth;
+    ASSERT_NE(nullptr, target);
+    EXPECT_EQ(i == 0 ? method : otherMethod, target->uniqueMeth());
   }
 
   auto unavailable = m_units;

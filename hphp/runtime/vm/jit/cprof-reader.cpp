@@ -29,6 +29,7 @@
 #include "hphp/runtime/vm/jit/cprof-counter.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
 #include "hphp/runtime/vm/jit/switch-profile.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/srckey.h"
 #include "hphp/util/service-data.h"
 
@@ -82,6 +83,7 @@ bool hasValidTargetProfilePayload(
   if (profile.kind != ContProfTargetProfileKind::Switch) {
     return true;
   }
+  if (profile.bytecodeOffset < 0) return false;
 
   auto const pc = func.at(profile.bytecodeOffset);
   if (peek_op(pc) != Op::Switch) return false;
@@ -102,11 +104,9 @@ std::optional<SrcKey> validateTranslationRegion(
 
   for (uint32_t i = 0; i < translation.regionLength; ++i) {
     if (i != 0) last.advance(&func);
-    // Function entries are synthetic instructions, not bytecode sites.
-    if (last.anyFuncEntry()) continue;
 
     while (profile != translation.targetProfiles.end() &&
-           profile->bytecodeOffset == last.offset()) {
+           profile->bytecodeOffset == targetProfileOffset(last)) {
       if (!hasValidTargetProfilePayload(func, *profile)) {
         return std::nullopt;
       }

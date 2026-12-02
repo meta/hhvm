@@ -21,6 +21,7 @@
 
 #include "hphp/runtime/base/types.h"
 #include "hphp/runtime/vm/jit/guard-constraint.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/util/assertions.h"
 
 namespace HPHP::jit::cprof {
@@ -28,6 +29,14 @@ namespace HPHP::jit::cprof {
 uint32_t ContProfProfileTranslation::offset() const {
   assertx(startKind == ContProfStartKind::Bytecode);
   return offsetOrNumEntryArgs;
+}
+
+bool isValidContProfTargetProfileSite(ContProfStartKind start, int32_t offset) {
+  return offset >= 0 ||
+    (start == ContProfStartKind::FuncEntry &&
+     offset == kTargetProfileFuncEntryOffset) ||
+    (start == ContProfStartKind::NamedParamsFuncEntry &&
+     offset == kTargetProfileNamedParamsFuncEntryOffset);
 }
 
 uint32_t ContProfProfileTranslation::numEntryArgs() const {
@@ -135,7 +144,11 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
     for (size_t i = 0; i < profiles.size(); ++i) {
       auto const& profile = profiles[i];
 
-      if (!isValidContProfTargetProfile(profile)) return false;
+      if (!isValidContProfTargetProfileSite(
+            translation.startKind, profile.bytecodeOffset
+          ) || !isValidContProfTargetProfile(profile)) {
+        return false;
+      }
 
       if (i != 0 && !contProfTargetProfileKeyLess(profiles[i - 1], profile)) {
         return false;

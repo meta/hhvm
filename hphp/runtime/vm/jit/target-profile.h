@@ -22,6 +22,7 @@
 #include "hphp/runtime/vm/jit/bc-marker.h"
 #include "hphp/runtime/vm/jit/print.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/jit/translator.h"
 #include "hphp/runtime/vm/jit/types.h"
 
@@ -127,7 +128,7 @@ struct TargetProfile {
                 SrcKey sk,
                 const StringData* name,
                 size_t extraSize = 0)
-    : TargetProfile(profTransIDs, kind, bcOffForProfileKey(sk), name, extraSize)
+    : TargetProfile(profTransIDs, kind, targetProfileOffset(sk), name, extraSize)
   {}
 
   TargetProfile(const TransContext& context,
@@ -294,20 +295,6 @@ private:
     , m_keys(createKeys(profTransIDs, bcOff, name))
     , m_extraSize(extraSize)
   {}
-
-  static constexpr Offset kPrologueOffset = -1;
-  static constexpr Offset kFuncEntryOffset = -2;
-  static constexpr Offset kNamedParamsFuncEntryOffset = -3;
-
-  static Offset bcOffForProfileKey(SrcKey sk) {
-    // Use a placeholder value for prologues and function entries, as they
-    // are not part of a bytecode at any offset. Profiling of prologues for
-    // different number of arguments is still differentiated by profTransID.
-    if (sk.prologue()) return kPrologueOffset;
-    if (sk.namedParamsFuncEntry()) return kNamedParamsFuncEntryOffset;
-    if (sk.funcEntry()) return kFuncEntryOffset;
-    return sk.offset();
-  }
 
   static rds::Link<T, rds::Mode::Local>
   createLink(TransID profTransID,
