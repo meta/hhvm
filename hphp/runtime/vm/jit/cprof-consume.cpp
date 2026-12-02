@@ -17,6 +17,7 @@
 #include "hphp/runtime/vm/jit/cprof-consume.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -213,6 +214,16 @@ auto const s_restoreSkippedUnavailable =
   ContProfCounter("jit.cprof.extensions.restore_skipped_unavailable");
 auto const s_restoreFailures =
   ContProfCounter("jit.cprof.extensions.restore_failures");
+
+void recordPreparedAge(uint64_t capturedAtMs, uint64_t nowMs) {
+  // Mean age at preparation, including repeated attempts and functions later
+  // withheld from import. Use the frozen capture time, not the file's age.
+  static auto const age = ServiceData::createTimeSeries(
+    "jit.cprof.startup.prepared_age_seconds",
+    {ServiceData::StatsType::AVG}, {std::chrono::seconds{0}}
+  );
+  age->addValue((nowMs - std::min(capturedAtMs, nowMs)) / 1000);
+}
 
 void restoreExtensions(
   const ExtensionRegistry::SerializedExtensions& extensions
@@ -599,6 +610,11 @@ ContProfStartupCandidates prepareContProfStartupCandidates(
     return result;
   }
   result.candidates.reserve(std::min(records.size(), maxFunctions));
+  auto const nowMs = static_cast<uint64_t>(
+    std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::system_clock::now().time_since_epoch()
+    ).count()
+  );
 
   std::vector<const ContProfProfileRecord*> ordered;
   ordered.reserve(records.size());
@@ -652,6 +668,7 @@ ContProfStartupCandidates prepareContProfStartupCandidates(
     }
 
     result.candidates.push_back(prepareCandidate(*record, *func, units));
+    recordPreparedAge(record->header.capturedAtMs, nowMs);
     if (result.candidates.size() == maxFunctions) {
       // These records were not examined, so they are not known-compatible drops.
       s_limitUnexamined->addValue(ordered.size() - examined);

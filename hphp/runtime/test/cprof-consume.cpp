@@ -17,9 +17,11 @@
 #include "hphp/runtime/vm/jit/cprof-consume.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <memory>
 #include <new>
@@ -76,6 +78,7 @@
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
+#include "hphp/util/service-data.h"
 #include "hphp/util/sha1.h"
 
 namespace HPHP::jit::cprof {
@@ -209,6 +212,55 @@ struct ContProfConsumeTest : testing::Test {
   ContProfProfileRecord m_beta;
   std::map<std::string, Unit*> m_units;
 };
+
+TEST_F(ContProfConsumeTest, ReportsPreparedProfileAgeInSeconds) {
+  auto const age = ServiceData::createTimeSeries(
+    "jit.cprof.startup.prepared_age_seconds",
+    {ServiceData::StatsType::AVG}, {std::chrono::seconds{0}}
+  );
+  auto const beforeSum = age->getSum();
+  auto const beforeCount = age->getCounter(ServiceData::StatsType::COUNT, 0);
+  ASSERT_TRUE(beforeCount);
+  auto const nowMs = [] {
+    return static_cast<uint64_t>(
+      std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()
+      ).count()
+    );
+  };
+  auto const startMs = nowMs();
+  m_alpha.header.capturedAtMs = startMs - 120'000;
+  m_beta.header.capturedAtMs = startMs - 60'000;
+  auto const both = prepareContProfStartupCandidates({m_alpha, m_beta}, m_units, 2);
+  ASSERT_EQ(2, both.candidates.size());
+
+  // Count beta again, excluding a hotter stale record and a record left
+  // unexamined by the preparation cap.
+  auto stale = m_alpha;
+  stale.header.funcKey.bytecodeUnitHash = SHA1{uint64_t{2}};
+  stale.translations.front().executionCount = 100;
+  auto const prepared = prepareContProfStartupCandidates(
+    {stale, m_alpha, m_beta}, m_units, 1
+  );
+  ASSERT_EQ(1, prepared.candidates.size());
+  EXPECT_EQ(m_betaFunc, prepared.candidates.front().func);
+
+  // A future timestamp contributes zero age without unsigned underflow.
+  m_beta.header.capturedAtMs = std::numeric_limits<uint64_t>::max();
+  ASSERT_EQ(1, prepareContProfStartupCandidates({m_beta}, m_units, 1)
+                 .candidates.size());
+  auto const elapsedSeconds = (nowMs() - startMs) / 1000;
+  auto const afterCount = age->getCounter(ServiceData::StatsType::COUNT, 0);
+  ASSERT_TRUE(afterCount);
+  EXPECT_EQ(4, *afterCount - *beforeCount);
+  EXPECT_GE(age->getSum() - beforeSum, 240);
+  EXPECT_LE(age->getSum() - beforeSum, 240 + 3 * elapsedSeconds);
+  auto const mean = ServiceData::exportCounterByKey(
+    "jit.cprof.startup.prepared_age_seconds.avg"
+  );
+  ASSERT_TRUE(mean);
+  EXPECT_EQ(age->getSum() / *afterCount, *mean);
+}
 
 TEST_F(ContProfConsumeTest, StaleHotterRecordDoesNotConsumeSlot) {
   auto stale = m_alpha;
