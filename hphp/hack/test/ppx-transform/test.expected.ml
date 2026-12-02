@@ -3067,12 +3067,8 @@ end = struct
       let _ = combine
     end
 
-    let rec (transform_ty_z :
-              z ->
-              ctx:'ctx ->
-              top_down:'ctx Pass.t ->
-              bottom_up:'ctx Pass.t ->
-              z) =
+    let rec transform_ty_z :
+        z -> ctx:'ctx -> top_down:'ctx Pass.t -> bottom_up:'ctx Pass.t -> z =
      fun (elem : z) ~ctx ~top_down ~bottom_up : z ->
       match top_down.Pass.on_ty_z with
       | Some td ->
@@ -6176,12 +6172,12 @@ module Typing_defs_core = struct
           | (_ctx, `Restart elem) ->
             transform_ty_class_refinement elem ~ctx ~top_down ~bottom_up))
 
-    and (traverse_ty_exact :
-          exact ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          exact) =
+    and traverse_ty_exact :
+        exact ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        exact =
      fun exact ~ctx ~top_down ~bottom_up ->
       match exact with
       | Nonexact nonexact_elem ->
@@ -6193,12 +6189,12 @@ module Typing_defs_core = struct
              ~bottom_up)
       | exact -> exact
 
-    and (transform_ty_exact :
-          exact ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          exact) =
+    and transform_ty_exact :
+        exact ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        exact =
      fun elem ~ctx ~top_down ~bottom_up ->
       match top_down.Pass.on_ty_exact with
       | Some td ->
@@ -6481,21 +6477,21 @@ module Typing_defs_core = struct
           | (_ctx, `Restart elem) ->
             transform_ty_shape_field_type elem ~ctx ~top_down ~bottom_up))
 
-    and (traverse_ty_locl_ty :
-          locl_ty ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          locl_ty) =
+    and traverse_ty_locl_ty :
+        locl_ty ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        locl_ty =
      fun locl_ty ~ctx ~top_down ~bottom_up ->
       transform_ty_ty locl_ty ~ctx ~top_down ~bottom_up
 
-    and (transform_ty_locl_ty :
-          locl_ty ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          locl_ty) =
+    and transform_ty_locl_ty :
+        locl_ty ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        locl_ty =
      fun elem ~ctx ~top_down ~bottom_up ->
       match top_down.Pass.on_ty_locl_ty with
       | Some td ->
@@ -6524,21 +6520,21 @@ module Typing_defs_core = struct
           | (_ctx, `Restart elem) ->
             transform_ty_locl_ty elem ~ctx ~top_down ~bottom_up))
 
-    and (traverse_ty_decl_ty :
-          decl_ty ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          decl_ty) =
+    and traverse_ty_decl_ty :
+        decl_ty ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        decl_ty =
      fun decl_ty ~ctx ~top_down ~bottom_up ->
       transform_ty_ty decl_ty ~ctx ~top_down ~bottom_up
 
-    and (transform_ty_decl_ty :
-          decl_ty ->
-          ctx:'ctx ->
-          top_down:'ctx Pass.t ->
-          bottom_up:'ctx Pass.t ->
-          decl_ty) =
+    and transform_ty_decl_ty :
+        decl_ty ->
+        ctx:'ctx ->
+        top_down:'ctx Pass.t ->
+        bottom_up:'ctx Pass.t ->
+        decl_ty =
      fun elem ~ctx ~top_down ~bottom_up ->
       match top_down.Pass.on_ty_decl_ty with
       | Some td ->
