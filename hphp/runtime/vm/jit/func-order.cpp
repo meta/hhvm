@@ -133,7 +133,9 @@ createCallGraphFromProfCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
       const auto trec = pd->transRec(transId);
       assertx(trec->kind() == TransKind::Profile);
       size += trec->asmSize();
-      if (trec->srcKey().anyFuncEntry()) {
+      // Skip trivial func entries to prevent overcounting, as they jump into
+      // the next func entry.
+      if (trec->srcKey().nonTrivialFuncEntry()) {
         profCount += pd->transCounter(transId);
       }
     }
