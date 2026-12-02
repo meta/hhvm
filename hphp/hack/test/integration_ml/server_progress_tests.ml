@@ -704,7 +704,7 @@ let test_client_complete () : bool Lwt.t =
   in
   Lwt.return_true
 
-let test_client_during () : bool Lwt.t =
+let test_client_force_streaming_during () : bool Lwt.t =
   let%lwt () =
     try_with_server [b_php; loop_php] (fun ~tmp ~root ~hhi ->
         (* This test will rely upon b.php being typechecked in a separate bucket from loop.php.
@@ -745,10 +745,23 @@ let test_client_during () : bool Lwt.t =
             "plain";
             "--config";
             "consume_streaming_errors=true";
+            "--config";
+            "only_default_to_streaming_when_is_tty=true";
+            "--force-streaming-diagnostics";
           |]
         in
         let%lwt hh_client = hh_open ~root ~tmp args in
         let%lwt () = hh_await_substring hh_client ~substring:"(Typing[" in
+        assert (
+          match hh_client#state with
+          | Lwt_process.Running -> true
+          | Lwt_process.Exited _ -> false);
+        assert (
+          match (Server_progress.read ()).Server_progress.disposition with
+          | Server_progress.DWorking -> true
+          | Server_progress.DStopped
+          | Server_progress.DReady ->
+            false);
         hh_client#kill Sys.sigkill;
         let%lwt _state = hh_client#close in
 
@@ -889,12 +902,12 @@ let test_hhi_error () : bool Lwt.t =
   in
   Lwt.return_true
 
-let test_client_jsonl_streaming () : bool Lwt.t =
+let test_client_force_streaming_jsonl () : bool Lwt.t =
   let%lwt () =
     try_with_server [b_php; loop_php] (fun ~tmp ~root ~hhi ->
         (* This test proves that JSONL output streams mid-typecheck with real
            hh_server/hh_client processes, following the same pattern as
-           test_errors_kill and test_client_during.
+           test_errors_kill and test_client_force_streaming_during.
            b.php has a typing error; loop.php hangs forever.
            We use max_workers=4 so they get separate buckets. *)
         let%lwt _stdout =
@@ -924,7 +937,13 @@ let test_client_jsonl_streaming () : bool Lwt.t =
             ~root
             ~tmp
             [|
-              "check"; "--jsonl"; "--config"; "consume_streaming_errors=true";
+              "check";
+              "--jsonl";
+              "--config";
+              "consume_streaming_errors=true";
+              "--config";
+              "only_default_to_streaming_when_is_tty=true";
+              "--force-streaming-diagnostics";
             |]
         in
         (* Wait for a diagnostic line — this proves streaming, because loop.php
@@ -932,6 +951,16 @@ let test_client_jsonl_streaming () : bool Lwt.t =
         let%lwt () =
           hh_await_substring hh_client ~substring:"\"kind\":\"diagnostic\""
         in
+        assert (
+          match hh_client#state with
+          | Lwt_process.Running -> true
+          | Lwt_process.Exited _ -> false);
+        assert (
+          match (Server_progress.read ()).Server_progress.disposition with
+          | Server_progress.DWorking -> true
+          | Server_progress.DStopped
+          | Server_progress.DReady ->
+            false);
         (* Stop the server *)
         let%lwt _ = hh ~root ~tmp [| "stop" |] in
         (* Read the remaining output from hh_client *)
@@ -1162,13 +1191,13 @@ let () =
       ("test_errors_kill", test_errors_kill);
       ("test_errors_existing", test_errors_existing);
       ("test_client_complete", test_client_complete);
-      ("test_client_during", test_client_during);
+      ("test_client_force_streaming_during", test_client_force_streaming_during);
       ("test_start", test_start);
       ("test_no_start", test_no_start);
       ("test_no_load", test_no_load);
       ("test_hhi_error", test_hhi_error);
       ("test_interrupt", test_interrupt);
-      ("test_client_jsonl_streaming", test_client_jsonl_streaming);
+      ("test_client_force_streaming_jsonl", test_client_force_streaming_jsonl);
       ("test_client_invalid_config_key", test_client_invalid_config_key);
       ( "test_client_invalid_config_key_did_you_mean",
         test_client_invalid_config_key_did_you_mean );

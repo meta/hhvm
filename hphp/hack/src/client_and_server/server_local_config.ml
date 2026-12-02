@@ -330,6 +330,8 @@ type t = {
       (** whether hh_server should write errors to errors.bin file *)
   consume_streaming_errors: bool;
       (** whether hh_client should read errors from errors.bin file *)
+  only_default_to_streaming_when_is_tty: bool;
+      (** Default to buffered diagnostics when stdout is not a terminal. *)
   use_agent_error_format: agent_error_format_config;
       (** Whether hh_client should use the agent-oriented diagnostic format.
           [Agent_error_format_unconfigured] means the config value was not

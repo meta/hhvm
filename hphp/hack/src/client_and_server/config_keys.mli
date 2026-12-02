@@ -463,6 +463,8 @@ module Hhconf : sig
 
   val consume_streaming_errors : string
 
+  val only_default_to_streaming_when_is_tty : string
+
   val use_agent_error_format : string
 
   val inject_agent_help : string

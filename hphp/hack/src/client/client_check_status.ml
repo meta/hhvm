@@ -61,6 +61,8 @@ let go
   } =
     status
   in
+  Server_local_config_qe.log_only_default_to_streaming_when_is_tty_exposure
+    ~has_diagnostics:(error_count + warning_count > 0);
   if (not output_json) && (not output_jsonl) && not (List.is_empty diagnostics)
   then
     Server_local_config_qe.log_agent_error_format_exposure ();
@@ -397,6 +399,8 @@ let go_streaming_on_fd
   let (exit_status, telemetry) =
     match end_sentinel with
     | Completed (Server_progress.Complete telemetry) ->
+      Server_local_config_qe.log_only_default_to_streaming_when_is_tty_exposure
+        ~has_diagnostics:(error_count + warning_count > 0);
       (* complete either because the server completed, or we truncated early *)
       if output_jsonl then begin
         let passed = error_count = 0 in

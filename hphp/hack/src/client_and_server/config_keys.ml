@@ -516,6 +516,9 @@ module Hhconf = struct
 
   let consume_streaming_errors = hhconf_key "consume_streaming_errors"
 
+  let only_default_to_streaming_when_is_tty =
+    hhconf_key "only_default_to_streaming_when_is_tty"
+
   let use_agent_error_format = hhconf_key "use_agent_error_format"
 
   let inject_agent_help = hhconf_key "inject_agent_help"

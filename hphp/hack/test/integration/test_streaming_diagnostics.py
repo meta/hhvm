@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import errno
+import json
 import os
 import pty
 import subprocess
@@ -23,7 +24,7 @@ class StreamingDiagnosticsTest(test_case.TestCase[common_tests.CommonTestDriver]
     def setUp(self) -> None:
         super().setUp()
         Path(self.test_driver.repo_dir, "hh.conf").write_text(
-            "use_mini_state=false\nmax_workers=2\n"
+            "use_mini_state=false\nmax_workers=2\nwarnings_default_all=true\n"
         )
 
     def run_client(
@@ -84,3 +85,91 @@ class StreamingDiagnosticsTest(test_case.TestCase[common_tests.CommonTestDriver]
                 forced = self.run_client(["--force-streaming-diagnostics", *args])
                 self.assertEqual(control, forced)
                 self.assertEqual(0, forced[2], forced)
+
+    def start_streaming_server(self) -> Path:
+        Path(self.test_driver.repo_dir, "transport.php").write_text(
+            "<?hh\n"
+            "function warn(vec<int> $items): void { if (null !== $items) {} }\n"
+            "function transport_error(): int { return 'wrong'; }\n"
+        )
+        self.test_driver.start_hh_server(
+            args=["--config", "produce_streaming_errors=true"]
+        )
+        log = Path(self.run_client(["--client-logname"])[0].strip())
+        Path(self.test_driver.repo_dir, "hh.conf").write_text(
+            "use_mini_state=false\nmax_workers=2\nwarnings_default_all=true\nconsume_streaming_errors=true\n"
+            "only_default_to_streaming_when_is_tty=true\n"
+        )
+        return log
+
+    def run_client_with_transport(
+        self,
+        log: Path,
+        args: list[str],
+        *,
+        stdout_tty: bool = False,
+        env: dict[str, str] | None = None,
+    ) -> tuple[str, str, int, bool]:
+        offset = log.stat().st_size
+        out, err, code = self.run_client(
+            ["--show-spinner", "false", *args],
+            stdout_tty=stdout_tty,
+            stderr_tty=not stdout_tty,
+            env={"SANDCASTLE_NEXUS": "/nonexistent", **(env or {})},
+        )
+        with log.open() as file:
+            file.seek(offset)
+            streaming = "Errors-file:" in file.read()
+        return out, err, code, streaming
+
+    def test_streaming_transport_selection(self) -> None:
+        log = self.start_streaming_server()
+        force = ["--force-streaming-diagnostics"]
+        control = ["--config", "only_default_to_streaming_when_is_tty=false"]
+        for args, tty, expected_streaming, expected_code in (
+            ([], True, True, 2),
+            (force, False, True, 2),
+            (["--jsonl", *force], False, True, 2),
+            (control, False, True, 2),
+            ([], False, False, 2),
+            (["--jsonl"], False, False, 2),
+            (["--from", "test"], False, False, 2),
+            ([*control, "--max-errors", "1"], False, True, 2),
+            ([*control, "--jsonl", "--max-errors", "1"], False, True, 2),
+            (["--max-errors", "1"], False, False, 2),
+            (["--jsonl", "--max-errors", "1"], False, False, 2),
+        ):
+            with self.subTest(args=args, tty=tty):
+                out, err, code, streaming = self.run_client_with_transport(
+                    log, args, stdout_tty=tty
+                )
+                self.assertEqual(expected_streaming, streaming)
+                self.assertEqual(expected_code, code, (out, err))
+                if "--jsonl" in args and "--max-errors" in args:
+                    summary = json.loads(out.splitlines()[-1])
+                    self.assertEqual("summary", summary["kind"])
+                    self.assertFalse(summary["passed"])
+                    self.assertEqual(1, summary["error_count"])
+                    self.assertEqual(1, summary["warning_count"])
+
+    def test_force_streaming_preserves_safety_gates(self) -> None:
+        log = self.start_streaming_server()
+        nexus = Path(self.test_driver.repo_dir, "nexus")
+        (nexus / "variables").mkdir(parents=True)
+        (nexus / "variables" / "SANDCASTLE_ALIAS_NAME").write_text("test")
+        force = ["--force-streaming-diagnostics"]
+        consume_off = ["--config", "consume_streaming_errors=false"]
+        for args, env, expected_streaming, expected_code in (
+            (force, {}, True, 2),
+            # --json exits 0 even when there are errors.
+            ([*force, "--json"], {}, False, 0),
+            ([*force, "--no-prechecked"], {}, False, 2),
+            ([*force, *consume_off], {}, False, 2),
+            (force, {"SANDCASTLE_NEXUS": str(nexus)}, False, 2),
+        ):
+            with self.subTest(args=args, env=env):
+                out, err, code, streaming = self.run_client_with_transport(
+                    log, args, env=env
+                )
+                self.assertEqual(expected_streaming, streaming)
+                self.assertEqual(expected_code, code, (out, err))

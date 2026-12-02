@@ -338,11 +338,33 @@ let main_internal
        [go_streaming] contract is to report on a typecheck that reflects all *file*
        changes up until now; it has no guarantee that the typecheck will reflects our
        preceding call to Server_command_types.NO_PRECHECKED_FILES. *)
-    let use_streaming =
+    let streaming_allowed =
       local_config.Server_local_config.consume_streaming_errors
       && (not args.output_json)
       && prechecked
       && not (Sandcastle.is_sandcastle ())
+    in
+    let only_default_to_streaming_when_is_tty_matters =
+      streaming_allowed
+      && (not args.force_streaming_diagnostics)
+      && not (Unix.isatty Unix.stdout)
+    in
+    let () =
+      if only_default_to_streaming_when_is_tty_matters then
+        Server_local_config_qe
+        .enable_only_default_to_streaming_when_is_tty_exposure
+          ~set_on_command_line:
+            (List.Assoc.mem
+               args.config
+               ~equal:String.equal
+               Config_keys.Hhconf.only_default_to_streaming_when_is_tty)
+    in
+    let use_streaming =
+      streaming_allowed
+      && not
+           (only_default_to_streaming_when_is_tty_matters
+           && local_config
+                .Server_local_config.only_default_to_streaming_when_is_tty)
     in
     if use_streaming then
       Client_check_status.go_streaming

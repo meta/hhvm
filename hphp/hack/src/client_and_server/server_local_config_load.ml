@@ -95,6 +95,7 @@ let default =
     prefetch_decls_threshold = 0;
     produce_streaming_errors = true;
     consume_streaming_errors = false;
+    only_default_to_streaming_when_is_tty = false;
     use_agent_error_format = Agent_error_format_unconfigured;
     inject_agent_help = false;
     rust_provider_backend = true;
@@ -774,6 +775,12 @@ let load_
       ~default:default.consume_streaming_errors
       config
   in
+  let only_default_to_streaming_when_is_tty =
+    bool_
+      Config_keys.Hhconf.only_default_to_streaming_when_is_tty
+      ~default:default.only_default_to_streaming_when_is_tty
+      config
+  in
   let use_agent_error_format =
     match bool_opt Config_keys.Hhconf.use_agent_error_format config with
     | None -> Agent_error_format_unconfigured
@@ -1321,6 +1328,7 @@ let load_
     prefetch_decls_threshold;
     produce_streaming_errors;
     consume_streaming_errors;
+    only_default_to_streaming_when_is_tty;
     use_agent_error_format;
     inject_agent_help;
     rust_provider_backend;

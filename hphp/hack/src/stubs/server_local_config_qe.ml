@@ -18,3 +18,9 @@ let apply_qe_overrides ~silent:_ config = (config, [])
 let enable_agent_error_format_exposure () = ()
 
 let log_agent_error_format_exposure () = ()
+
+let enable_only_default_to_streaming_when_is_tty_exposure ~set_on_command_line:_
+    =
+  ()
+
+let log_only_default_to_streaming_when_is_tty_exposure ~has_diagnostics:_ = ()
