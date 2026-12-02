@@ -728,7 +728,7 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
     }
 
     $this->name = $this->getName();
-    $this->class = $this->getDeclaringClassname();
+    $this->class = HH\class_to_classname($this->getDeclaringClassPtr());
   }
 
   /**
@@ -739,7 +739,7 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
   public function __toString()[]: string {
     $preAttrs = vec[];
 
-    $decl_class = $this->getDeclaringClassname();
+    $decl_class = HH\class_to_classname($this->getDeclaringClassPtr());
     if ($this->originalClass !== $decl_class) {
       $preAttrs[] = "inherits $decl_class";
     } else {
@@ -862,7 +862,8 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
         sprintf(
           'Trying to invoke %s method %s::%s() from scope ReflectionMethod',
           ($this->isProtected() ? 'protected' : 'private'),
-          $this->getDeclaringClassname(), $this->getName(),
+          HH\class_to_classname($this->getDeclaringClassPtr()),
+          $this->getName(),
         )
       );
     }
@@ -1014,7 +1015,7 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
           . ' to be object, ' . gettype($object) . ' given', E_WARNING);
         return null;
       }
-      $cls_name = $this->getDeclaringClassname();
+      $cls_name = HH\class_to_classname($this->getDeclaringClassPtr());
       if (!is_a($object, $cls_name)) {
         throw new ReflectionException(
           'Given object is not an instance of the class this method was '.
@@ -1055,7 +1056,7 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
    *                           reflected method is part of.
    */
   public function getDeclaringClass()[]: ReflectionClass {
-    return new ReflectionClass($this->getDeclaringClassname());
+    return new ReflectionClass($this->getDeclaringClassPtr());
   }
 
   public function getOriginalClassname()[]: string {
@@ -1091,7 +1092,7 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
   public function getCanonicalClassname()[]: ?string;
 
   <<__Native>>
-  private function getDeclaringClassname()[]: ?string;
+  private function getDeclaringClassPtr()[]: class<mixed>;
 
   <<__Native>>
   private function getPrototypeClassname()[]: ?string; // ?string
@@ -2388,7 +2389,7 @@ class ReflectionTypeConstant implements Reflector {
    *                           reflected type constant is part of.
    */
   public function getDeclaringClass()[] {
-    return new ReflectionClass($this->getDeclaringClassname());
+    return new ReflectionClass($this->getDeclaringClassPtr());
   }
 
   /**
@@ -2444,7 +2445,7 @@ class ReflectionTypeConstant implements Reflector {
   private function getAssignedTypeHint()[]: ?string;
 
   <<__Native>>
-  private function getDeclaringClassname()[]: ?string;
+  private function getDeclaringClassPtr()[]: class<mixed>;
 
   <<__Native>>
   private function getClassPtr()[]: class<mixed>;

@@ -1179,10 +1179,9 @@ static OptString HHVM_METHOD(ReflectionMethod, getPrototypeClassname) {
 }
 
 // private helper for getDeclaringClass
-static OptString HHVM_METHOD(ReflectionMethod, getDeclaringClassname) {
+static TypedValue HHVM_METHOD(ReflectionMethod, getDeclaringClassPtr) {
   auto const func = ReflectionFuncHandle::GetFuncFor(this_);
-  auto ret = const_cast<StringData*>(func->implCls()->name());
-  return OptString(ret);
+  return make_tv<KindOfClass>(func->implCls());
 }
 
 // ------------------------- class ReflectionFile
@@ -2097,11 +2096,9 @@ static OptString HHVM_METHOD(ReflectionTypeConstant, getCanonicalClassname) {
 }
 
 // private helper for getDeclaringClass
-static OptString HHVM_METHOD(ReflectionTypeConstant, getDeclaringClassname) {
+static TypedValue HHVM_METHOD(ReflectionTypeConstant, getDeclaringClassPtr) {
   auto const cns = ReflectionConstHandle::GetConstFor(this_);
-  auto cls = cns->cls;
-  auto ret = const_cast<StringData*>(cls->name());
-  return OptString(ret);
+  return make_tv<KindOfClass>(const_cast<Class*>(cns->cls.get()));
 }
 
 // private helper for getClass and getTypeStructure
@@ -2523,7 +2520,7 @@ struct ReflectionExtension final : Extension {
     HHVM_ME(ReflectionMethod, getModifiers);
     HHVM_ME(ReflectionMethod, getCanonicalClassname);
     HHVM_ME(ReflectionMethod, getPrototypeClassname);
-    HHVM_ME(ReflectionMethod, getDeclaringClassname);
+    HHVM_ME(ReflectionMethod, getDeclaringClassPtr);
 
     HHVM_ME(ReflectionFile, __init);
     HHVM_ME(ReflectionFile, getAttributesNamespaced);
@@ -2542,7 +2539,7 @@ struct ReflectionExtension final : Extension {
     HHVM_ME(ReflectionTypeConstant, getName);
     HHVM_ME(ReflectionTypeConstant, isAbstract);
     HHVM_ME(ReflectionTypeConstant, getAssignedTypeHint);
-    HHVM_ME(ReflectionTypeConstant, getDeclaringClassname);
+    HHVM_ME(ReflectionTypeConstant, getDeclaringClassPtr);
     HHVM_ME(ReflectionTypeConstant, getClassPtr);
     HHVM_ME(ReflectionTypeConstant, getCanonicalClassname);
 
