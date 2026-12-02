@@ -76,10 +76,6 @@ static struct SBCCExtension final : Extension {
   // Open and validate the .sbcc file now that RepoOptions is initialized.
   void moduleInit() override {
     if (Cfg::Repo::Authoritative || Cfg::Eval::SBCCPath.empty()) return;
-    if (Cfg::Eval::EnableDecl) {
-      Logger::FInfo("SBCC disabled: incompatible with Eval.EnableDecl");
-      return;
-    }
     try {
       SandboxBytecodeCache::init(Cfg::Eval::SBCCPath);
       Logger::FInfo("Loaded sandbox bytecode cache from {}", Cfg::Eval::SBCCPath);

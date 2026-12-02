@@ -232,12 +232,10 @@ TEST(RepoFileTest, ReusableMetadataIsOptIn) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const defaultPath = temp.path() / "default.hhbc";
@@ -279,12 +277,10 @@ TEST(RepoFileTest, IncrementalBuildReplacesAddsAndRemovesUnits) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const absolute = [&](const char* path) { return root + path; };
@@ -418,12 +414,10 @@ TEST(RepoFileTest, IncrementalBuildPreservesOrdinaryFunctionOverMethCaller) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const retainedOrdinaryBasePath =
@@ -520,12 +514,10 @@ TEST(RepoFileTest, IncrementalBuildHandlesUnitsAddedOutOfSerialNumberOrder) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const basePath = temp.path() / "unit-order-base.hhbc";
@@ -604,12 +596,10 @@ TEST(RepoFileTest, IncrementalBuildRejectsPersistentSymbolCollisions) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   enum class SymbolKind {
@@ -745,12 +735,10 @@ TEST(RepoFileTest, IncrementalBuildPromotesRetainedMethCallerRepeatedly) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const basePath = temp.path() / "base.hhbc";
@@ -833,10 +821,8 @@ TEST(RepoFileTest, IncrementalBuildPromotesRetainedMethCallerRepeatedly) {
 TEST(RepoFileTest, IncrementalBuildRejectsChangedPackageInfo) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
   auto const outputPath = temp.path() / "incremental.hhbc";
@@ -862,10 +848,8 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedPackageInfo) {
 TEST(RepoFileTest, IncrementalBuildRejectsChangedLoaderPaths) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-loader-paths"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
   auto const outputPath = temp.path() / "incremental.hhbc";
@@ -890,10 +874,8 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedLoaderPaths) {
 TEST(RepoFileTest, IncrementalBuildRejectsChangedPackagePolicy) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
 
@@ -934,10 +916,8 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedPackagePolicy) {
 TEST(RepoFileTest, IncrementalBuildRejectsChangedPackagesChecking) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
 
@@ -970,10 +950,8 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedPackagesChecking) {
 TEST(RepoFileTest, IncrementalBuildRejectsChangedImplicitPackageFamily) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
 
@@ -1076,10 +1054,8 @@ raise_dynamic_class_load_error = true
 TEST(RepoFileTest, IncrementalBuildAcceptsEquivalentPackageInfo) {
   folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
   auto const basePath = temp.path() / "base.hhbc";
   auto const outputPath = temp.path() / "incremental.hhbc";
@@ -1134,19 +1110,16 @@ TEST(RepoFileTest, IncrementalBuildRejectsIncompatibleBases) {
   auto const oldRepoAuthoritative =
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   std::vector<UnitSpec> const units{
     {root + "unit.php", "unit", "UNIT_CONSTANT"},
   };
   auto const hhbbcBase = temp.path() / "hhbbc-base.hhbc";
-  auto const declBase = temp.path() / "decl-base.hhbc";
 
   Cfg::Eval::UseHHBBC = true;
   EXPECT_THAT(
@@ -1160,39 +1133,13 @@ TEST(RepoFileTest, IncrementalBuildRejectsIncompatibleBases) {
   buildRepo(hhbbcBase.native(), units, 1);
   Cfg::Eval::UseHHBBC = false;
 
-  Cfg::Eval::EnableDecl = true;
-  EXPECT_THAT(
-    [&] {
-      buildRepo(
-        (temp.path() / "decl-reusable.hhbc").native(), units, 1, true);
-    },
-    ThrowsMessage<std::runtime_error>(
-      HasSubstr("cannot reuse raw unit emitters"))
-  );
-  buildRepo(declBase.native(), units, 1);
-  Cfg::Eval::EnableDecl = false;
-
   EXPECT_FALSE(canReuseUnitEmitters(hhbbcBase.native()));
-  EXPECT_FALSE(canReuseUnitEmitters(declBase.native()));
 
   EXPECT_THAT(
     [&] {
       buildIncrementalRepo(
         (temp.path() / "from-hhbbc.hhbc").native(),
         hhbbcBase.native(),
-        {},
-        {},
-        2
-      );
-    },
-    ThrowsMessage<std::runtime_error>(
-      HasSubstr("cannot be used as an incremental base"))
-  );
-  EXPECT_THAT(
-    [&] {
-      buildIncrementalRepo(
-        (temp.path() / "from-decl.hhbc").native(),
-        declBase.native(),
         {},
         {},
         2
@@ -1208,11 +1155,9 @@ TEST(RepoFileTest, IncrementalBuildRejectsBaseAsOutput) {
   auto const root = temp.path().native() + "/";
   auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
   auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
-  auto const oldEnableDecl = std::exchange(Cfg::Eval::EnableDecl, false);
   SCOPE_EXIT {
     Cfg::Server::SourceRoot = oldSourceRoot;
     Cfg::Eval::UseHHBBC = oldUseHHBBC;
-    Cfg::Eval::EnableDecl = oldEnableDecl;
   };
 
   auto const basePath = temp.path() / "base.hhbc";

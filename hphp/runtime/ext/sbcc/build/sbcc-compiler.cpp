@@ -102,11 +102,6 @@ int sbcc_compiler_main(
 
     SCOPE_EXIT { hphp_process_exit(); };
 
-    if (Cfg::Eval::EnableDecl) {
-      Logger::Error("sbcc-build: incompatible with Eval.EnableDecl");
-      return 1;
-    }
-
     Logger::FInfo("SBCC compiler starting");
     Logger::FInfo("  Output:      {}", outputPath);
     Logger::FInfo("  Source root:  {}", normalizedRoot);

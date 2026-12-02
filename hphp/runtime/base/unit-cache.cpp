@@ -1189,9 +1189,7 @@ CachedUnit lookupUnitNonRepoAuth(const StringData* requestedPath,
     g_context->onLoadWithOptions(requestedPath->data(), options);
   }
 
-  if (Cfg::Eval::EnableDecl || Cfg::Eval::AutoloadInitEarly) {
-    // Initialize AutoloadHandler before we parse the file so HhvmDeclProvider
-    // can respond to queries from HackC.
+  if (Cfg::Eval::AutoloadInitEarly) {
     AutoloadHandler::s_instance.getCheck();
   }
 

@@ -237,8 +237,7 @@ RepoFileBuilder::RepoFileBuilder(const std::string& path,
                                  bool enableUnitEmitterReuse)
   : m_data{std::make_unique<Data>()}
 {
-  if (enableUnitEmitterReuse &&
-      (Cfg::Eval::UseHHBBC || Cfg::Eval::EnableDecl)) {
+  if (enableUnitEmitterReuse && Cfg::Eval::UseHHBBC) {
     throw std::runtime_error(
       "Current build configuration cannot reuse raw unit emitters"
     );

@@ -3,5 +3,5 @@
 <<__EntryPoint>>
 function main() :mixed{
   require __DIR__.'/test_multifile.inc';
-  runDefaultSandboxTest(1, '-vEval.EnableDecl=1');
+  runDefaultSandboxTest(1);
 }

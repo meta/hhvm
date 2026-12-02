@@ -33,9 +33,8 @@ enum class RepoFileCapability : uint32_t {
   // one meth-caller list per unit so RepoFile-level indexes can be rebuilt
   // without decoding retained UnitEmitters.
   //
-  // HHBBC and declaration-driven compilation can make a unit's output depend
-  // on other units, so RepoFiles produced in those modes do not advertise this
-  // capability. This capability alone does not establish full compatibility:
+  // HHBBC can make a unit's output depend on other units, so RepoFiles
+  // produced with it do not advertise this capability. This capability alone does not establish full compatibility:
   // the RepoFile schema must still match, the caller must use a compatible
   // compiler configuration, and every unit affected by an input change must
   // be invalidated.
