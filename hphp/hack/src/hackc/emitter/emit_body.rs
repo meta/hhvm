@@ -530,7 +530,7 @@ pub fn emit_method_prolog<'a>(
                 (L::Unconstrained, _) => Ok(instr::empty()),
                 (L::Not, _) => Ok(instr::empty()),
                 (L::Maybe, Some(h)) => {
-                    if !RGH::happly_decl_has_reified_generics(env, emitter, &h) {
+                    if !RGH::may_have_reified_generics(env, &h) {
                         Ok(instr::empty())
                     } else {
                         Ok(InstrSeq::gather(vec![
@@ -550,7 +550,7 @@ pub fn emit_method_prolog<'a>(
                     }
                 }
                 (L::Definitely, Some(h)) => {
-                    if !RGH::happly_decl_has_reified_generics(env, emitter, &h) {
+                    if !RGH::may_have_reified_generics(env, &h) {
                         Ok(instr::empty())
                     } else {
                         let check =

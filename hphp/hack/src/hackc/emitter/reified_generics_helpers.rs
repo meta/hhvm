@@ -3,7 +3,6 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 
-use decl_provider::TypeDecl;
 use env::Env;
 use env::emitter::Emitter;
 use error::Result;
@@ -337,16 +336,13 @@ pub(crate) fn remove_erased_generics<'a>(env: &Env<'a>, h: aast::Hint) -> aast::
     rec(env, h)
 }
 
-/// Warning: Experimental usage of decl-directed bytecode compilation.
-/// Given a hint, if the hint is an Happly(id, _), checks if the id is a class
-/// that has reified generics.
-pub(crate) fn happly_decl_has_reified_generics<'a>(
+/// Given a hint, checks whether it may have reified generics. Without decls
+/// the only hint known not to is an erased type parameter.
+pub(crate) fn may_have_reified_generics<'a>(
     env: &Env<'a>,
-    emitter: &mut Emitter,
     aast::Hint(_, hint): &aast::Hint,
 ) -> bool {
     use aast::Hint_;
-    use aast::ReifyKind;
     match hint.as_ref() {
         Hint_::Happly(Id(_, id), _) => {
             // If the parameter itself is a reified type parameter, then we want to do the
@@ -354,44 +350,9 @@ pub(crate) fn happly_decl_has_reified_generics<'a>(
             if is_reified_tparam(env, id) {
                 return true;
             }
-            // If the parameter is an erased type parameter, then no check is necessary
-            if get_erased_tparams(env).any(|tparam| &tparam == id) {
-                return false;
-            }
-            // Otherwise, we have a class or typedef name that we want to look up
-            let provider = match emitter.decl_provider.as_ref() {
-                Some(p) if emitter.options().hhbc.optimize_reified_param_checks => p,
-                Some(_) | None => {
-                    // If we don't have a `DeclProvider` available, or this specific optimization
-                    // has been turned off, assume that this may be a refied generic class.
-                    return true;
-                }
-            };
-            match provider.type_decl(id, 0) {
-                Ok(TypeDecl::Class(class_decl)) => {
-                    // Found a class with a matching name. Does it's shallow decl have
-                    // any reified tparams?
-                    class_decl
-                        .tparams
-                        .iter()
-                        .any(|tparam| tparam.reified != ReifyKind::Erased)
-                }
-                Ok(TypeDecl::Typedef(_)) => {
-                    // TODO: `id` could be an alias for something without reified generics,
-                    // but conservatively assume it has at least one, for now.
-                    true
-                }
-                Err(decl_provider::Error::NotFound) => {
-                    // The DeclProvider has no idea what `id` is.
-                    true
-                }
-                Err(
-                    decl_provider::Error::BincodeEncode(_) | decl_provider::Error::BincodeDecode(_),
-                ) => {
-                    // Infra error while handling serialized decls
-                    true
-                }
-            }
+            // If the parameter is an erased type parameter, then no check is necessary.
+            // Otherwise it's a class or typedef name, which may have reified generics.
+            !get_erased_tparams(env).any(|tparam| &tparam == id)
         }
         Hint_::Hoption(_)
         | Hint_::Hlike(_)

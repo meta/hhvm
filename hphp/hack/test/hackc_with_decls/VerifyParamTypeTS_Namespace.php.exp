@@ -1,4 +1,0 @@
-type/0: \MyTestNamespace\ErasedGenericsClass, true
-type/0: \MyTestNamespace\ReifiedGenericsClass, true
-type/0: \ReifiedGenericsClass, false
-

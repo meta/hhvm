@@ -1885,11 +1885,6 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - bool Hack.Lang.StressShallowDeclDeps = false, UNKNOWN, repooptionsflag(Parser)|hackc(hhbc)
 - bool Hack.Lang.StressFoldedDeclDeps = false, UNKNOWN, repooptionsflag(Parser)|hackc(hhbc)
-- bool Hack.Lang.OptimizeReifiedParamChecks = false, UNKNOWN, repooptionsflag(Parser)|hackc(hhbc)
-
-  Emit specialized bytecodes when HackC can infer that a typehint does not
-  contain a reified generic. This needs decls, so it has no effect in HHVM, which does
-  not provide them to HackC.
 
 - std::map<std::string,std::string> Hack.Lang.AliasedNamespaces = {}, UNKNOWN, repooptionsflag(Parser)|lookuppath(AliasedNamespaces)
 
