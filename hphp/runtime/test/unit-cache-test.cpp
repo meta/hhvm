@@ -63,7 +63,6 @@ struct CompileState {
 
 std::unique_ptr<UnitEmitter> compileHook(
     const char*, const SHA1&, folly::StringPiece::size_type,
-    HhvmDeclProvider*,
     const std::function<std::unique_ptr<UnitEmitter>(bool)>& compile) {
   if (s_compile.pause) {
     s_compile.entered.post();
@@ -184,7 +183,6 @@ TEST(UnitPreloader, LookupExceptionPolicyAndCleanup) {
     Cfg::Eval::ReuseUnitsByHash = false;
     g_unit_emitter_cache_hook = [](
       const char*, const SHA1&, folly::StringPiece::size_type,
-      HhvmDeclProvider*,
       const std::function<std::unique_ptr<UnitEmitter>(bool)>&
     ) -> std::unique_ptr<UnitEmitter> {
       ++s_compile.compiled;

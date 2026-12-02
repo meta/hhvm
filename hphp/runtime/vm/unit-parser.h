@@ -24,15 +24,10 @@
 
 namespace HPHP {
 
-namespace hackc {
-struct DeclProvider;
-}
-
 namespace Native {
 struct FuncTable;
 }
 
-struct HhvmDeclProvider;
 struct LazyUnitContentsLoader;
 struct SHA1;
 
@@ -123,12 +118,7 @@ struct UnitCompiler {
 
   virtual std::unique_ptr<UnitEmitter> compile(
     bool& cacheHit,
-    HhvmDeclProvider*,
     CompileAbortMode = CompileAbortMode::Never) = 0;
-
-  std::unique_ptr<UnitEmitter> compile(
-    bool& cacheHit,
-    CompileAbortMode = CompileAbortMode::Never);
 
  protected:
   LazyUnitContentsLoader& m_loader;
@@ -145,7 +135,6 @@ using UnitEmitterCacheHook =
     const char*,
     const SHA1&,
     folly::StringPiece::size_type,
-    HhvmDeclProvider* provider,
     // First parameter is whether ICE UEs are allowed. If not, a
     // nullptr will be returned for ICE UEs instead.
     const std::function<std::unique_ptr<UnitEmitter>(bool)>&
@@ -189,8 +178,7 @@ std::unique_ptr<UnitEmitter> compile_unit(
   bool forDebuggerEval,
   const RepoOptionsFlags& options,
   UnitEmitterAttributes,
-  CompileAbortMode mode,
-  hackc::DeclProvider* provider
+  CompileAbortMode mode
 );
 
 }

@@ -26,7 +26,6 @@
 #include "hphp/runtime/ext/decl/decl-extractor.h"
 #include "hphp/runtime/ext/extension.h"
 #include "hphp/runtime/ext/facts/thread-factory.h"
-#include "hphp/runtime/vm/decl-provider.h"
 #include "hphp/runtime/vm/native-data.h"
 #include "hphp/system/systemlib.h"
 #include "hphp/util/concurrent-lru-cache.h"

@@ -233,8 +233,7 @@ void compileWorker(
           false,     // forDebuggerEval
           repoFlags,
           attributes,
-          CompileAbortMode::OnlyICE,
-          nullptr    // decl provider
+          CompileAbortMode::OnlyICE
       );
     } catch (const std::exception& e) {
       Logger::FError("Compile error for {}: {}", entry.relativePath, e.what());

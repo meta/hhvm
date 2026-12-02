@@ -35,7 +35,6 @@
 #include "hphp/runtime/base/file-stream-wrapper.h"
 #include "hphp/runtime/base/stream-wrapper-registry.h"
 #include "hphp/runtime/base/unit-cache.h"
-#include "hphp/runtime/vm/decl-provider.h"
 #include "hphp/runtime/vm/hackc-translator.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit-gen-helpers.h"
@@ -72,7 +71,6 @@ std::unique_ptr<UnitEmitter> invokeLayer(
   const char* filename,
   const SHA1& sha1,
   folly::StringPiece::size_type fileLen,
-  HhvmDeclProvider* provider,
   const std::function<std::unique_ptr<UnitEmitter>(bool)>& hackc);
 
 // The dispatcher set as g_unit_emitter_cache_hook once any layer is registered.
@@ -81,10 +79,9 @@ std::unique_ptr<UnitEmitter> dispatchUnitEmitterCacheLayers(
   const char* filename,
   const SHA1& sha1,
   folly::StringPiece::size_type fileLen,
-  HhvmDeclProvider* provider,
   const std::function<std::unique_ptr<UnitEmitter>(bool)>& hackc) {
   if (s_cache_layers.empty()) return hackc(true);
-  return invokeLayer(0, filename, sha1, fileLen, provider, hackc);
+  return invokeLayer(0, filename, sha1, fileLen, hackc);
 }
 
 std::unique_ptr<UnitEmitter> invokeLayer(
@@ -92,16 +89,15 @@ std::unique_ptr<UnitEmitter> invokeLayer(
   const char* filename,
   const SHA1& sha1,
   folly::StringPiece::size_type fileLen,
-  HhvmDeclProvider* provider,
   const std::function<std::unique_ptr<UnitEmitter>(bool)>& hackc) {
   auto const n = s_cache_layers.size();
   assertx(depth < n);
   auto const& layer = s_cache_layers[depth];
   return layer.hook(
-    filename, sha1, fileLen, provider,
+    filename, sha1, fileLen,
     [&](bool wantsICE) -> std::unique_ptr<UnitEmitter> {
       if (depth + 1 >= n) return hackc(wantsICE);
-      return invokeLayer(depth + 1, filename, sha1, fileLen, provider, hackc);
+      return invokeLayer(depth + 1, filename, sha1, fileLen, hackc);
     }
   );
 }
@@ -182,11 +178,9 @@ CompilerResult hackc_compile(
   bool forDebuggerEval,
   bool& internal_error,
   const RepoOptionsFlags& options,
-  CompileAbortMode mode,
-  hackc::DeclProvider* provider
+  CompileAbortMode mode
 ) {
   hackc::NativeEnv native_env{
-    .decl_provider = reinterpret_cast<uint64_t>(provider),
     .filepath = filename,
     .parser_flags = hackc::ParserFlags {
     },
@@ -243,7 +237,6 @@ struct HackcUnitCompiler final : UnitCompiler {
 
   std::unique_ptr<UnitEmitter> compile(
     bool& cacheHit,
-    HhvmDeclProvider*,
     CompileAbortMode = CompileAbortMode::Never) override;
 
   const char* getName() const override { return "HackC"; }
@@ -276,7 +269,6 @@ struct CacheUnitCompiler final : UnitCompiler {
 
   std::unique_ptr<UnitEmitter> compile(
     bool& cacheHit,
-    HhvmDeclProvider*,
     CompileAbortMode = CompileAbortMode::Never) override;
 
   const char* getName() const override { return "Cache"; }
@@ -388,17 +380,6 @@ UnitCompiler::create(LazyUnitContentsLoader& loader,
   }
 }
 
-std::unique_ptr<UnitEmitter> UnitCompiler::compile(
-    bool& cacheHit,
-    CompileAbortMode mode) {
-  auto provider = HhvmDeclProvider::create(
-    m_map,
-    m_loader.options(),
-    m_loader.repoRoot()
-  );
-  return compile(cacheHit, provider.get(), mode);
-}
-
 std::unique_ptr<UnitEmitter> compile_unit(
   folly::StringPiece code,
   CodeSource codeSource,
@@ -409,12 +390,11 @@ std::unique_ptr<UnitEmitter> compile_unit(
   bool forDebuggerEval,
   const RepoOptionsFlags& options,
   UnitEmitterAttributes attributes,
-  CompileAbortMode mode,
-  hackc::DeclProvider* provider
+  CompileAbortMode mode
 ) {
   bool ice = false;
   auto res = hackc_compile(code, codeSource, filename, sha1, extension, isSystemLib,
-      forDebuggerEval, ice, options, mode, provider);
+      forDebuggerEval, ice, options, mode);
   auto unitEmitter = match<std::unique_ptr<UnitEmitter>>(res,
     [&] (std::unique_ptr<UnitEmitter>& ue) {
       applyUnitAttributes(*ue, attributes);
@@ -445,41 +425,33 @@ std::unique_ptr<UnitEmitter> compile_unit(
 
 std::unique_ptr<UnitEmitter> HackcUnitCompiler::compile(
     bool& cacheHit,
-    HhvmDeclProvider* provider,
     CompileAbortMode mode) {
   cacheHit = false;
-  auto unitEmitter = compile_unit(m_loader.contents(),
-                                  m_codeSource,
-                                  m_filename,
-                                  m_loader.sha1(),
-                                  m_extension,
-                                  m_isSystemLib,
-                                  m_forDebuggerEval,
-                                  m_loader.options(),
-                                  m_loader.unitEmitterAttributes(),
-                                  mode,
-                                  provider);
-  if (unitEmitter && provider) unitEmitter->m_deps = provider->getFlatDeps();
-  return unitEmitter;
+  return compile_unit(m_loader.contents(),
+                      m_codeSource,
+                      m_filename,
+                      m_loader.sha1(),
+                      m_extension,
+                      m_isSystemLib,
+                      m_forDebuggerEval,
+                      m_loader.options(),
+                      m_loader.unitEmitterAttributes(),
+                      mode);
 }
 
 std::unique_ptr<UnitEmitter>
-CacheUnitCompiler::compile(bool& cacheHit,
-                           HhvmDeclProvider* provider,
-                           CompileAbortMode mode) {
+CacheUnitCompiler::compile(bool& cacheHit, CompileAbortMode mode) {
   assertx(g_unit_emitter_cache_hook);
   cacheHit = true;
   return g_unit_emitter_cache_hook(
     m_filename,
     m_loader.sha1(),
     m_loader.fileLength(),
-    provider,
     [&] (bool wantsICE) {
       if (!m_fallback) m_fallback = m_makeFallback();
       assertx(m_fallback);
       return m_fallback->compile(
         cacheHit,
-        provider,
         wantsICE ? mode : CompileAbortMode::AllErrorsNull
       );
     }

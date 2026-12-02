@@ -546,8 +546,7 @@ Package::parseRun(const std::string& content,
         /* forDebuggerEval */ false,
         repoOptions,
         attributes,
-        mode,
-        nullptr
+        mode
       );
     } catch (const CompilerAbort& exn) {
       ParseMeta meta;

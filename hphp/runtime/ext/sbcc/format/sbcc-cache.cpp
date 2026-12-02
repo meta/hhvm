@@ -54,7 +54,6 @@ std::unique_ptr<UnitEmitter> sbccCacheHook(
     const char* filename,
     const SHA1& sha1,
     folly::StringPiece::size_type fileLength,
-    HhvmDeclProvider* provider,
     const std::function<std::unique_ptr<UnitEmitter>(bool)>& fallback) {
 
   // Guard: the layer is registered early (moduleLoad), but the reader may not
