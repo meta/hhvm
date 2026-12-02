@@ -13,6 +13,9 @@ include "thrift/annotation/thrift.thrift"
 @thrift.AllowLegacyMissingUris
 package;
 
+@cpp.Type{name = "uint32_t"}
+typedef i32 ui32
+
 @cpp.Type{name = "uint64_t"}
 typedef i64 ui64
 
@@ -97,6 +100,7 @@ enum TakeoverMountProtocol {
   UNKNOWN = 0,
   FUSE = 1,
   NFS = 2,
+  FSKIT = 3,
 }
 
 struct SerializedMountInfo {
@@ -120,6 +124,9 @@ struct SerializedMountInfo {
   6: SerializedInodeMap inodeMap;
 
   7: TakeoverMountProtocol mountProtocol = TakeoverMountProtocol.UNKNOWN;
+  // Set only for FSKIT mounts.
+  8: optional ui32 fskitRpcVersion;
+  9: optional ui64 fskitRpcFeatures;
 }
 
 enum FileDescriptorType {
