@@ -4351,7 +4351,11 @@ void in(ISS& env, const bc::FCallFuncD& op) {
   if (std::holds_alternative<Folded>(folded)) return;
 
   if (auto const func = rfunc.exactFunc()) {
-    if (optimize_builtin(env, func, op.fca)) return;
+    // Do not optimize_builtin() if we would fold if we were allowed to, just
+    // pass the constant to fcallKnownImpl().
+    if (!std::holds_alternative<TypedValue>(folded)) {
+      if (optimize_builtin(env, func, op.fca)) return;
+    }
   }
 
   fcallKnownImpl(
