@@ -389,7 +389,7 @@ set_target_properties(
 
 target_link_libraries(hack_rust_ffi_bridge PRIVATE Folly::folly hack_rust_ffi_bridge_rust_part)
 target_include_directories(hack_rust_ffi_bridge INTERFACE "${RUST_FFI_BUILD_ROOT}")
-target_include_directories(hack_rust_ffi_bridge PRIVATE "${RUST_FFI_CARGO_TARGET_DIR}/cxxbridge")
+target_include_directories(hack_rust_ffi_bridge PUBLIC "${RUST_FFI_CARGO_TARGET_DIR}/cxxbridge")
 
 if (NOT LZ4_FOUND)
   add_dependencies(hack_dune lz4)

@@ -31,8 +31,8 @@
 #include <fmt/core.h>
 #include <folly/portability/Dirent.h>
 #include <folly/portability/Unistd.h>
+#include <rust/cxx.h>
 
-#include "hphp/compiler/decl-provider.h"
 #include "hphp/compiler/option.h"
 #include "hphp/hack/src/hackc/ffi_bridge/compiler_ffi.rs.h"
 #include "hphp/hhvm/process-init.h"
@@ -395,11 +395,9 @@ size_t s_fileMetasIdx{0};
 // Construct parse metadata for the given unit-emitter
 UnitEmitterSerdeWrapper output(
   std::unique_ptr<UnitEmitter> ue,
-  std::unique_ptr<Package::DeclNames> missing,
   const StringData* filepath
 ) {
   Package::ParseMeta meta;
-  if (missing) meta.m_missing = std::move(*missing);
   if (!ue) {
     meta.m_filepath = filepath;
     s_parseMetas.emplace_back(std::move(meta));
@@ -490,8 +488,7 @@ Package::ParseMetaVec Package::parseFini() {
 
 UnitEmitterSerdeWrapper
 Package::parseRun(const std::string& content,
-                  const RepoOptionsFlags& repoOptions,
-                  const std::vector<UnitDecls>& decls) {
+                  const RepoOptionsFlags& repoOptions) {
   if (s_fileMetasIdx >= s_fileMetas.size()) {
     throw Error{
       fmt::format("Encountered {} inputs, but only {} file metas",
@@ -521,11 +518,10 @@ Package::parseRun(const std::string& content,
         if (!ue) {
           // If the symlink contains no EntryPoint we don't do
           // anything but it is still success
-          return output(nullptr, nullptr, makeStaticString(fileName));
+          return output(nullptr, makeStaticString(fileName));
         }
       }
-      // Assembling hhas never emits DeclNames.
-      return output(std::move(ue), nullptr, nullptr);
+      return output(std::move(ue), nullptr);
     }
 
     SHA1 mangled_sha1{
@@ -539,7 +535,6 @@ Package::parseRun(const std::string& content,
       CompileAbortMode::OnlyICE;
 
     std::unique_ptr<UnitEmitter> ue;
-    BatchDeclProvider provider(decls);
     try {
       ue = compile_unit(
         content,
@@ -552,7 +547,7 @@ Package::parseRun(const std::string& content,
         repoOptions,
         attributes,
         mode,
-        Cfg::Eval::EnableDecl ? &provider : nullptr
+        nullptr
       );
     } catch (const CompilerAbort& exn) {
       ParseMeta meta;
@@ -570,12 +565,10 @@ Package::parseRun(const std::string& content,
         if (!ue) {
           // If the symlink contains no EntryPoint we don't do anything but it
           // is still success
-          return output(nullptr, nullptr, makeStaticString(fileName));
+          return output(nullptr, makeStaticString(fileName));
         }
       }
-      provider.finish();
-      auto missing = std::make_unique<DeclNames>(std::move(provider.m_missing));
-      return output(std::move(ue), std::move(missing), nullptr);
+      return output(std::move(ue), nullptr);
     } else {
       throw Error{
         fmt::format("Unable to compile: {}", fileName)
@@ -772,8 +765,7 @@ void Package::groupFiles(Groups& groups, FileAndSizeVec files) {
 // Parse all of the files in the given group
 coro::Task<void> Package::parseGroups(
   Groups groups,
-  const ParseCallback& callback,
-  const UnitIndex& index
+  const ParseCallback& callback
 ) {
   if (groups.empty()) co_return;
 
@@ -782,7 +774,7 @@ coro::Task<void> Package::parseGroups(
   std::vector<coro::TaskWithExecutor<void>> tasks;
   for (auto& group : groups) {
     tasks.emplace_back(
-      co_withExecutor(m_executor.sticky(), parseGroup(std::move(group), callback, index))
+      co_withExecutor(m_executor.sticky(), parseGroup(std::move(group), callback))
     );
   }
 
@@ -848,19 +840,18 @@ Package::groupAll(std::set<std::string>& directories,
 }
 
 coro::Task<void>
-Package::parseAll(const ParseCallback& callback, const UnitIndex& index) {
+Package::parseAll(const ParseCallback& callback) {
   // Find the initial set of groups.
   auto groups = co_await groupAll(m_directories, true, false);
 
   // Parse all input files and autoload-eligible files
   Timer timer{Timer::WallTime, "parsing files"};
-  co_await parseGroups(std::move(groups), callback, index);
+  co_await parseGroups(std::move(groups), callback);
   m_inputMicros = std::chrono::microseconds{timer.getMicroSeconds()};
   co_return;
 }
 
-coro::Task<bool> Package::parse(const UnitIndex& index,
-                                const ParseCallback& callback) {
+coro::Task<bool> Package::parse(const ParseCallback& callback) {
   assertx(callback);
 
   Logger::FInfo(
@@ -869,7 +860,7 @@ coro::Task<bool> Package::parse(const UnitIndex& index,
     m_client.implName()
   );
 
-  co_await co_withExecutor(m_executor.sticky(), parseAll(callback, index));
+  co_await co_withExecutor(m_executor.sticky(), parseAll(callback));
   co_return !m_failed.load();
 }
 
@@ -995,8 +986,7 @@ coro::Task<void> Package::prepareInputs(
 // WPI::Key/Values obtained.
 coro::Task<void> Package::parseGroup(
     Group group,
-    const ParseCallback& callback,
-    const UnitIndex& index
+    const ParseCallback& callback
 ) {
   using namespace folly::gen;
 
@@ -1042,42 +1032,17 @@ coro::Task<void> Package::parseGroup(
       std::vector<FileData> fds;
       fds.reserve(workItems);
       for (size_t i = 0; i < workItems; i++) {
-        fds.emplace_back(FileData {
-            fileRefs[i],
-            optionsRefs[i],
-            {} // Start with no decls
-        });
+        fds.emplace_back(FileData{fileRefs[i], optionsRefs[i]});
       }
       try {
-        // When Eval.EnableDecl==true, parse jobs may return a list of
-        // missing decl symbols. If any exist in UnitIndex, callback()
-        // will return a nonempty ParseMetaVec, expecting a retry with
-        // additional decls available from other files.
-        // Retry until we successfully parse bytecode without requesting
-        // any new decls.
-        for (size_t attempts = 1;; ++attempts) {
-          assertx(!metas.empty());
-          Client::ExecMetadata metadata{
-            .optimistic = optimistic,
-            .job_key = fmt::format(
-              "parse {} {}",
-              attempts,
-              metas[0].m_filename
-            )
-          };
-
-          auto parseMetas = co_await callback(
-            *configRef, metasRef, fds, metadata
-          );
-          if (parseMetas.empty()) {
-            m_total += workItems;
-            co_return;
-          }
-          always_assert(parseMetas.size() == workItems);
-          // At least one item in the group needed additional decls.
-          // Update its FileData with additional Ref<UnitDecls>.
-          resolveDecls(index, metas, parseMetas, fds, attempts);
-        }
+        assertx(!metas.empty());
+        Client::ExecMetadata metadata{
+          .optimistic = optimistic,
+          .job_key = fmt::format("parse {}", metas[0].m_filename)
+        };
+        co_await callback(*configRef, metasRef, std::move(fds), metadata);
+        m_total += workItems;
+        co_return;
       } catch (const extern_worker::WorkerError&) {
         throw;
       } catch (const extern_worker::Error&) {
@@ -1109,47 +1074,6 @@ coro::Task<void> Package::parseGroup(
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-
-void Package::resolveDecls(
-  const UnitIndex& index,
-  const FileMetaVec& metas,
-  const std::vector<ParseMeta>& parseMetas,
-  std::vector<FileData>& fileDatas,
-  size_t attempts
-) {
-  DEBUG_ONLY bool discovered = false;
-  for (size_t i = 0, n = parseMetas.size(); i < n; i++) {
-    auto& decls = std::get<2>(fileDatas[i]);
-    auto origSize = decls.size();
-    auto resolve = [&](auto const& names, auto const& table) {
-      for (auto& name : names) {
-        auto it = table.find(name);
-        if (it != table.end()) {
-          decls.emplace_back(it->second->declsRef);
-        }
-      }
-    };
-    auto const& missing = parseMetas[i].m_missing;
-    resolve(missing.types, index.types);
-    resolve(missing.funcs, index.funcs);
-    resolve(missing.constants, index.constants);
-    resolve(missing.modules, index.modules);
-
-    // Remove dups
-    std::sort(decls.begin(), decls.end());
-    auto it = std::unique(decls.begin(), decls.end());
-    decls.erase(it, decls.end());
-
-    discovered |= decls.size() > origSize;
-    if ((decls.size() > origSize && attempts > 1) || decls.size() > 100) {
-      Logger::FVerbose("retry after attempts={} decls={} {}",
-                    attempts, decls.size(), metas[i].m_filename);
-    }
-  }
-  // If no new decls were discovered in any group item,
-  // we would retry forever. Abort instead.
-  assertx(discovered);
-}
 
 void Package::resolveOnDemand(OndemandInfo& out,
                               const StringData* fromFile,
@@ -1200,7 +1124,7 @@ void Package::resolveOnDemand(OndemandInfo& out,
       auto const s = makeStaticString(sym);
       auto const it = sym_to_file.find(s);
       if (it == sym_to_file.end()) continue;
-      onPath(it->second->rpath, s);
+      onPath(*it->second, s);
     }
   };
 
@@ -1230,7 +1154,7 @@ void Package::resolveOnDemand(OndemandInfo& out,
 ///////////////////////////////////////////////////////////////////////////////
 
 namespace {
-// Extern-worker job for computing decls and autoload-index from source files.
+// Extern-worker job for computing the autoload-index from source files.
 struct IndexJob {
   static std::string name() { return "hphpc-index"; }
 
@@ -1243,7 +1167,9 @@ struct IndexJob {
     return Package::indexFini();
   }
 
-  static Package::UnitDecls run(
+  // The IndexMetas are returned together from fini(). run() must
+  // return something, so it returns an empty list of refs.
+  static Variadic<std::string> run(
       const std::string& content,
       const RepoOptionsFlags& repoOptions
   );
@@ -1259,11 +1185,9 @@ Package::IndexMetaVec Package::indexFini() {
   return std::move(s_indexMetas);
 }
 
-// Index one source file:
-// 1. compute decls
-// 2. use facts from decls to compute IndexMeta (decl names in each file)
-// 3. save serialized decls in UnitDecls as job output
-Package::UnitDecls IndexJob::run(
+// Index one source file: parse its decls and record the names of the
+// symbols it defines in an IndexMeta.
+Variadic<std::string> IndexJob::run(
     const std::string& content,
     const RepoOptionsFlags& repoOptions
 ) {
@@ -1280,7 +1204,7 @@ Package::UnitDecls IndexJob::run(
     Package::IndexMeta summary;
     summary.error = message;
     s_indexMetas.emplace_back(std::move(summary));
-    return Package::UnitDecls{};
+    return Variadic<std::string>{};
   };
 
   if (meta.m_targetPath) {
@@ -1297,28 +1221,24 @@ Package::UnitDecls IndexJob::run(
 
   hackc::DeclParserConfig decl_config;
   repoOptions.initDeclConfig(decl_config);
-  auto decls = hackc::direct_decl_parse_and_serialize(
-      decl_config,
-      fileName,
-      {(const uint8_t*)content.data(), content.size()}
-  );
-  if (decls.has_errors) {
-    return bail("decl parser error");
-  }
+  std::string declError;
+  auto const decls = [&] () -> Optional<rust::Box<hackc::DeclsHolder>> {
+    try {
+      return hackc::parse_decls(
+        decl_config,
+        fileName,
+        {(const uint8_t*)content.data(), content.size()}
+      );
+    } catch (const rust::Error& e) {
+      declError = fmt::format("decl parser error: {}", e.what());
+      return std::nullopt;
+    }
+  }();
+  if (!decls) return bail(declError.c_str());
 
-  // Get Facts from Decls, then populate IndexMeta.
-  auto symbols = hackc::decls_to_symbols(*decls.decls);
-  auto summary = summary_of_symbols(symbols);
-  s_indexMetas.emplace_back(summary);
-  if (!Cfg::Eval::EnableDecl) {
-    // If decl-directed bytecode is disabled, parseRun() will not need
-    // these decls, so don't bother storing them.
-    return Package::UnitDecls{};
-  }
-  return Package::UnitDecls{
-    std::move(summary),
-    std::string{decls.serialized.begin(), decls.serialized.end()}
-  };
+  auto const symbols = hackc::decls_to_symbols(**decls);
+  s_indexMetas.emplace_back(summary_of_symbols(symbols));
+  return {};
 }
 
 coro::Task<bool> Package::index(const IndexCallback& callback) {
@@ -1335,13 +1255,8 @@ coro::Task<bool> Package::index(const IndexCallback& callback) {
 }
 
 coro::Task<void> Package::indexAll(const IndexCallback& callback) {
-  // If EnableDecl==true, all source files should be included in the
-  // index, not just ondemand-eligible files.
-  auto const filterFiles = !Cfg::Eval::EnableDecl;
-  auto const filterDirs = false;
-
   // Compute the groups to index
-  auto groups = co_await groupAll(m_directories, filterFiles, filterDirs);
+  auto groups = co_await groupAll(m_directories, true, false);
   Logger::FInfo("indexing {} groups", groups.size());
 
   // Index all files
@@ -1409,7 +1324,7 @@ coro::Task<void> Package::indexGroup(const IndexCallback& callback,
       Ref<RepoOptionsFlags>
     >;
 
-    auto [declsRefs, summariesRef] = co_await coro::co_invoke(
+    auto [_, summariesRef] = co_await coro::co_invoke(
       [&] () -> coro::Task<ExecT> {
         // Try optimistic mode first. We won't actually store
         // anything, just generate the Refs. If something isn't
@@ -1453,10 +1368,8 @@ coro::Task<void> Package::indexGroup(const IndexCallback& callback,
       }
     );
 
-    // Load the summaries but leave decls in external storage
     auto summaries = co_await m_client.load(summariesRef);
     assertx(metas.size() == workItems);
-    assertx(declsRefs.size() == workItems);
     always_assert(summaries.size() == workItems);
     m_total += workItems;
 
@@ -1464,13 +1377,8 @@ coro::Task<void> Package::indexGroup(const IndexCallback& callback,
     for (size_t i = 0; i < workItems; ++i) {
       auto& meta = metas[i];
       auto& summary = summaries[i];
-      auto& declsRef = declsRefs[i];
       if (summary.error.empty()) {
-        callback(
-            std::move(meta.m_filename),
-            std::move(summary),
-            std::move(declsRef)
-        );
+        callback(std::move(meta.m_filename), std::move(summary));
       } else {
         // Could not parse decls in this file. Compiler may fail, or produce
         // a unit that fatals when run.
@@ -1501,28 +1409,6 @@ coro::Task<void> Package::indexGroup(const IndexCallback& callback,
     m_failed.store(true);
   }
   co_return;
-}
-
-///////////////////////////////////////////////////////////////////////////////
-
-bool UnitIndex::containsAnyMissing(
-  const Package::ParseMetaVec& parseMetas
-) const {
-  auto any = [&](auto const& names, auto const& map) -> bool {
-    for (auto name : names) {
-      if (map.find(name) != map.end()) return true;
-    }
-    return false;
-  };
-  for (auto const& p : parseMetas) {
-    if (any(p.m_missing.types, types) ||
-        any(p.m_missing.funcs, funcs) ||
-        any(p.m_missing.constants, constants) ||
-        any(p.m_missing.modules, modules)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

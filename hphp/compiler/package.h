@@ -243,9 +243,6 @@ struct Package {
   // drive on-demand parsing as well as toplevel decl names (from UEs)
   // for use later by HHBBC's whole-program Index.
   struct ParseMeta {
-    // Unresolved symbols required by hackc before bytecode generation.
-    DeclNames m_missing;
-
     // Unresolved symbols needed by the Unit at runtime but not before
     // bytecode generation. Used to find new files for parse on-demand.
     SymbolRefs m_symbol_refs;
@@ -286,8 +283,7 @@ struct Package {
     const StringData* m_module_use{nullptr};
 
     template <typename SerDe> void serde(SerDe& sd) {
-      sd(m_missing)
-        (m_symbol_refs)
+      sd(m_symbol_refs)
         (m_abort)
         (m_definitions)
         (m_filepath)
@@ -297,21 +293,7 @@ struct Package {
     }
   };
 
-  // Serialized decls for a single file, along with the IndexMeta
-  // enumerating the symbols defined in the file.
-  struct UnitDecls {
-    DeclNames symbols;
-    std::string decls;
-
-    template <typename SerDe> void serde(SerDe& sd) {
-      sd(symbols)
-        (decls);
-    }
-  };
-
-  using IndexCallback = std::function<
-    void(std::string, IndexMeta, extern_worker::Ref<UnitDecls>)
-  >;
+  using IndexCallback = std::function<void(std::string, IndexMeta)>;
   using IndexMetaVec = std::vector<IndexMeta>;
 
   folly::coro::Task<bool> index(const IndexCallback&);
@@ -320,17 +302,16 @@ struct Package {
   using FileMetaVec = std::vector<FileMeta>;
   using ParseMetaVec = std::vector<ParseMeta>;
   using FileData = std::tuple<extern_worker::Ref<std::string>,
-                              extern_worker::Ref<RepoOptionsFlags>,
-                              std::vector<extern_worker::Ref<UnitDecls>>>;
+                              extern_worker::Ref<RepoOptionsFlags>>;
 
-  using ParseCallback = std::function<folly::coro::Task<ParseMetaVec>(
+  using ParseCallback = std::function<folly::coro::Task<void>(
     const extern_worker::Ref<Config>&,
     extern_worker::Ref<FileMetaVec>,
     std::vector<FileData>,
     extern_worker::Client::ExecMetadata
   )>;
 
-  folly::coro::Task<bool> parse(const UnitIndex&, const ParseCallback&);
+  folly::coro::Task<bool> parse(const ParseCallback&);
 
   // These are meant to be called from extern-worker Jobs to perform
   // the actual parsing.
@@ -338,8 +319,7 @@ struct Package {
   static IndexMetaVec indexFini();
   static ParseMetaVec parseFini();
   static UnitEmitterSerdeWrapper parseRun(const std::string&,
-                                          const RepoOptionsFlags&,
-                                          const std::vector<UnitDecls>&);
+                                          const RepoOptionsFlags&);
 
   using LocalCallback = std::function<folly::coro::Task<void>(UEVec)>;
   using ParseMetaItemsToSkipSet = hphp_fast_set<size_t>;
@@ -407,12 +387,9 @@ private:
   folly::coro::Task<void> indexGroups(const IndexCallback&, Groups);
   folly::coro::Task<void> indexGroup(const IndexCallback&, Group);
 
-  folly::coro::Task<void> parseAll(const ParseCallback&, const UnitIndex&);
-  folly::coro::Task<void> parseGroups(Groups, const ParseCallback&, const UnitIndex&);
-  folly::coro::Task<void> parseGroup(Group, const ParseCallback&, const UnitIndex&);
-
-  void resolveDecls(const UnitIndex&, const FileMetaVec&,
-      const std::vector<ParseMeta>&, std::vector<FileData>&, size_t attempts);
+  folly::coro::Task<void> parseAll(const ParseCallback&);
+  folly::coro::Task<void> parseGroups(Groups, const ParseCallback&);
+  folly::coro::Task<void> parseGroup(Group, const ParseCallback&);
 
   void logBuildInfo(std::vector<SymbolRefEdge>&, std::vector<FileInBuildInfo>&,
                     const Package::EmitInfo&, bool, bool);
@@ -459,37 +436,21 @@ private:
   extern_worker::RefCache<SHA1, RepoOptionsFlags> m_repoOptions;
 };
 
+// Maps each symbol to the relative path of the source file defining it.
 struct UnitIndex final {
-  struct Locations {
-    Locations(std::string rpath,
-              extern_worker::Ref<Package::UnitDecls> ref)
-      : rpath(std::move(rpath)), declsRef(std::move(ref))
-    {}
-
-    // Relative path to source file in local filesystem
-    std::string rpath;
-
-    // handle to serialized decls in extern blob store
-    extern_worker::Ref<Package::UnitDecls> declsRef;
-  };
+  using Path = std::shared_ptr<const std::string>;
 
   using TMap = folly_concurrent_hash_map_simd<
-    const StringData*, std::shared_ptr<Locations>,
+    const StringData*, Path,
     string_data_hash,
     string_data_tsame
   >;
   using FMap = folly_concurrent_hash_map_simd<
-    const StringData*, std::shared_ptr<Locations>,
+    const StringData*, Path,
     string_data_hash,
     string_data_fsame
   >;
-  using Map = folly_concurrent_hash_map_simd<
-    const StringData*, std::shared_ptr<Locations>
-  >;
-
-  // Returns true if any ParseMeta in parseMetas references a missing
-  // symbol that is present in this index.
-  bool containsAnyMissing(const Package::ParseMetaVec& parseMetas) const;
+  using Map = folly_concurrent_hash_map_simd<const StringData*, Path>;
 
   TMap types;
   FMap funcs;

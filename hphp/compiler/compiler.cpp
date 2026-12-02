@@ -34,7 +34,6 @@
 #include "hphp/runtime/base/variable-serializer.h"
 #include "hphp/runtime/version.h"
 
-#include "hphp/runtime/vm/builtin-symbol-map.h"
 #include "hphp/runtime/vm/disas.h"
 #include "hphp/runtime/vm/preclass-emitter.h"
 #include "hphp/runtime/vm/repo-autoload-map-builder.h"
@@ -945,38 +944,6 @@ void logPhaseStats(const std::string& phase, const Package& package,
   stats.logSample(phase, sample);
 }
 
-namespace {
-  // Upload all builtin decls, and pass their IndexMeta summary and
-  // Ref<UnitDecls> to callback() to include in the overall UnitIndex. This
-  // makes systemlib decls visible to files being compiled as part of the
-  // full repo build, but does not make repo decls available to systemlib.
-  coro::Task<bool> indexBuiltinSymbolDecls(
-    const Package::IndexCallback& callback,
-    TicketExecutor& executor,
-    extern_worker::Client& client
-  ) {
-    std::vector<coro::TaskWithExecutor<void>> tasks;
-    auto const declCallback = [&](auto const* d) -> coro::Task<void> {
-      auto const symbols = hackc::decls_to_symbols(*d->decls);
-      auto summary = summary_of_symbols(symbols);
-      callback(
-        "",
-        summary,
-        co_await client.store(Package::UnitDecls{
-          summary,
-          std::string{d->serialized.begin(), d->serialized.end()}
-        })
-      );
-      co_return;
-    };
-    for (auto const& d: Native::getAllBuiltinDecls()) {
-      tasks.emplace_back(co_withExecutor(executor.sticky(), declCallback(d)));
-    }
-    co_await coro::collectAllRange(std::move(tasks));
-    co_return true;
-  }
-}
-
 // Compute a UnitIndex by parsing decls for all autoload-eligible files.
 // If no Autoload.Query is specified by RepoOptions, this just indexes
 // the input files.
@@ -987,20 +954,14 @@ std::unique_ptr<UnitIndex> computeIndex(
     extern_worker::Client& client
 ) {
   auto index = std::make_unique<UnitIndex>();
-  auto const indexUnit = [&] (
-      std::string&& rpath,
-      Package::IndexMeta&& meta,
-      Ref<Package::UnitDecls>&& declsRef
-  ) {
-    auto locations = std::make_shared<UnitIndex::Locations>(
-        std::move(rpath), std::move(declsRef)
-    );
+  auto const indexUnit = [&] (std::string&& rpath, Package::IndexMeta&& meta) {
+    auto const path = std::make_shared<const std::string>(std::move(rpath));
     auto insert = [&](auto const& names, auto& map, const char* kind) {
       for (auto name : names) {
-        auto const ret = map.emplace(name, locations);
+        auto const ret = map.emplace(name, path);
         if (!ret.second) {
           Logger::FWarning("Duplicate {} {} in {} and {}",
-              kind, name->data(), ret.first->first->data(), locations->rpath
+              kind, name->data(), *ret.first->second, *path
           );
         }
       }
@@ -1030,23 +991,7 @@ std::unique_ptr<UnitIndex> computeIndex(
       if (!addInputsToPackage(indexPackage, po)) return nullptr;
     }
   }
-  // Here, we are doing the following in parallel:
-  // * Indexing the build package
-  // * Indexing builtin decls to be used by decl driven bytecode compilation
-  // If DDB is not enabled, we will return early from the second task.
-  auto const [indexingRepoOK, indexingSystemlibDeclsOK] =
-    coro::blockingWait(coro::collectAll(
-      indexPackage.index(indexUnit),
-      coro::co_invoke([&]() -> coro::Task<bool> {
-        if (Cfg::Eval::EnableDecl) {
-          co_return co_await
-            indexBuiltinSymbolDecls(indexUnit, executor, client);
-        }
-        co_return true;
-      })
-    ));
-
-  if (!indexingRepoOK || !indexingSystemlibDeclsOK) return nullptr;
+  if (!coro::blockingWait(indexPackage.index(indexUnit))) return nullptr;
 
   logPhaseStats("index", indexPackage, client, sample,
                 indexTimer.getMicroSeconds());
@@ -1077,9 +1022,8 @@ struct ParseJob {
   }
 
   static UnitEmitterSerdeWrapper run(const std::string& contents,
-                                     const RepoOptionsFlags& flags,
-                                     Variadic<Package::UnitDecls> decls) {
-    return Package::parseRun(contents, flags, std::move(decls.vals));
+                                     const RepoOptionsFlags& flags) {
+    return Package::parseRun(contents, flags);
   }
 };
 
@@ -1103,9 +1047,8 @@ struct ParseForHHBBCJob {
   }
 
   static Variadic<WPI::Value> run(const std::string& contents,
-                                  const RepoOptionsFlags& flags,
-                                  Variadic<Package::UnitDecls> decls) {
-    auto wrapper = Package::parseRun(contents, flags, std::move(decls.vals));
+                                  const RepoOptionsFlags& flags) {
+    auto wrapper = Package::parseRun(contents, flags);
     if (!wrapper.m_ue) return {};
 
     std::vector<WPI::Value> values;
@@ -1210,13 +1153,6 @@ bool process(CompilerOptions &po) {
   }
   if (enableUnitEmitterReuse && Cfg::Eval::UseHHBBC) {
     Logger::Error("UnitEmitter-reusable repo builds do not support HHBBC");
-    return false;
-  }
-  if (enableUnitEmitterReuse && Cfg::Eval::EnableDecl) {
-    Logger::Error(
-      "UnitEmitter-reusable repo builds do not support declaration-driven "
-      "bytecode"
-    );
     return false;
   }
   if (incrementalRepo && Option::ForceEnableSymbolRefs) {
@@ -1540,7 +1476,7 @@ bool process(CompilerOptions &po) {
                                     Ref<Package::FileMetaVec> fileMetas,
                                     std::vector<Package::FileData> files,
                                     Client::ExecMetadata metadata)
-    -> coro::Task<Package::ParseMetaVec> {
+    -> coro::Task<void> {
     if (Cfg::Eval::UseHHBBC) {
       // Run the HHBBC parse job, which produces WholeProgramInput
       // key/values.
@@ -1561,18 +1497,11 @@ bool process(CompilerOptions &po) {
       // are kept as Refs.
       auto [parseMetas, inputKeys] = co_await client->load(std::move(metaRefs));
 
-      // Stop now if the index contains any missing decls.
-      // parseRun() will retry this job with additional inputs.
-      if (index->containsAnyMissing(parseMetas)) {
-        co_return parseMetas;
-      }
-
       always_assert(parseMetas.size() == inputValueRefs.size());
       auto const numKeys = inputKeys.size();
       size_t keyIdx = 0;
       for (size_t i = 0, n = parseMetas.size(); i < n; i++) {
         auto& p = parseMetas[i];
-        p.m_missing = Package::DeclNames{}; // done with this list now.
         if (!p.m_filepath) continue;
         auto& valueRefs = inputValueRefs[i];
         auto filename = p.m_filepath->toCppString();
@@ -1587,9 +1516,7 @@ bool process(CompilerOptions &po) {
         }
         parsedFiles->emplace(filename, std::move(pf));
       }
-
-      // Indicate we're done by returning an empty vec.
-      co_return Package::ParseMetaVec{};
+      co_return;
     }
 
     // Otherwise, do a "normal" (non-HHBBC parse job), load the
@@ -1604,16 +1531,9 @@ bool process(CompilerOptions &po) {
 
     auto parseMetas = co_await client->load(std::move(metaRefs));
 
-    // Stop now if the index contains any missing decls.
-    // parseRun() will retry this job with additional inputs.
-    if (index->containsAnyMissing(parseMetas)) {
-      co_return parseMetas;
-    }
-
     always_assert(parseMetas.size() == ueRefs.size());
     for (size_t i = 0, n = parseMetas.size(); i < n; i++) {
       auto& p = parseMetas[i];
-      p.m_missing = Package::DeclNames{}; // done with this list now.
       if (!p.m_filepath) continue;
       auto filename = p.m_filepath->toCppString();
       auto pf = std::make_unique<ParsedFile>(
@@ -1621,9 +1541,6 @@ bool process(CompilerOptions &po) {
       );
       parsedFiles->emplace(filename, std::move(pf));
     }
-
-    // Indicate we're done by returning an empty vec.
-    co_return Package::ParseMetaVec{};
   };
 
   // Emit a group of files that were parsed remotely
@@ -1803,8 +1720,7 @@ bool process(CompilerOptions &po) {
       }
     }
 
-    if (!coro::blockingWait(parsePackage->parse(*index,
-                                                parseRemoteUnit))) {
+    if (!coro::blockingWait(parsePackage->parse(parseRemoteUnit))) {
       return false;
     }
 
