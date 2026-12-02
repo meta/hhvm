@@ -16,9 +16,7 @@
 
 #include "hphp/runtime/vm/runtime-compiler.h"
 
-#include "hphp/runtime/base/autoload-handler.h"
 #include "hphp/runtime/base/program-functions.h"
-#include "hphp/runtime/base/repo-autoload-map.h"
 #include "hphp/runtime/base/request-info.h"
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
@@ -67,7 +65,6 @@ std::unique_ptr<UnitEmitter> parse(LazyUnitContentsLoader& loader,
                                    CodeSource codeSource,
                                    const char* filename,
                                    const Extension* extension,
-                                   AutoloadMap* map,
                                    bool isSystemLib,
                                    bool forDebuggerEval) {
   if (!filename) filename = "";
@@ -121,7 +118,6 @@ std::unique_ptr<UnitEmitter> parse(LazyUnitContentsLoader& loader,
       codeSource,
       filename,
       extension,
-      map,
       isSystemLib,
       forDebuggerEval
     );
@@ -182,15 +178,13 @@ void dump_compiled_units(const std::string& path) {
 Unit* compile_file(LazyUnitContentsLoader& loader,
                    CodeSource codeSource,
                    const char* filename,
-                   const Extension* extension,
-                   AutoloadMap* map) {
+                   const Extension* extension) {
   assertx(!filename || filename[0] != '/' || filename[1] != ':');
   return parse(
     loader,
     codeSource,
     filename,
     extension,
-    map,
     false,
     false
   )->create().release();
@@ -200,7 +194,6 @@ Unit* compile_string(folly::StringPiece s,
                      CodeSource codeSource,
                      const char* fname,
                      const Extension* extension,
-                     AutoloadMap* map,
                      const RepoOptions& options,
                      bool isSystemLib,
                      bool forDebuggerEval) {
@@ -213,15 +206,12 @@ Unit* compile_string(folly::StringPiece s,
   auto const sha1 = SHA1{mangleUnitSha1(
     string_sha1(s), name, options.flags(), attributes
   )};
-  LazyUnitContentsLoader loader{
-    sha1, s, options.flags(), options.dir(), attributes
-  };
+  LazyUnitContentsLoader loader{sha1, s, options.flags(), attributes};
   return parse(
     loader,
     codeSource,
     fname,
     extension,
-    map,
     isSystemLib,
     forDebuggerEval
   )->create().release();
@@ -274,19 +264,13 @@ std::unique_ptr<UnitEmitter> compile_systemlib_string_to_ue(
     sha1,
     {s, sz},
     defaults.flags(),
-    defaults.dir(),
     attributes
   };
-  // We provide the empty autoload map here: there are no symbols that are going
-  // to be provided outside of systemlib itself. The created decl provider will
-  // hook into `s_builtin_symbols` to provide the relevant decls.
-  RepoAutoloadMap empty_map({}, {}, {}, {}, {});
   auto ue = parse(
     loader,
     CodeSource::Systemlib,
     fname,
     extension,
-    Cfg::Eval::EnableDecl ? &empty_map : nullptr,
     true,
     false
   );
@@ -298,20 +282,11 @@ std::unique_ptr<UnitEmitter> compile_systemlib_string_to_ue(
 Unit* compile_debugger_string(
   folly::StringPiece s, const RepoOptions& options
 ) {
-  auto const map = [] () -> AutoloadMap* {
-    if (!AutoloadHandler::s_instance) {
-      // It is not safe to autoinit AutoloadHandler outside a normal request.
-      return nullptr;
-    }
-    return AutoloadHandler::s_instance->getAutoloadMap();
-  }();
-
   return compile_string(
     s,
     CodeSource::Debugger,
     nullptr,
     nullptr,
-    map,
     options,
     false,
     true

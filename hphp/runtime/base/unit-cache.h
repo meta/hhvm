@@ -41,7 +41,6 @@ struct OptString;
 struct StringData;
 struct RepoOptions;
 struct RepoUnitInfo;
-struct AutoloadMap;
 
 namespace Native {
 struct FuncTable;
@@ -211,8 +210,7 @@ void prefetchUnit(StringData* path,
  */
 void unitCacheSetSync();
 void unitCacheClearSync();
-void unitCacheSyncRepo(AutoloadMap* map,
-                       std::filesystem::path& root,
+void unitCacheSyncRepo(std::filesystem::path& root,
                        std::vector<Facts::PathAndOptionalHash>& changed,
                        std::vector<std::filesystem::path>& deleted);
 
@@ -259,7 +257,6 @@ struct LazyUnitContentsLoader {
   LazyUnitContentsLoader(SHA1 sha,
                          folly::StringPiece contents,
                          const RepoOptionsFlags& options,
-                         std::filesystem::path repoRoot,
                          UnitEmitterAttributes);
 
   LazyUnitContentsLoader(const LazyUnitContentsLoader&) = delete;
@@ -273,8 +270,6 @@ struct LazyUnitContentsLoader {
     return m_unitEmitterAttributes;
   }
   size_t fileLength() const { return m_file_length; }
-
-  const std::filesystem::path& repoRoot() const { return m_repo; }
 
   // Did we actually perform the load?
   bool didLoad() const { return m_loaded; }
@@ -309,8 +304,6 @@ private:
   SHA1 m_hash;
   SHA1 m_file_hash;
   size_t m_file_length;
-
-  std::filesystem::path m_repo;
 
   // Points to either m_contents (if loaded from file), or some
   // external string (if provided in ctor).

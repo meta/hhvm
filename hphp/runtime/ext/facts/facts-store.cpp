@@ -1270,7 +1270,7 @@ struct FactsStoreImpl final
         : getIncrementalDelta(std::move(delta));
 
     if (Cfg::Eval::AutoloadEagerSyncUnitCache) {
-      unitCacheSyncRepo(this, m_root, alteredPathsAndHashes, deletedPaths);
+      unitCacheSyncRepo(m_root, alteredPathsAndHashes, deletedPaths);
     }
 
     // An empty result can still advance the clock past files excluded by the

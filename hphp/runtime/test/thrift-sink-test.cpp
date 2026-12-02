@@ -368,7 +368,7 @@ struct ThriftSinkSchedulerTest : ThriftSinkTest {
 
   void setupFunctions() {
     unit = compile_string(kHelpers, CodeSource::User,
-      "/tmp/hhvm-thrift-sink-scheduler.php", nullptr, nullptr,
+      "/tmp/hhvm-thrift-sink-scheduler.php", nullptr,
       RepoOptions::defaults());
     ASSERT_TRUE(unit);
     unit->merge();

@@ -2004,15 +2004,9 @@ static int execute_program_impl(int argc, char** argv) {
       Cfg::Eval::VerifyOnly = true;
     }
 
-    LazyUnitContentsLoader loader{
-      sha1,
-      str,
-      defaults.flags(),
-      defaults.dir(),
-      attributes
-    };
+    LazyUnitContentsLoader loader{sha1, str, defaults.flags(), attributes};
     auto compiled =
-      compile_file(loader, CodeSource::User, file.c_str(), nullptr, nullptr);
+      compile_file(loader, CodeSource::User, file.c_str(), nullptr);
 
     if (po.mode == ExecutionMode::VERIFY) {
       return 0;
@@ -2230,15 +2224,9 @@ static int execute_program_impl(int argc, char** argv) {
       // if we're just going to lint (and they might be expensive).
       g_unit_emitter_cache_hook = nullptr;
 
-      LazyUnitContentsLoader loader{
-        sha1,
-        str,
-        repoOptions.flags(),
-        repoOptions.dir(),
-        attributes
-      };
+      LazyUnitContentsLoader loader{sha1, str, repoOptions.flags(), attributes};
       auto const unit =
-        compile_file(loader, CodeSource::User, file.c_str(), nullptr, nullptr);
+        compile_file(loader, CodeSource::User, file.c_str(), nullptr);
       if (!unit) {
         std::cerr << "Unable to compile \"" << file << "\"\n";
         return HPHP_EXIT_FAILURE;

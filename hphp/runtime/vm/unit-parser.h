@@ -91,14 +91,12 @@ struct UnitCompiler {
                CodeSource codeSource,
                const char* filename,
                const Extension* extension,
-               AutoloadMap* map,
                bool isSystemLib,
                bool forDebuggerEval)
     : m_loader{loader}
     , m_codeSource(codeSource)
     , m_filename{filename}
     , m_extension{extension}
-    , m_map{map}
     , m_isSystemLib{isSystemLib}
     , m_forDebuggerEval{forDebuggerEval}
   {}
@@ -109,7 +107,6 @@ struct UnitCompiler {
     CodeSource codeSource,
     const char* filename,
     const Extension* extension,
-    AutoloadMap* map,
     bool isSystemLib,
     bool forDebuggerEval
   );
@@ -125,7 +122,6 @@ struct UnitCompiler {
   CodeSource m_codeSource;
   const char* m_filename;
   const Extension* m_extension;
-  AutoloadMap* m_map;
   bool m_isSystemLib;
   bool m_forDebuggerEval;
 };

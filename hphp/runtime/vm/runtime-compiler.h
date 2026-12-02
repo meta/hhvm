@@ -21,7 +21,6 @@
 
 namespace HPHP {
 
-struct AutoloadMap;
 struct EmbeddedDataReader;
 struct Extension;
 struct Unit;
@@ -41,8 +40,7 @@ enum class CodeSource;
 Unit* compile_file(LazyUnitContentsLoader& loader,
                    CodeSource codeSource,
                    const char* filename,
-                   const Extension* extension,
-                   AutoloadMap*);
+                   const Extension* extension);
 
 // If forDebuggerEval is true, and the unit contains a single expression
 // statement, then we will turn the statement into a return statement while
@@ -54,7 +52,6 @@ Unit* compile_string(folly::StringPiece s,
                      CodeSource codeSource,
                      const char* fname,
                      const Extension* extension,
-                     AutoloadMap*,
                      const RepoOptions&,
                      bool isSystemLib = false,
                      bool forDebuggerEval = false);

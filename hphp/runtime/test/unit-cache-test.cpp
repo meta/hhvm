@@ -14,7 +14,6 @@
    +----------------------------------------------------------------------+
 */
 
-#include "hphp/runtime/base/repo-autoload-map.h"
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/unit-cache.h"
@@ -115,11 +114,10 @@ include_paths = ["//src/"]
   }
 
   s_compile.pause = true;
-  RepoAutoloadMap map{{}, {}, {}, {}, {}};
   if (eagerReload) {
     std::vector<Facts::PathAndOptionalHash> changed{{"src/unit.php", {}}};
     std::vector<std::filesystem::path> deleted;
-    unitCacheSyncRepo(&map, root, changed, deleted);
+    unitCacheSyncRepo(root, changed, deleted);
   } else {
     prefetchUnit(path, nullptr, nullptr);
   }

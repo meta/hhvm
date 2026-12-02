@@ -31,7 +31,6 @@
 #include "hphp/hack/src/hackc/ffi_bridge/compiler_ffi.rs.h"
 #include "hphp/hack/src/hackc/hhbc-unit.h"
 #include "hphp/hack/src/parser/ffi_bridge/parser_ffi.rs.h"
-#include "hphp/runtime/base/autoload-map.h"
 #include "hphp/runtime/base/file-stream-wrapper.h"
 #include "hphp/runtime/base/stream-wrapper-registry.h"
 #include "hphp/runtime/base/unit-cache.h"
@@ -252,7 +251,6 @@ struct CacheUnitCompiler final : UnitCompiler {
                     CodeSource codeSource,
                     const char* filename,
                     const Extension* extension,
-                    AutoloadMap* map,
                     bool isSystemLib,
                     bool forDebuggerEval,
                     std::function<std::unique_ptr<UnitCompiler>()> makeFallback)
@@ -261,7 +259,6 @@ struct CacheUnitCompiler final : UnitCompiler {
         codeSource,
         filename,
         extension,
-        map,
         isSystemLib,
         forDebuggerEval
       }
@@ -348,17 +345,15 @@ UnitCompiler::create(LazyUnitContentsLoader& loader,
                      CodeSource codeSource,
                      const char* filename,
                      const Extension* extension,
-                     AutoloadMap* map,
                      bool isSystemLib,
                      bool forDebuggerEval) {
-  auto make = [&loader, codeSource, extension, filename, isSystemLib, forDebuggerEval,
-               map] {
+  auto make = [&loader, codeSource, extension, filename, isSystemLib,
+               forDebuggerEval] {
     return std::make_unique<HackcUnitCompiler>(
       loader,
       codeSource,
       filename,
       extension,
-      map,
       isSystemLib,
       forDebuggerEval
     );
@@ -370,7 +365,6 @@ UnitCompiler::create(LazyUnitContentsLoader& loader,
       codeSource,
       filename,
       extension,
-      map,
       isSystemLib,
       false,
       std::move(make)

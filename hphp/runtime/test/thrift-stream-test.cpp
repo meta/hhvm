@@ -629,7 +629,7 @@ struct ThriftStreamSchedulerTest : ThriftStreamTest {
       ThriftStreamTest::SetUp();
       SCOPE_EXIT { shutdownRequest(); };
       unit = compile_string(kHelpers, CodeSource::User,
-        "/tmp/hhvm-thrift-stream-scheduler.php", nullptr, nullptr,
+        "/tmp/hhvm-thrift-stream-scheduler.php", nullptr,
         RepoOptions::defaults());
       ASSERT_TRUE(unit);
       unit->merge();

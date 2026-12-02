@@ -718,7 +718,6 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
                                  Unit** releaseUnit,
                                  OptLog& ent,
                                  const Extension* extension,
-                                 AutoloadMap* map,
                                  const RepoOptions& options,
                                  FileLoadFlags& flags,
                                  const struct stat& statInfo,
@@ -770,7 +769,7 @@ CachedFilePtr createUnitFromFile(const StringData* const path,
       rqtrace::EventGuard trace{"COMPILE_UNIT"};
       trace.annotate("file_size", folly::to<std::string>(loader.fileLength()));
       flags = FileLoadFlags::kCompiled;
-      return compile_file(loader, codeSource, path->data(), extension, map);
+      return compile_file(loader, codeSource, path->data(), extension);
     };
 
     // If orig is provided, check if the given Unit has the same bcSha1
@@ -1202,20 +1201,12 @@ CachedUnit loadUnitNonRepoAuth(const StringData* rpath,
 
   trace.finish();
   auto ptr = [&] {
-    auto const map = [] () -> AutoloadMap* {
-      if (!AutoloadHandler::s_instance) {
-        // It is not safe to autoinit AutoloadHandler outside a normal
-        // request.
-        return nullptr;
-      }
-      return AutoloadHandler::s_instance->getAutoloadMap();
-    }();
     auto orig = (Cfg::Eval::CheckUnitSHA1 && !forceNewUnit)
       ? cachedUnit.copy()
       : CachedFilePtr{};
     return createUnitFromFile(rpath, CodeSource::User,
                               wrapper, &releaseUnit, ent,
-                              extension, map, options, flags,
+                              extension, options, flags,
                               statInfo, std::move(orig), forPrefetch,
                               changeRes);
   }();
@@ -1866,21 +1857,6 @@ void prefetchUnit(StringData* requestedPath,
 
   tracing::BlockNoTrace _2{"prefetch-unit-enqueue"};
 
-  // We can't share raw AutoloadMap* pointers across threads, some of them are
-  // request local while others may be treadmilled. To ensure we hold a valid
-  // reference to the map we construct a holder which may in some cases wrap
-  // a std::shared_ptr.
-  auto holder = [] () -> AutoloadMap::Holder {
-    if (!AutoloadHandler::s_instance) {
-      // It is not safe to autoinit AutoloadHandler outside a normal request.
-      return {};
-    }
-    if (auto const ahm = AutoloadHandler::s_instance->getAutoloadMap()) {
-      return ahm->getNativeHolder();
-    }
-    return {};
-  }();
-
   // The rest of the work can be done in the worker thread. Enqueue
   // it.
   getPrefetchExecutor().addWithPriority(
@@ -1889,7 +1865,7 @@ void prefetchUnit(StringData* requestedPath,
     // you capture here.
     [path, fileStat, cache = cache,
      loadingUnitPath = loadingUnit ? loadingUnit->filepath() : nullptr,
-     gate = std::move(gate), w = wrapper, map = std::move(holder)] () mutable {
+     gate = std::move(gate), w = wrapper] () mutable {
       // RepoOptions are currently reclaimed through the treadmill, so this
       // worker needs a session to keep its borrowed options alive.
       Treadmill::Session session{Treadmill::SessionKind::UnitPrefetch};
@@ -1968,7 +1944,6 @@ void prefetchUnit(StringData* requestedPath,
         OptLog optLog;
         return createUnitFromFile(rpath, CodeSource::User, nullptr, &releaseUnit,
                                   optLog, nullptr,
-                                  map.get(),
                                   options, flags, *fileStat, std::move(orig),
                                   true, changeRes);
       }();
@@ -2026,8 +2001,7 @@ bool dirtyUnit(StringData* path) {
 }
 }
 
-void unitCacheSyncRepo(AutoloadMap* map,
-                       std::filesystem::path& root,
+void unitCacheSyncRepo(std::filesystem::path& root,
                        std::vector<Facts::PathAndOptionalHash>& changed,
                        std::vector<std::filesystem::path>& deleted) {
   size_t removed = 0;
@@ -2064,7 +2038,7 @@ void unitCacheSyncRepo(AutoloadMap* map,
     // NB: This lambda is executed at some later point in another
     // thread, so you need to be careful about the lifetime of what
     // you capture here.
-    [updated = std::move(updated), map = map->getNativeHolder()] () mutable {
+    [updated = std::move(updated)] () mutable {
       // RepoOptions are currently reclaimed through the treadmill, so this
       // worker needs a session to keep its borrowed options alive.
       Treadmill::Session session{Treadmill::SessionKind::UnitPrefetch};
@@ -2126,7 +2100,6 @@ void unitCacheSyncRepo(AutoloadMap* map,
           OptLog optLog;
           return createUnitFromFile(rpath, CodeSource::User, nullptr,
                                     &releaseUnit, optLog, nullptr,
-                                    map.get(),
                                     *options, flags, fileStat, std::move(orig),
                                     true, changeRes);
         }();
@@ -2199,19 +2172,11 @@ Unit* compileEvalString(const StringData* code, const char* evalFilename) {
   auto const scode = makeStaticString(code);
   EvaledUnitsMap::accessor acc;
   if (s_evaledUnits.insert(acc, scode) || !acc->second) {
-    auto const map = [] () -> AutoloadMap* {
-      if (!AutoloadHandler::s_instance) {
-        // It is not safe to autoinit AutoloadHandler outside a normal request.
-        return nullptr;
-      }
-      return AutoloadHandler::s_instance->getAutoloadMap();
-    }();
     acc->second = compile_string(
       scode->slice(),
       CodeSource::Eval,
       evalFilename,
       nullptr,
-      map,
       g_context->getRepoOptionsForCurrentFrame()
     );
   }
@@ -2565,7 +2530,6 @@ LazyUnitContentsLoader::LazyUnitContentsLoader(const char* path,
   , m_wrapper{wrapper}
   , m_options{options.flags()}
   , m_file_length{fileLength}
-  , m_repo{options.dir()}
   , m_loaded{false}
 {
   assertx(m_path);
@@ -2594,7 +2558,6 @@ LazyUnitContentsLoader::LazyUnitContentsLoader(const char* path,
 LazyUnitContentsLoader::LazyUnitContentsLoader(SHA1 sha,
                                                folly::StringPiece contents,
                                                const RepoOptionsFlags& options,
-                                               std::filesystem::path repoRoot,
                                                UnitEmitterAttributes attributes)
   : m_path{nullptr}
   , m_wrapper{nullptr}
@@ -2602,7 +2565,6 @@ LazyUnitContentsLoader::LazyUnitContentsLoader(SHA1 sha,
   , m_unitEmitterAttributes{attributes}
   , m_hash{sha}
   , m_file_length{contents.size()}
-  , m_repo{std::move(repoRoot)}
   , m_contents_ptr{contents}
   , m_loaded{true}
 {
