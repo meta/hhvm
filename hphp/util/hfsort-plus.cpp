@@ -17,6 +17,15 @@
 #include "hphp/util/hfsort.h"
 #include "hphp/util/trace.h"
 
+#include <assert.h>
+#include <math.h>
+#include <stdint.h>
+#include <algorithm>
+#include <cstdlib>
+#include <iterator>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 #include <set>
 
 namespace HPHP::hfsort {

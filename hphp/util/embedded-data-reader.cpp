@@ -16,8 +16,15 @@
 
 #include "hphp/util/embedded-data-reader.h"
 
+#include "hphp/util/embedded-data.h"
 #include "hphp/util/current-executable.h"
 
+#include <openssl/evp.h>
+#include <folly/ConstexprMath.h>
+#include <folly/Range.h>
+#include <folly/container/HeterogeneousAccess.h>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
 #include <folly/FileUtil.h>
 #include <folly/String.h>
 #include <folly/container/F14Map.h>
@@ -27,6 +34,9 @@
 
 #include <fcntl.h>
 
+#include <stdint.h>
+#include <iterator>
+#include <utility>
 #include <array>
 
 namespace HPHP {

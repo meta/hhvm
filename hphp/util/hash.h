@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <limits>
+#include <type_traits>
 #include <array>
 #include <bit>
 #include <cstring>

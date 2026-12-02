@@ -17,6 +17,7 @@
 #include "hphp/util/assertions.h"
 #include "hphp/util/portability.h"
 
+#include <stdlib.h>
 #include <stdio.h>
 #include <iostream>
 

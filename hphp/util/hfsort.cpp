@@ -16,11 +16,16 @@
 
 #include "hphp/util/hfsort.h"
 
+#include <algorithm>
+#include <unordered_map>
+#include <utility>
 #include <set>
 
+#include <fmt/format.h>
 #include <fmt/core.h>
 #include <folly/String.h>
 
+#include "hphp/util/assertions.h"
 #include "hphp/util/hash.h"
 #include "hphp/util/trace.h"
 

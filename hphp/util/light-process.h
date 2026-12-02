@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -25,6 +27,7 @@
 #include <signal.h>
 #include <unistd.h>
 
+#include "hphp/util/mutex.h"
 #include "hphp/util/process.h"
 #include "hphp/util/lock.h"
 

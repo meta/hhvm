@@ -17,6 +17,7 @@
 
 #include "hphp/util/functional.h"
 #include "folly/container/F14Set.h"
+#include <string_view>
 #include <functional>
 #include <string>
 

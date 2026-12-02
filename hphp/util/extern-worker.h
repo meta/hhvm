@@ -16,10 +16,24 @@
 
 #pragma once
 
+#include <folly/Executor.h>
+#include <folly/Range.h>
+#include <folly/coro/Task.h>
+
+#include "hphp/util/compilation-flags.h"
 #include "hphp/util/coro.h"
 #include "hphp/util/optional.h"
 #include "hphp/util/trace.h"
 
+#include <stddef.h>
+#include <stdint.h>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <stdexcept>
+#include <tuple>
+#include <utility>
 #include <filesystem>
 #include <string>
 #include <vector>

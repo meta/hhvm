@@ -15,6 +15,7 @@
 */
 #pragma once
 
+#include <exception>
 #include <cstdarg>
 #include <stdexcept>
 #include <string>

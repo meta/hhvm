@@ -16,9 +16,14 @@
 
 #include "hphp/util/hdf.h"
 
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <mutex>
 #include <cstring>
 #include <assert.h>
+
+#include "hphp/neo/neo_hdf.h"
 
 namespace HPHP {
 ///////////////////////////////////////////////////////////////////////////////

@@ -17,9 +17,11 @@
 
 #include "hphp/util/functional.h"
 
+#include <folly/folly-config.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
 #include <folly/container/F14Map.h>
 
+#include <variant>
 #include <functional>
 #include <string>
 

@@ -17,6 +17,12 @@
 
 #include "hphp/util/gzip.h"
 
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hphp/util/string-holder.h"
 #include "hphp/util/alloc.h"
 #include "hphp/util/configs/server.h"
 #include "hphp/util/exception.h"

@@ -23,6 +23,8 @@
 #include <vector>
 #include <unordered_map>
 
+#include "hphp/neo/neo_err.h"
+#include "hphp/util/portability.h"
 #include "hphp/neo/neo_hdf.h"
 
 #include "hphp/util/exception.h"

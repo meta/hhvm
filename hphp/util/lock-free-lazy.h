@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <stdint.h>
+#include <new>
+#include <utility>
 #include <atomic>
 #include <climits>
 #include <type_traits>

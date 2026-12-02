@@ -15,11 +15,18 @@
 */
 #include "hphp/util/light-process.h"
 
+#include <assert.h>
+#include <errno.h>
+#include <exception>
+#include <stdexcept>
+#include <utility>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
+#include <folly/portability/Fcntl.h>
+#include <folly/ScopeGuard.h>
 #include <boost/thread/barrier.hpp>
 
 #include <folly/portability/SysMman.h>
@@ -40,6 +47,10 @@
 #include <folly/Memory.h>
 #include <folly/String.h>
 
+#include "hphp/util/assertions.h"
+#include "hphp/util/exception.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/lock.h"
 #include "hphp/util/afdt-util.h"
 #include "hphp/util/compatibility.h"
 #include "hphp/util/configs/server.h"

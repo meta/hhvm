@@ -16,6 +16,9 @@
 
 #include "hphp/util/extern-worker.h"
 
+#include "hphp/util/blob-encoder.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/portability.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/current-executable.h"
 #include "hphp/util/debug-format.h"
@@ -27,6 +30,19 @@
 #include "hphp/util/trace.h"
 #include "hphp/util/zstd.h"
 
+#include <folly/portability/Fcntl.h>
+#include <folly/gen/Core.h>
+#include <fmt/format.h>
+#include <folly/ConstexprMath.h>
+#include <folly/Conv.h>
+#include <folly/ScopeGuard.h>
+#include <folly/String.h>
+#include <folly/coro/Coroutine.h>
+#include <folly/coro/CurrentExecutor.h>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
+#include <folly/synchronization/HazptrDomain.h>
+#include <folly/synchronization/HazptrHolder.h>
 #include <folly/FileUtil.h>
 #include <fmt/core.h>
 #include <folly/Subprocess.h>
@@ -35,6 +51,23 @@
 
 #include <boost/filesystem.hpp>
 
+#include <zstd.h>
+
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <algorithm>
+#include <coroutine>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <optional>
+#include <random>
+#include <ratio>
+#include <system_error>
+#include <thread>
 #include <exception>
 #include <filesystem>
 #include <mutex>

@@ -19,6 +19,8 @@
 #include "hphp/util/assertions.h"
 #include "hphp/util/compilation-flags.h"
 
+#include <stddef.h>
+#include <algorithm>
 #include <sstream>
 
 namespace HPHP {

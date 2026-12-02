@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <stdint.h>
+#include <stdio.h>
 #include <string>
 #include <unordered_set>
 #include <vector>

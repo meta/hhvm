@@ -20,6 +20,7 @@
 #include <folly/CpuId.h>  // @manual
 #include <folly/system/AuxVector.h>  // @manual
 
+#include <cmath>
 #include <random>
 
 namespace HPHP {

@@ -15,6 +15,10 @@
 */
 #pragma once
 
+#include <stdint.h>
+#include <iterator>
+#include <type_traits>
+#include <utility>
 #include <cstring>
 #include <string>
 

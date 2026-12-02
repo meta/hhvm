@@ -16,6 +16,15 @@
 
 #pragma once
 
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <algorithm>
+#include <compare>
+#include <condition_variable>
+#include <iterator>
+#include <string>
+#include <unordered_set>
 #include <deque>
 #include <atomic>
 #include <chrono>
@@ -23,10 +32,12 @@
 #include <set>
 #include <vector>
 
+#include <boost/range/adaptor/reversed.hpp>
 #include <boost/range/adaptors.hpp>
 #include <folly/Memory.h>
 #include <folly/small_vector.h>
 
+#include "hphp/util/mutex.h"
 #include "hphp/util/alloc.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/async-func.h"

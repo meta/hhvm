@@ -16,6 +16,7 @@
 
 #include "hphp/util/embedded-data.h"
 
+#include "hphp/util/assertions.h"
 #include "hphp/util/logger.h"
 
 #include <folly/FileUtil.h>
@@ -26,6 +27,10 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <assert.h>
+#include <errno.h>
+#include <mutex>
+#include <system_error>
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
