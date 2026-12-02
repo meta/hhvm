@@ -81,9 +81,7 @@ use oxidized::ast;
 use oxidized::ast_defs;
 use oxidized::local_id;
 use oxidized::pos::Pos;
-use oxidized::typing_defs;
 use regex::Regex;
-use serde_json::json;
 use string_utils::reified::ReifiedTparam;
 
 use super::TypeRefinementInHint;
@@ -3153,62 +3151,14 @@ fn emit_special_function<'a>(
             Ok(Some(emit_tag_provenance_here(e, env, pos, args)?))
         }
         // `enable_intrinsics_extension` is roughly being used as a proxy here for "are we in
-        // a non-production environment?" `embed_type_decl` is *not* fit for production use.
-        // The typechecker doesn't understand it anyhow.
+        // a non-production environment?" `static_analysis_error` is *not* fit for production
+        // use. The typechecker doesn't understand it anyhow.
         ("__hhvm_intrinsics\\static_analysis_error", _)
             if e.options().hhbc.enable_intrinsics_extension
                 && args.is_empty()
                 && targs.is_empty() =>
         {
             Ok(Some(instr::static_analysis_error()))
-        }
-        // `enable_intrinsics_extension` is roughly being used as a proxy here for "are we in
-        // a non-production environment?" `embed_type_decl` is *not* fit for production use.
-        // The typechecker doesn't understand it anyhow.
-        ("HH\\embed_type_decl", _)
-            if e.options().hhbc.enable_intrinsics_extension
-                && args.is_empty()
-                && targs.len() == 1
-                && e.decl_provider.is_some() =>
-        {
-            match (targs[0].1).1.as_ref() {
-                aast_defs::Hint_::Happly(ast_defs::Id(_, id), _) => {
-                    let str = match e.decl_provider.as_ref().unwrap().type_decl(id, 0) {
-                        Ok(decl_provider::TypeDecl::Class(cls)) => json!({
-                            "name": cls.name.1,
-                            "final": cls.final_,
-                            "abstract": cls.abstract_,
-                            "kind": (match cls.kind {
-                                ast_defs::ClassishKind::Cclass(_) => "class",
-                                ast_defs::ClassishKind::Cinterface => "interface",
-                                ast_defs::ClassishKind::Ctrait => "trait",
-                                ast_defs::ClassishKind::Cenum => "enum",
-                                ast_defs::ClassishKind::CenumClass(_) => "enum class",
-                            })
-                        })
-                        .to_string(),
-                        Ok(decl_provider::TypeDecl::Typedef(td)) => json!({
-                            "kind": (match td.type_assignment {
-                                typing_defs::TypedefTypeAssignment::SimpleTypeDef(vis, _hint) => match vis {
-                                    aast_defs::TypedefVisibility::Transparent => "type",
-                                    aast_defs::TypedefVisibility::Opaque => "newtype",
-                                    aast_defs::TypedefVisibility::OpaqueModule => "module newtype",
-                                },
-                                typing_defs::TypedefTypeAssignment::CaseType(_, _) => "case type",
-                            })
-                        })
-                        .to_string(),
-                        Err(e) => {
-                            let s = format!("Error: {}", e);
-                            serde_json::to_string(&s).unwrap()
-                        }
-                    };
-                    Ok(Some(instr::string(str)))
-                }
-                // If we don't have a classish type hint, compile this as
-                // normal and let the call fail down the line (for now)
-                _ => Ok(None),
-            }
         }
         ("HH\\ReifiedGenerics\\get_class_from_type", _) => {
             if !args.is_empty() {

@@ -1461,7 +1461,6 @@ dependencies = [
  "priority-queue",
  "regex",
  "scope",
- "serde_json",
  "smallvec",
  "stack_depth",
  "stack_limit",

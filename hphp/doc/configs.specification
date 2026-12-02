@@ -807,8 +807,8 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 - bool Eval.EnableIntrinsicsExtension = Eval.EnableIntrinsicsExtension, UNKNOWN, globaldata|unitcacheflag|hackc(hhbc, false)
 
   Should the extension containing HHVM intrinsics be enabled?
-  This is used by HackC to turn on / off magic decl driven bytecode functions like
-  `HH\embed_type_decl`
+  HackC also uses it to decide whether to compile test-only intrinsics like
+  `__hhvm_intrinsics\static_analysis_error`.
 
 - uint32_t Eval.LogTsameCollisions = 0, UNKNOWN, globaldata
 
