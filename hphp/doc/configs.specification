@@ -1001,8 +1001,6 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - uint32_t Eval.LogDeclDeps = 0, UNKNOWN
 
-- uint32_t Eval.LogDeclErrors = 0, UNKNOWN
-
 - bool Eval.LogAllDeclTearing = false, UNKNOWN
 
 - std::string Eval.EmbeddedDataExtractPath = "/var/run/hhvm_%{type}_%{buildid}", UNKNOWN, postprocess

@@ -138,7 +138,6 @@ std::unique_ptr<UnitEmitter> parse(LazyUnitContentsLoader& loader,
   }
 
   assertx(ue);
-  ue->logDeclInfo();
 
   onLoadUE(ue);
   return ue;
