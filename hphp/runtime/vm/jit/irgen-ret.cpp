@@ -15,6 +15,32 @@
 */
 #include "hphp/runtime/vm/jit/irgen-ret.h"
 
+#include <stdint.h>
+#include <limits>
+#include <memory>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/ext/generator/ext_generator.h"
+#include "hphp/runtime/vm/act-rec.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/hhbc-shared.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/decref-profile.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/location.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/runtime/vm/type-constraint.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/ringbuffer.h"
+#include "hphp/util/configs/eval.h"
 #include "hphp/runtime/vm/resumable.h"
 #include "hphp/runtime/vm/jit/analysis.h"
 #include "hphp/runtime/vm/jit/irgen.h"

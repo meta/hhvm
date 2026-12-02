@@ -16,8 +16,30 @@
 
 #include "hphp/runtime/vm/jit/irgen-interpone.h"
 
+#include <stdint.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <type_traits>
 #include <cstdlib>
 
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/hhbc-shared.h"
+#include "hphp/runtime/vm/jit/containers.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/frame-state.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/translator.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/runtime/vm/srckey.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/jit/location.h"
 

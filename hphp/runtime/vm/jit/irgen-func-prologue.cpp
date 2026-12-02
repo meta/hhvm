@@ -18,6 +18,42 @@
 
 #include "hphp/runtime/vm/jit/irgen-func-prologue.h"
 
+#include <stdint.h>
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/strings.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/coeffects.h"
+#include "hphp/runtime/vm/containers.h"
+#include "hphp/runtime/vm/func-id.h"
+#include "hphp/runtime/vm/jit/bc-marker.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/frame-state.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-instruction.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/prologue-flags.h"
+#include "hphp/runtime/vm/reified-generics.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/ringbuffer.h"
+#include "hphp/util/safe-cast.h"
+#include "hphp/util/trace.h"
+#include "hphp/util/configs/hhir.h"
+#include "hphp/util/configs/jit.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/coeffects-config.h"
 #include "hphp/runtime/base/type-structure-helpers-defs.h"

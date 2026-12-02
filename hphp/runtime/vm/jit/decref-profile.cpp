@@ -15,8 +15,22 @@
 */
 
 #include "hphp/runtime/vm/jit/decref-profile.h"
+
+#include <limits>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/countable.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/vm/jit/bc-marker.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-instruction.h"
+#include "hphp/runtime/vm/jit/target-profile.h"
+#include "hphp/runtime/vm/jit/translator.h"
 #include "hphp/runtime/base/array-iterator.h"
 
+#include <folly/Conv.h>
+#include <folly/json/dynamic.h>
 #include <fmt/format.h>
 
 namespace {

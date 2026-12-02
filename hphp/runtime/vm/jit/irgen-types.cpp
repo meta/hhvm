@@ -15,6 +15,51 @@
 */
 #include "hphp/runtime/vm/jit/irgen-types.h"
 
+#include <stdlib.h>
+#include <algorithm>
+#include <array>
+#include <initializer_list>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hphp/runtime/base/annot-type.h"
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/attr.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/rds-util.h"
+#include "hphp/runtime/base/repo-auth-type.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/strings.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-structure-kinds.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/instance-bits.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/punt.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/translator.h"
+#include "hphp/runtime/vm/jit/type-specialization.h"
+#include "hphp/runtime/vm/preclass.h"
+#include "hphp/runtime/vm/type-constraint.h"
+#include "hphp/util/exception.h"
+#include "hphp/util/hash-set.h"
+#include "hphp/util/safe-cast.h"
+#include "hphp/util/type-scan.h"
+#include "hphp/util/tiny-vector.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/type-structure.h"
 #include "hphp/runtime/base/type-structure-helpers.h"
@@ -38,6 +83,9 @@
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/text-util.h"
 
+#include <boost/iterator/iterator_facade.hpp>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
 #include <fmt/format.h>
 
 namespace HPHP::jit::irgen {

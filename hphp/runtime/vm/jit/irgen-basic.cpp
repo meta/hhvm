@@ -14,8 +14,39 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+#include <memory>
+
 #include <fmt/format.h>
 
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/attr.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/rds.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/hhbc-shared.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/decref-profile.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/location.h"
+#include "hphp/runtime/vm/jit/punt.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/runtime/vm/unit.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/runtime/base/stats.h"
 
 #include "hphp/runtime/base/file-util.h"

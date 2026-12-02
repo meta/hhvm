@@ -13,8 +13,40 @@
    | license@php.net so we can mail you a copy immediately.               |
    +----------------------------------------------------------------------+
 */
+
+#include <stdint.h>
+#include <memory>
+#include <string>
+#include <vector>
+
 #include <fmt/format.h>
 
+#include "hphp/runtime/base/attr.h"
+#include "hphp/runtime/base/rds.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/strings.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/jit/annotation-data.h"
+#include "hphp/runtime/vm/jit/bc-marker.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/target-profile.h"
+#include "hphp/runtime/vm/jit/type-specialization.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/type-scan.h"
+#include "hphp/util/trace.h"
+#include "hphp/util/configs/eval.h"
 #include "hphp/runtime/vm/coeffects.h"
 
 #include "hphp/runtime/vm/jit/coeffect-fun-param-profile.h"

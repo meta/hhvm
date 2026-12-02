@@ -14,6 +14,39 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/bespoke-array.h"
+#include "hphp/runtime/base/collections.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/header-kind-shared.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/fcall-args-flags.h"
+#include "hphp/runtime/vm/hhbc-shared.h"
+#include "hphp/runtime/vm/hhbc.h"
+#include "hphp/runtime/vm/iter-args-flags.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/guard-constraint.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-iter-spec.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/punt.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/type-specialization.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/vm/jit/array-iter-profile.h"
 #include "hphp/runtime/vm/jit/irgen-exit.h"
 #include "hphp/runtime/vm/jit/irgen-control.h"

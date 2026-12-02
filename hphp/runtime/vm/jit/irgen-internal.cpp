@@ -16,6 +16,27 @@
 
 #include "hphp/runtime/vm/jit/irgen-internal.h"
 
+#include <optional>
+
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/strings.h"
+#include "hphp/runtime/base/tv-conv-throw.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-instruction.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/runtime/vm/resumable.h"
+#include "hphp/runtime/vm/srckey.h"
+#include "hphp/util/optional.h"
 #include "hphp/runtime/vm/jit/fixup.h"
 
 #include "hphp/util/configs/hhir.h"

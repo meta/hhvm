@@ -14,6 +14,31 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+#include <memory>
+#include <utility>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/constant.h"
+#include "hphp/runtime/vm/hhbc.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/punt.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/type-specialization.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/runtime/vm/module.h"
+#include "hphp/util/optional.h"
 #include "hphp/runtime/vm/jit/normalized-instruction.h"
 
 #include "hphp/runtime/vm/class-meth-data-ref.h"

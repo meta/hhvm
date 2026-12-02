@@ -16,8 +16,21 @@
 #include "hphp/runtime/vm/jit/irgen-state.h"
 
 #include <sstream>
+#include <folly/ConstexprMath.h>
 #include <fmt/format.h>
 
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/jit/frame-state.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-instruction.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-iter-spec.h"
+#include "hphp/runtime/vm/jit/location.h"
+#include "hphp/runtime/vm/jit/region-selection.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/translator.h"
+#include "hphp/runtime/vm/jit/type.h"
 #include "hphp/runtime/vm/jit/irgen-internal.h"
 
 namespace HPHP::jit::irgen {

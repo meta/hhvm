@@ -16,6 +16,34 @@
 
 #include "hphp/runtime/vm/jit/irgen-arith.h"
 
+#include <assert.h>
+#include <limits.h>
+#include <stdint.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "hphp/runtime/base/builtin-functions.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/hhbc-shared.h"
+#include "hphp/runtime/vm/hhbc.h"
+#include "hphp/runtime/vm/jit/block.h"
+#include "hphp/runtime/vm/jit/decref-profile.h"
+#include "hphp/runtime/vm/jit/extra-data.h"
+#include "hphp/runtime/vm/jit/ir-builder.h"
+#include "hphp/runtime/vm/jit/ir-opcode.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
+#include "hphp/runtime/vm/jit/irgen.h"
+#include "hphp/runtime/vm/jit/punt.h"
+#include "hphp/runtime/vm/jit/ssa-tmp.h"
+#include "hphp/runtime/vm/jit/stack-offsets.h"
+#include "hphp/runtime/vm/jit/type.h"
+#include "hphp/util/optional.h"
 #include "hphp/runtime/base/strings.h"
 
 #include "hphp/runtime/base/tv-conv-throw.h"
