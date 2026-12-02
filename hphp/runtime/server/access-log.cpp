@@ -57,7 +57,7 @@ AccessLogFileData::AccessLogFileData(const std::string& fil,
     if (close != fmt_.npos) {
       m_logOutputType = fmt_.subpiece(0, close).str();
       fmt_.advance(close + 1);
-      format = folly::trimWhitespace(fmt_).str();
+      format = std::string(folly::trimWhitespace(fmt_));
     }
   }
 }

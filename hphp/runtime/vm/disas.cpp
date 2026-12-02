@@ -546,10 +546,10 @@ std::string type_info(const StringData* userType,
 std::string opt_attrs(AttrContext ctx, Attr attrs,
                       const UserAttributeMap* userAttrs = nullptr,
                       bool needPrefix = true) {
-  auto str = folly::trimWhitespace(fmt::format(
+  auto str = std::string(folly::trimWhitespace(fmt::format(
                "{} {}",
                attrs_to_string(ctx, attrs),
-               user_attrs(userAttrs))).str();
+               user_attrs(userAttrs))));
   if (!str.empty()) {
     str = fmt::format("{}[{}]", needPrefix ? " " : "", str);
   }
