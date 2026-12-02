@@ -82,10 +82,6 @@ struct RepoAutoloadMap final : AutoloadMap {
 
   void validate(const std::set<std::string>&) override {}
 
-  Holder getNativeHolder() noexcept override {
-    return Holder{this, nullptr};
-  }
-
 private:
   HashMapTypeIndex m_types;
   HashMapFuncIndex m_functions;

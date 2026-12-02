@@ -20,8 +20,7 @@
 
 namespace HPHP::Facts {
 
-struct FactsLogger final : public FactsStore,
-                           public std::enable_shared_from_this<FactsLogger> {
+struct FactsLogger final : public FactsStore {
   static std::shared_ptr<FactsStore> wrap(
       std::shared_ptr<FactsStore> inner,
       std::string_view impl,
@@ -42,7 +41,6 @@ struct FactsLogger final : public FactsStore,
   void ensureUpdated() override;
 
   void validate(const std::set<std::string>& types_to_ignore) override;
-  Holder getNativeHolder() noexcept override;
 
   Optional<FileResult> getTypeOrTypeAliasFile(const OptString&) override;
   Optional<FileResult> getTypeOrTypeAliasFileRelative(

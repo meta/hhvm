@@ -45,10 +45,6 @@ std::shared_ptr<FactsStore> FactsLogger::wrap(
   }
 }
 
-AutoloadMap::Holder FactsLogger::getNativeHolder() noexcept {
-  return Holder{this, [sptr = shared_from_this()]() mutable { sptr.reset(); }};
-}
-
 template <typename F>
 auto FactsLogger::logPerf(
     std::string_view method,
