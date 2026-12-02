@@ -294,16 +294,16 @@ let union (pos1, neg1) (pos2, neg2) =
 
 let flip (pos, neg) = (neg, pos)
 
-let rec get_typarams_union ~tracked tenv acc (ty : decl_ty) =
-  union acc (get_typarams ~tracked tenv ty)
+let rec get_typarams_union ~bound_polarity ~tracked tenv acc (ty : decl_ty) =
+  union acc (get_typarams ~bound_polarity ~tracked tenv ty)
 
-and get_typarams ~tracked tenv (ty : decl_ty) =
+and get_typarams ~bound_polarity ~tracked tenv (ty : decl_ty) =
   let empty = (S_map.empty, S_map.empty) in
-  let get_typarams_union = get_typarams_union ~tracked tenv in
+  let get_typarams_union = get_typarams_union ~bound_polarity ~tracked tenv in
   let get_typarams_list tyl =
     List.fold_left tyl ~init:empty ~f:get_typarams_union
   in
-  let get_typarams = get_typarams ~tracked tenv in
+  let get_typarams = get_typarams ~bound_polarity ~tracked tenv in
   let single id pos = (S_map.singleton id [pos], S_map.empty) in
   let rec get_typarams_variance_list acc variancel tyl =
     match (variancel, tyl) with
@@ -398,14 +398,13 @@ and get_typarams ~tracked tenv (ty : decl_ty) =
     in
     let ret = get_typarams ft.ft_ret in
     let get_typarams_constraint acc (ck, ty) =
+      let tp = get_typarams ty in
       union
         acc
-        (match ck with
-        | Ast_defs.Constraint_as -> get_typarams ty
-        | Ast_defs.Constraint_eq ->
-          let tp = get_typarams ty in
-          union (flip tp) tp
-        | Ast_defs.Constraint_super -> flip (get_typarams ty))
+        (match bound_polarity ck with
+        | Ast_defs.Covariant -> tp
+        | Ast_defs.Invariant -> union (flip tp) tp
+        | Ast_defs.Contravariant -> flip tp)
     in
     let get_typarams_tparam acc tp =
       List.fold_left tp.tp_constraints ~init:acc ~f:get_typarams_constraint
@@ -533,8 +532,15 @@ and get_typarams ~tracked tenv (ty : decl_ty) =
   | Tvec_or_dict (ty1, ty2) -> union (get_typarams ty1) (get_typarams ty2)
   | Tclass_ptr ty -> get_typarams ty
 
+(* Counts where a value of a bound's generics can flow, for redundant-generics
+ * checks, rather than the polarity subtyping gives them. *)
+let usage_bound_polarity = function
+  | Ast_defs.Constraint_as -> Ast_defs.Covariant
+  | Ast_defs.Constraint_eq -> Ast_defs.Invariant
+  | Ast_defs.Constraint_super -> Ast_defs.Contravariant
+
 let get_positive_negative_generics ~tracked ~is_mutable env acc ty =
-  let r = get_typarams ~tracked env ty in
+  let r = get_typarams ~bound_polarity:usage_bound_polarity ~tracked env ty in
   if is_mutable then
     union acc (union r (flip r))
   else
@@ -873,18 +879,24 @@ let fun_where_constraint : Env.t -> Aast.where_constraint_hint -> unit =
  * however -- you can't imagine doing very much with a returned value that is
  * some (unspecified) supertype of a class.
  *)
+
+(** The polarity a bound of this kind gives the generics inside it. *)
+let method_tparam_bound_polarity : Ast_defs.constraint_kind -> Ast_defs.variance
+    = function
+  | Ast_defs.Constraint_as -> Ast_defs.Contravariant
+  | Ast_defs.Constraint_eq -> Ast_defs.Invariant
+  | Ast_defs.Constraint_super -> Ast_defs.Covariant
+
 let tparam_constraint : Env.t -> Ast_defs.constraint_kind * Aast.hint -> unit =
  fun env (ck, h) ->
-  let pos = Ast_defs.get_pos h in
-  let var =
+  let reason =
     match ck with
-    | Ast_defs.Constraint_as ->
-      Vcontravariant [(pos, Rconstraint_as, Pcontravariant)]
-    | Ast_defs.Constraint_eq ->
-      let reasons = [(pos, Rconstraint_eq, Pinvariant)] in
-      Vinvariant (reasons, reasons)
-    | Ast_defs.Constraint_super ->
-      Vcovariant [(pos, Rconstraint_super, Pcovariant)]
+    | Ast_defs.Constraint_as -> Rconstraint_as
+    | Ast_defs.Constraint_eq -> Rconstraint_eq
+    | Ast_defs.Constraint_super -> Rconstraint_super
+  in
+  let var =
+    make_variance reason (Ast_defs.get_pos h) (method_tparam_bound_polarity ck)
   in
   hint env var h
 
