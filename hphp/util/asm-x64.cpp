@@ -15,8 +15,11 @@
 */
 #include "hphp/util/asm-x64.h"
 
+#include <limits.h>
+
 #include <fmt/core.h>
 
+#include "hphp/util/data-block.h"
 #include "hphp/util/safe-cast.h"
 
 namespace HPHP::jit {

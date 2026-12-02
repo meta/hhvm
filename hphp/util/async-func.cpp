@@ -16,6 +16,11 @@
 
 #include "hphp/util/async-func.h"
 
+#include <assert.h>
+#include <exception>
+#include <stdexcept>
+
+#include <folly/lang/Exception.h>
 #include <folly/Exception.h>
 #include <folly/portability/SysTime.h>
 #include <folly/portability/SysMman.h>
@@ -26,6 +31,11 @@
 #include <sys/prctl.h>
 #endif
 
+#include "hphp/util/alloc-defs.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/exception.h"
+#include "hphp/util/lock.h"
+#include "hphp/util/synchronizable.h"
 #include "hphp/util/alloc.h"
 #include "hphp/util/hugetlb.h"
 #include "hphp/util/maphuge.h"

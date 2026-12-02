@@ -15,6 +15,7 @@
 */
 #include "hphp/util/alloc.h"
 
+#include <stdio.h>
 #include <atomic>
 
 #include <errno.h>
@@ -30,6 +31,10 @@
 #include <folly/portability/SysMman.h>
 #include <folly/portability/SysResource.h>
 
+#include "hphp/util/alloc-defs.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/service-data.h"
 #include "hphp/util/address-range.h"
 #include "hphp/util/bump-mapper.h"
 #include "hphp/util/extent-hooks.h"

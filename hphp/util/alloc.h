@@ -17,12 +17,18 @@
 #ifndef incl_HPHP_UTIL_ALLOC_H_
 #define incl_HPHP_UTIL_ALLOC_H_
 
+#include <assert.h>
+#include <stdlib.h>
+#include <cstddef>
+#include <new>
+#include <utility>
 #include <array>
 #include <atomic>
 #include <string>
 
 #include <stdint.h>
 
+#include <folly/portability/SysTypes.h>
 #include <folly/CPortability.h>
 #include <folly/Portability.h>
 #include <folly/portability/PThread.h>

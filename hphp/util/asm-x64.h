@@ -15,9 +15,18 @@
 */
 #pragma once
 
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string>
+#include <vector>
 #include <type_traits>
 #include <memory>
 
+#include <fmt/format.h>
+
+#include "hphp/util/assertions.h"
+#include "hphp/util/portability.h"
 #include "hphp/util/atomic.h"
 #include "hphp/util/data-block.h"
 #include "hphp/util/immed.h"

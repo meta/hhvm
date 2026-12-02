@@ -16,11 +16,16 @@
 
 #pragma once
 
+#include <assert.h>
+#include <stdio.h>
+#include <memory>
+#include <vector>
 #include <algorithm>
 #include <random>
 
 #include <folly/portability/SysTime.h>
 
+#include "hphp/util/mutex.h"
 #include "hphp/util/async-func.h"
 #include "hphp/util/lock.h"
 

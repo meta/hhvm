@@ -18,6 +18,9 @@
 
 #include <pthread.h>
 
+#include <stddef.h>
+#include <stdint.h>
+#include <string>
 #include <atomic>
 
 #include <folly/Portability.h>

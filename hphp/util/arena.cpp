@@ -14,6 +14,11 @@
    +----------------------------------------------------------------------+
 */
 #include "hphp/util/arena.h"
+
+#include <assert.h>
+
+#include "hphp/util/alloc-defs.h"
+#include "hphp/util/pointer-list.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/jemalloc-util.h"
 

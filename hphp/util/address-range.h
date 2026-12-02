@@ -16,8 +16,13 @@
 
 #pragma once
 
+#include <stddef.h>
+#include <stdint.h>
+#include <atomic>
+
 #include <folly/CPortability.h>
 
+#include "hphp/util/assertions.h"
 #include "hphp/util/alloc-defs.h"
 
 #include "hphp/util/lock-free-ptr-wrapper.h"

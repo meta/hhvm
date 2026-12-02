@@ -14,7 +14,10 @@
    +----------------------------------------------------------------------+
 */
 #include "hphp/util/afdt-util.h"
+#include <sys/types.h>
 #include <afdt.h>
+#include <algorithm>
+#include <stdexcept>
 #include <errno.h>
 #include <limits.h>
 #include <system_error>

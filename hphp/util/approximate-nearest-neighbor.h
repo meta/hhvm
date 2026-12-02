@@ -15,6 +15,9 @@
 */
 #pragma once
 
+#include <stddef.h>
+#include <iterator>
+#include <optional>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -24,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+#include <folly/hash/Hash.h>
 #include <folly/Hash.h>
 
 #include "hphp/util/assertions.h"

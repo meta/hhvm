@@ -15,6 +15,7 @@
 */
 #pragma once
 
+#include <stdint.h>
 #include <vector>
 #include <cstdlib>
 #include <cstring>

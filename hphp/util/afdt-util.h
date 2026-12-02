@@ -16,7 +16,9 @@
 
 #pragma once
 
+#include <sys/uio.h>
 #include <sys/socket.h>
+#include <utility>
 #include <vector>
 #include <string>
 #include <stdexcept>
