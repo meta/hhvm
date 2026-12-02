@@ -223,6 +223,14 @@ bool isContProfProfileRecordCompatible(
     return false;
   }
 
+  for (auto const& prologue : record.prologues) {
+    if (prologue.numArgs > func.numNonVariadicParams() + 1 ||
+        prologue.numArgs >= func.numPrologues()) {
+      s_invalidStart->increment();
+      return false;
+    }
+  }
+
   std::vector<SrcKey> starts;
   std::vector<SrcKey> lasts;
   starts.reserve(record.translations.size());

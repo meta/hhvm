@@ -310,6 +310,7 @@ snapshotContProfProfileRecord(
       continue;
     }
     translation.executionCount = static_cast<uint64_t>(count);
+    translation.asmSize = record->asmSize();
 
     candidates.push_back(std::move(candidate));
     if (stats) ++stats->translationsEligible;
@@ -376,6 +377,22 @@ snapshotContProfProfileRecord(
 
     std::sort(incoming.begin(), incoming.end());
   }
+  auto const maxArgs = std::min(
+    func.numNonVariadicParams() + 1,
+    static_cast<uint32_t>(func.numPrologues() - 1)
+  );
+  for (uint32_t numArgs = 0; numArgs <= maxArgs; ++numArgs) {
+    auto const transId = profData.proflogueTransId(&func, numArgs);
+    if (transId == kInvalidTransID) continue;
+    auto const prologue = profData.transRec(transId);
+    assertx(prologue->isProflogue());
+    auto const count = profData.transCounter(transId);
+    assertx(count >= 0);
+    result.prologues.push_back({
+      numArgs, static_cast<uint64_t>(count), prologue->asmSize()
+    });
+  }
+
   auto const capturedAtMs =
     std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::system_clock::now().time_since_epoch()

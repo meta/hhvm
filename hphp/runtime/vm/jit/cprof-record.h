@@ -114,6 +114,7 @@ struct ContProfProfileTranslation {
   std::vector<ContProfLocalPostCondition> localPostConditions;
   // Strictly ordered by (bytecodeOffset, kind, name).
   std::vector<ContProfTargetProfile> targetProfiles;
+  uint32_t asmSize{0};
 
   // Valid only for Bytecode starts.
   uint32_t offset() const;
@@ -127,9 +128,20 @@ struct ContProfProfileTranslation {
   bool operator==(const ContProfProfileTranslation&) const = default;
 };
 
+struct ContProfProfilePrologue {
+  // Normalized argument bucket, including the excess-arguments bucket.
+  uint32_t numArgs{0};
+  uint64_t executionCount{0};
+  uint32_t asmSize{0};
+
+  bool operator==(const ContProfProfilePrologue&) const = default;
+};
+
 struct ContProfProfileRecord {
   ContProfRecordHeader header{};
   std::vector<ContProfProfileTranslation> translations;
+  // Strictly ordered by numArgs; absent buckets use on-demand prologues.
+  std::vector<ContProfProfilePrologue> prologues;
 
   // Sum entry counts only; mid-function counts can include loop iterations.
   uint64_t functionExecutions() const;

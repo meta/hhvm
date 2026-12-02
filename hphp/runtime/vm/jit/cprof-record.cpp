@@ -71,6 +71,14 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
 
   uint64_t entryExecutions{};
 
+  for (size_t i = 0; i < record.prologues.size(); ++i) {
+    auto const& prologue = record.prologues[i];
+    if (prologue.executionCount > std::numeric_limits<int64_t>::max() ||
+        (i != 0 && record.prologues[i - 1].numArgs >= prologue.numArgs)) {
+      return false;
+    }
+  }
+
   for (auto const& translation : record.translations) {
     switch (translation.startKind) {
       case ContProfStartKind::FuncEntry:

@@ -351,6 +351,7 @@ ContProfStartupCandidate prepareCandidate(
 ) {
   ContProfStartupCandidate result{};
   result.func = &func;
+  result.prologues = record.prologues;
   result.translations.reserve(record.translations.size());
 
   // Rebuild each retained translation as a one-block profiling region.
@@ -404,6 +405,7 @@ ContProfStartupCandidate prepareCandidate(
       translation.incoming,
       std::move(postConditions),
       std::move(targetProfiles),
+      translation.asmSize,
     });
   }
 
@@ -455,8 +457,20 @@ void installCandidateProfileData(
       transIds[i],
       translation.region,
       translation.postConditions,
-      0
+      translation.asmSize
     );
+  }
+
+  for (auto const& prologue : candidate.prologues) {
+    auto const transId = profData.allocTransID();
+    auto const start = SrcKey{
+      candidate.func, prologue.numArgs, SrcKey::PrologueTag{}
+    };
+    profData.addTransProfPrologue(
+      transId, start, prologue.numArgs, prologue.asmSize
+    );
+    *profData.transCounterAddr(transId) =
+      counterDefault - static_cast<int64_t>(prologue.executionCount);
   }
 }
 

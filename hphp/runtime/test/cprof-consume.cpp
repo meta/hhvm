@@ -53,6 +53,7 @@
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/jit/call-target-profile.h"
+#include "hphp/runtime/vm/jit/code-cache.h"
 #include "hphp/runtime/vm/jit/cprof-checkpoint.h"
 #include "hphp/runtime/vm/jit/cprof-controller.h"
 #include "hphp/runtime/vm/jit/cprof-key.h"
@@ -66,6 +67,7 @@
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/target-profile-key.h"
+#include "hphp/runtime/vm/jit/tc-internal.h"
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-db.h"
 #include "hphp/runtime/vm/named-entity.h"
@@ -406,6 +408,10 @@ TEST_F(ContProfConsumeTest, InstallsAllProfilesBeforeOptimization) {
   ASSERT_TRUE(betaProfile);
   m_alpha.translations.front().targetProfiles = {*alphaProfile};
   m_beta.translations.front().targetProfiles = {*betaProfile};
+  m_alpha.translations.front().asmSize = 128;
+  m_beta.translations.front().asmSize = 64;
+  m_alpha.prologues = {{1, 7, 32}, {2, 0, 16}};
+  m_beta.prologues = {{0, 13, 24}};
   auto const prepared = prepareContProfStartupCandidates(
     {m_alpha, m_beta}, m_units, 2
   );
@@ -427,8 +433,10 @@ TEST_F(ContProfConsumeTest, InstallsAllProfilesBeforeOptimization) {
   ASSERT_NE(nullptr, profData);
   auto const hadTargetProfiles = profData->targetProfile() != nullptr;
   SCOPE_EXIT {
-    profData->cleanupFunc(m_alphaFunc, {}, {});
-    profData->cleanupFunc(m_betaFunc, {}, {});
+    profData->cleanupFunc(m_alphaFunc, {}, {
+      PrologueID{m_alphaFunc, 1}, PrologueID{m_alphaFunc, 2}
+    });
+    profData->cleanupFunc(m_betaFunc, {}, {PrologueID{m_betaFunc, 0}});
     if (!hadTargetProfiles) profData->setTargetProfile(nullptr);
   };
 
@@ -454,6 +462,18 @@ TEST_F(ContProfConsumeTest, InstallsAllProfilesBeforeOptimization) {
     EXPECT_EQ(candidate->translations.front().start, record->srcKey());
     EXPECT_EQ(candidate->translations.front().executionCount,
               profData->transCounter(ids.front()));
+    EXPECT_EQ(candidate->translations.front().asmSize, record->asmSize());
+
+    for (auto const& expected : candidate->prologues) {
+      auto const id = profData->proflogueTransId(candidate->func, expected.numArgs);
+      ASSERT_NE(kInvalidTransID, id);
+      EXPECT_EQ(expected.executionCount, profData->transCounter(id));
+      auto const prologue = profData->transRec(id);
+      ASSERT_NE(nullptr, prologue);
+      EXPECT_TRUE(prologue->isProflogue());
+      EXPECT_EQ(expected.asmSize, prologue->asmSize());
+      EXPECT_TRUE(prologue->profCallers().empty());
+    }
 
     auto const target = targetProfiles->get<DecRefProfile>(rds::Profile{
       static_cast<DecRefProfile*>(nullptr), ids.front(), 0, name
@@ -1069,7 +1089,9 @@ INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
 );
 
-void optimizeStartupFunctions(int numWorkers, bool discardProfiles = false) {
+void optimizeStartupFunctions(int numWorkers,
+                              bool discardProfiles = false,
+                              bool eagerPrologues = false) {
   folly::test::TemporaryDirectory directory{"cont-prof-startup-optimize"};
   auto const root = directory.path().native() + "/";
   auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
@@ -1135,6 +1157,7 @@ void optimizeStartupFunctions(int numWorkers, bool discardProfiles = false) {
       std::nullopt, std::nullopt
     }, 1};
     record.translations = {{ContProfStartKind::FuncEntry, 0, 3, 10 * (i + 1)}};
+    if (eagerPrologues) record.prologues = {{0, 10 * (i + 1), 32}};
     records.push_back(std::move(record));
   }
   ASSERT_TRUE(writeContProfCheckpointFile(
@@ -1153,7 +1176,9 @@ void optimizeStartupFunctions(int numWorkers, bool discardProfiles = false) {
   ASSERT_NE(nullptr, profData);
   std::vector<Func*> funcs;
   SCOPE_EXIT {
-    for (auto const func : funcs) profData->cleanupFunc(func, {}, {});
+    for (auto const func : funcs) {
+      profData->cleanupFunc(func, {}, {PrologueID{func, 0}});
+    }
   };
 
   auto const counter = [](const char* name) {
@@ -1196,11 +1221,14 @@ void optimizeStartupFunctions(int numWorkers, bool discardProfiles = false) {
       continue;
     }
     ASSERT_NE(0, srcRec->numTrans());
+    auto const prologue = func->getPrologue(0);
+    if (eagerPrologues) EXPECT_TRUE(tc::code().inMain(prologue));
     auto const result = Variant::attach(g_context->invokeFuncFew(
       func, nullptr, 0, nullptr, nullptr, RuntimeCoeffects::fixme(), false
     ));
     ASSERT_TRUE(result.isInteger());
     EXPECT_EQ(100 + i, result.toInt64());
+    if (eagerPrologues) EXPECT_EQ(prologue, func->getPrologue(0));
   }
 }
 
@@ -1214,6 +1242,11 @@ TEST_P(ContProfStartupOptimizeTest, PublishesSelectedFunctionsWithoutRecapturing
 INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfStartupOptimizeTest, testing::Values(1, 4)
 );
+
+TEST_P(ContProfStartupOptimizeTest, PublishesObservedProloguesBeforeCalls) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { optimizeStartupFunctions(numWorkers, false, true); });
+}
 
 TEST(ContProfConsume, StopsOptimizingAfterProfileDisposal) {
   if (transdb::enabled()) {

@@ -241,6 +241,73 @@ TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
   }
 }
 
+TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
+  auto expected = exampleProfileRecord();
+  expected.translations.front().asmSize = 4096;
+  expected.translations.back().asmSize = 48;
+  expected.prologues = {
+    {0, 0, 0}, {1, uint64_t{1} << 40, 64}, {2, 3, 32},
+  };
+  auto const serialized = serializeContProfProfileRecord(expected);
+  ASSERT_TRUE(serialized);
+  auto const deserialized = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(deserialized);
+  EXPECT_EQ(expected, *deserialized);
+  EXPECT_EQ(exampleProfileRecord().functionExecutions(),
+            deserialized->functionExecutions());
+
+  constexpr auto prologueSize = 2 * sizeof(uint32_t) + sizeof(uint64_t);
+  auto const prologuesOffset =
+    serialized->size() - expected.prologues.size() * prologueSize;
+  for (size_t size = prologuesOffset; size < serialized->size();
+       ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{serialized->data(), size}
+    ));
+  }
+}
+
+TEST(ContProfSerde, RejectsInvalidPrologueMetadata) {
+  auto record = exampleProfileRecord();
+  record.prologues = {{0, 1, 48}, {0, 2, 64}};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  record.prologues = {{1, 1, 48}, {0, 2, 64}};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  record.prologues = {{0, uint64_t{1} << 63, 48}};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+
+  record.prologues = {{0, 0, 48}, {1, 2, 64}};
+  auto const serialized = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(serialized);
+  constexpr auto prologueSize = 2 * sizeof(uint32_t) + sizeof(uint64_t);
+  auto const prologuesOffset = serialized->size() - 2 * prologueSize;
+  auto invalid = *serialized;
+  auto const tooMany = std::numeric_limits<size_t>::max();
+  std::memcpy(invalid.data() + prologuesOffset - sizeof(size_t),
+              &tooMany, sizeof(tooMany));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+
+  invalid = *serialized;
+  uint32_t const duplicateArgs = 0;
+  std::memcpy(invalid.data() + prologuesOffset + prologueSize,
+              &duplicateArgs, sizeof(duplicateArgs));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+
+  invalid = *serialized;
+  auto const overflow = uint64_t{1} << 63;
+  std::memcpy(invalid.data() + prologuesOffset + sizeof(uint32_t),
+              &overflow, sizeof(overflow));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+}
+
 TEST(ContProfSerde, PreservesDecRefPayloadAndName) {
   auto expected = exampleProfileRecord();
   expected.translations[0].targetProfiles = {
@@ -322,16 +389,19 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(uint8_t{0});
   append(Type::kStr | Type::kInt);
   append(size_t{0}); // target profiles
+  append(uint32_t{0}); // assembly size
   appendTranslation(1, 1, 3, 7);
   append(size_t{0}); // local type guards
   append(size_t{0}); // incoming translations
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
+  append(uint32_t{0}); // assembly size
   appendTranslation(2, 0, 1, 11);
   append(size_t{0}); // local type guards
   append(size_t{0}); // incoming translations
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
+  append(uint32_t{0}); // assembly size
   appendTranslation(3, 4, 3, 13);
   append(size_t{1}); // local type guards
   append(uint32_t{1});
@@ -343,6 +413,8 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(uint32_t{3});
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
+  append(uint32_t{0}); // assembly size
+  append(size_t{0}); // prologues
 
   auto const translationsOffset = sizeof(size_t) + funcKey->size() +
     sizeof(uint64_t) + sizeof(size_t);
@@ -881,6 +953,7 @@ TEST(ContProfSerde, RejectsMalformedTranslationStart) {
   constexpr size_t incomingCountSize = sizeof(size_t);
   constexpr size_t localPostConditionCountSize = sizeof(size_t);
   constexpr size_t targetProfileCountSize = sizeof(size_t);
+  constexpr size_t asmSizeSize = sizeof(uint32_t);
   constexpr size_t encodedTranslationSize =
     startKindSize +
     startSize +
@@ -889,7 +962,8 @@ TEST(ContProfSerde, RejectsMalformedTranslationStart) {
     localTypeGuardCountSize +
     incomingCountSize +
     localPostConditionCountSize +
-    targetProfileCountSize;
+    targetProfileCountSize +
+    asmSizeSize;
 
   auto const firstTranslation = encodedFuncKeyLengthSize +
     encodedFuncKey->size() +

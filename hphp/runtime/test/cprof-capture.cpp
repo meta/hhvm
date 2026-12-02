@@ -437,9 +437,11 @@ TEST_F(ContProfCaptureTest, SelectsBestDuplicate) {
   profData.resetCounters(100);
 
   auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
-  addProfileTranslation(profData, main, 3, 5);
+  auto const cold = addProfileTranslation(profData, main, 3, 5);
   addProfileTranslation(profData, main, 2, 7);
-  addProfileTranslation(profData, main, 1, 7);
+  auto const selected = addProfileTranslation(profData, main, 1, 7);
+  profData.transRec(cold)->setAsmSize(128);
+  profData.transRec(selected)->setAsmSize(32);
 
   ContProfCaptureStats stats{};
   auto const record = snapshotContProfProfileRecord(
@@ -452,11 +454,47 @@ TEST_F(ContProfCaptureTest, SelectsBestDuplicate) {
   EXPECT_EQ(2, stats.translationsStartDeduplicated);
   expectRejections(stats, {});
 
-  std::vector<ContProfProfileTranslation> const expected{
+  std::vector<ContProfProfileTranslation> expected{
     {ContProfStartKind::FuncEntry, 0, 1, 7},
   };
+  expected.front().asmSize = 32;
   EXPECT_EQ(7, record->functionExecutions());
   EXPECT_EQ(expected, record->translations);
+}
+
+TEST_F(ContProfCaptureTest, CapturesObservedProloguesIncludingZeroCount) {
+  ProfData profData;
+  profData.resetCounters(100);
+  auto const function = requiredFunc();
+  addProfileTranslation(
+    profData, SrcKey{function, 1, false, SrcKey::FuncEntryTag{}}, 1, 7
+  );
+
+  auto const excessArgs = function->numNonVariadicParams() + 1;
+  std::vector<ContProfProfilePrologue> const prologues{
+    {0, 0, 0}, {excessArgs, 9, 48},
+  };
+  for (auto const& prologue : prologues) {
+    auto const transId = profData.allocTransID();
+    profData.addTransProfPrologue(
+      transId,
+      SrcKey{function, prologue.numArgs, SrcKey::PrologueTag{}},
+      prologue.numArgs,
+      prologue.asmSize
+    );
+    *profData.transCounterAddr(transId) =
+      profData.counterDefault() - prologue.executionCount;
+  }
+
+  std::vector<TransID> sourceTransIds;
+  auto const record = snapshotContProfProfileRecord(
+    profData, *function, &sourceTransIds
+  );
+  ASSERT_TRUE(record);
+  EXPECT_EQ(prologues, record->prologues);
+  EXPECT_EQ(7, record->functionExecutions());
+  EXPECT_EQ(record->translations.size(), sourceTransIds.size());
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *function));
 }
 
 TEST_F(ContProfCaptureTest, SelectsBestBytecodeDuplicate) {

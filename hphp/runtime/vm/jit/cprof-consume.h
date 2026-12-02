@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "hphp/runtime/ext/extension-registry.h"
+#include "hphp/runtime/vm/jit/cprof-record.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/srckey.h"
@@ -39,8 +40,6 @@ struct ProfData;
 
 namespace HPHP::jit::cprof {
 
-struct ContProfProfileRecord;
-
 struct ContProfStartupCandidate {
   struct Translation {
     SrcKey start;
@@ -49,10 +48,12 @@ struct ContProfStartupCandidate {
     std::vector<uint32_t> incoming;
     PostConditions postConditions{};
     std::vector<ContProfPreparedTargetProfile> targetProfiles;
+    uint32_t asmSize{0};
   };
 
   Func* func{nullptr};
   std::vector<Translation> translations;
+  std::vector<ContProfProfilePrologue> prologues;
 };
 
 struct ContProfStartupCandidates {

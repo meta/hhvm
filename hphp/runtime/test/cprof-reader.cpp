@@ -423,6 +423,24 @@ TEST(ContProfReader, ChecksFunctionKey) {
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
 }
 
+TEST(ContProfReader, ValidatesPrologueBucketsAgainstCurrentFunction) {
+  auto const unit = makeTestUnit();
+  ASSERT_NE(nullptr, unit);
+  auto const func = unit->funcs()[0];
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+
+  ContProfProfileRecord record{};
+  record.header = {*key, 100};
+  record.translations = {{ContProfStartKind::FuncEntry, 0, 1, 7}};
+  record.prologues = {{0, 0, 0}, {1, 9, 48}};
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func));
+
+  record.prologues.back().numArgs = func->numNonVariadicParams() + 2;
+  EXPECT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+}
+
 TEST(ContProfReader, RejectsEntriesWhichDoNotExist) {
   auto const unit = makeTestUnit();
   ASSERT_NE(nullptr, unit);
@@ -523,6 +541,17 @@ TEST_F(ContProfReaderBytecodeTest, AcceptsValidBytecodeBlock) {
   auto const record = makeBytecodeRecord(*key, trueOffset(), 1);
   ASSERT_TRUE(isValidContProfProfileRecord(record));
   EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func()));
+}
+
+TEST_F(ContProfReaderBytecodeTest, RejectsPrologueOutsidePositionalTable) {
+  auto const key = makeContProfFuncKey(*func());
+  ASSERT_TRUE(key);
+  auto record = makeBytecodeRecord(*key, trueOffset(), 1);
+  auto const numArgs = static_cast<uint32_t>(func()->numPrologues());
+  ASSERT_LE(numArgs, func()->numNonVariadicParams() + 1);
+  record.prologues = {{numArgs, 7, 48}};
+  EXPECT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
 }
 
 TEST_F(ContProfReaderBytecodeTest, RejectsNonemptyStack) {

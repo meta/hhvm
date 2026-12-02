@@ -36,6 +36,9 @@ using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
 using EncodedRegionLength = uint32_t;
 using EncodedExecutionCount = uint64_t;
+using EncodedAsmSize = uint32_t;
+using EncodedPrologueCount = size_t;
+using EncodedPrologueArgs = uint32_t;
 using EncodedGuardCount = size_t;
 using EncodedLocalId = uint32_t;
 using EncodedGuardType = Type::bits_t;
@@ -76,7 +79,12 @@ constexpr size_t kMinEncodedProfileTranslationSize =
   sizeof(EncodedGuardCount) +
   sizeof(EncodedIncomingCount) +
   sizeof(EncodedPostConditionCount) +
-  sizeof(EncodedTargetProfileCount);
+  sizeof(EncodedTargetProfileCount) +
+  sizeof(EncodedAsmSize);
+constexpr size_t kEncodedPrologueSize =
+  sizeof(EncodedPrologueArgs) +
+  sizeof(EncodedExecutionCount) +
+  sizeof(EncodedAsmSize);
 using EncodedSHA1 = std::array<uint32_t, SHA1::kQNumWords>;
 static_assert(sizeof(EncodedSHA1) == SHA1::kStrLen / 2);
 
@@ -279,6 +287,14 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
       writer.writeValue(profile.payload.size());
       writer.writeBytes(profile.payload.data(), profile.payload.size());
     }
+    writer.writeValue(translation.asmSize);
+  }
+
+  writer.writeValue(record.prologues.size());
+  for (auto const& prologue : record.prologues) {
+    writer.writeValue(prologue.numArgs);
+    writer.writeValue(prologue.executionCount);
+    writer.writeValue(prologue.asmSize);
   }
 
   return std::move(writer).takeBytes();
@@ -421,7 +437,24 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       translation.targetProfiles.push_back(std::move(profile));
     }
 
+    if (!reader.readValue(translation.asmSize)) return std::nullopt;
     record.translations.push_back(std::move(translation));
+  }
+
+  EncodedPrologueCount prologueCount{};
+  if (!reader.readValue(prologueCount) ||
+      prologueCount > reader.remaining() / kEncodedPrologueSize) {
+    return std::nullopt;
+  }
+  record.prologues.reserve(prologueCount);
+  for (size_t i = 0; i < prologueCount; ++i) {
+    ContProfProfilePrologue prologue{};
+    if (!reader.readValue(prologue.numArgs) ||
+        !reader.readValue(prologue.executionCount) ||
+        !reader.readValue(prologue.asmSize)) {
+      return std::nullopt;
+    }
+    record.prologues.push_back(prologue);
   }
 
   if (reader.remaining() != 0 || !isValidContProfProfileRecord(record)) {
