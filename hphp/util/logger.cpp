@@ -15,6 +15,11 @@
 */
 #include "hphp/util/logger.h"
 
+#include "hphp/util/cronolog.h"
+#include "hphp/util/log-file-flusher.h"
+#include "hphp/util/process-host.h"
+#include "hphp/util/service-data.h"
+#include "hphp/util/thread-local.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/exception.h"
 #include "hphp/util/process.h"
@@ -22,10 +27,14 @@
 #include "hphp/util/string-vsnprintf.h"
 #include "hphp/util/text-color.h"
 
+#include <fmt/format.h>
 #include <folly/portability/Syslog.h>
 #include <fmt/core.h>
 #include <folly/portability/Unistd.h>
 
+#include <stdarg.h>
+#include <stdlib.h>
+#include <time.h>
 #include <typeinfo>
 
 #define IMPLEMENT_LOGLEVEL(LOGLEVEL)                                    \

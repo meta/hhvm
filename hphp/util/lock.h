@@ -16,6 +16,10 @@
 
 #pragma once
 
+#include <stdint.h>
+#include <time.h>
+#include <string>
+
 #include "hphp/util/mutex.h"
 #include "hphp/util/synchronizable.h"
 #include "hphp/util/synchronizable-multi.h"

@@ -17,6 +17,8 @@
 
 #include "hphp/util/portability.h"
 
+#include <stddef.h>
+#include <utility>
 #include <vector>
 
 namespace HPHP {

@@ -19,6 +19,14 @@
 #include <folly/String.h>
 
 #include <fnmatch.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <algorithm>
+#include <iterator>
+#include <memory>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
 #include <ranges>
 
 namespace HPHP {

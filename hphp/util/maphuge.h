@@ -15,6 +15,8 @@
 */
 #pragma once
 
+#include <stddef.h>
+
 #include <folly/portability/SysMman.h>
 
 namespace HPHP {

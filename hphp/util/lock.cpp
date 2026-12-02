@@ -15,6 +15,9 @@
 */
 
 #include "hphp/util/lock.h"
+
+#include <stdlib.h>
+
 #include "hphp/util/stack-trace.h"
 #include "hphp/util/timer.h"
 

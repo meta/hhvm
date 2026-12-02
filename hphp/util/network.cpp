@@ -15,6 +15,12 @@
 */
 #include "hphp/util/network.h"
 
+#include <errno.h>
+#include <string.h>
+
+#include <folly/Conv.h>
+#include <folly/IPAddressException.h>
+#include <folly/ScopeGuard.h>
 #include <arpa/nameser.h>
 #include <resolv.h>
 #include <sys/utsname.h>

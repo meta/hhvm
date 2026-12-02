@@ -15,6 +15,7 @@
 */
 #include "hphp/util/numa.h"
 
+#include <string>
 #ifdef HAVE_NUMA
 #include "hphp/util/portability.h"
 #include <folly/Bits.h>

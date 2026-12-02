@@ -15,6 +15,8 @@
 */
 #pragma once
 
+#include <utility>
+
 #include <folly/Overload.h>
 
 namespace HPHP {

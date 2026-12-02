@@ -16,14 +16,23 @@
 
 #pragma once
 
+#include <stdint.h>
+#include <stdio.h>
+#include <memory>
+#include <optional>
+#include <unordered_map>
+#include <utility>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <filesystem>
 #include <string>
 
+#include <sys/types.h>
 #include <fmt/core.h>
 
+#include "hphp/util/exception.h"
+#include "hphp/util/portability.h"
 #include "hphp/util/cronolog.h"
 #include "hphp/util/log-file-flusher.h"
 #include "hphp/util/service-data.h"

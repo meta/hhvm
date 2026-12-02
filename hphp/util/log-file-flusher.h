@@ -20,6 +20,7 @@
 
 #include "hphp/util/compatibility.h"
 
+#include <folly/portability/SysTypes.h>
 #include <folly/portability/Unistd.h>
 
 namespace HPHP {

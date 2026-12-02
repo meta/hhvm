@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <stdint.h>
 #include <atomic>
 #include <cstring>
 #include <limits>
