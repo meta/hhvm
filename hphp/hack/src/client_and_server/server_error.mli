@@ -6,11 +6,14 @@
  *
  *)
 
-val print_error_list :
+(** [passed] is true if and only if the check found no type errors.
+    [diagnostics] contains the errors and warnings selected for display. *)
+val print_diagnostics :
+  passed:bool ->
   Out_channel.t ->
   stale_msg:string option ->
   output_json:bool ->
-  error_format:Diagnostics.format option ->
-  error_list:Diagnostics.finalized_diagnostic list ->
+  diagnostic_format:Diagnostics.format option ->
+  diagnostics:Diagnostics.finalized_diagnostic list ->
   recheck_stats:Telemetry.t option ->
   unit

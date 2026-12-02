@@ -55,78 +55,68 @@ let go
     status error_format ~is_interactive ~output_json ~output_jsonl ~max_errors =
   let {
     Server_status.liveness;
-    error_list;
-    dropped_count;
+    diagnostics = { error_list = diagnostics; error_count; warning_count };
     last_recheck_stats;
     file_watcher_clock = _;
   } =
     status
   in
-  if (not output_json) && (not output_jsonl) && not (List.is_empty error_list)
+  if (not output_json) && (not output_jsonl) && not (List.is_empty diagnostics)
   then
     Server_local_config_qe.log_agent_error_format_exposure ();
+  (* [stale_msg] ultimately comes from [Server_main.query_notifier], and says whether the check
+     reflects data from a sync file watcher query, or just whatever has arrived asynchronously
+     so far. *)
   let stale_msg = is_stale_msg liveness in
+  let passed = error_count = 0 in
+  let visible_count = List.length diagnostics in
+  let dropped_count = error_count + warning_count - visible_count in
+  let all_hidden = visible_count = 0 && dropped_count > 0 in
   if output_jsonl then begin
     let error_format = Diagnostics.format_or_default error_format in
     List.iter
-      error_list
+      diagnostics
       ~f:(Client_jsonl_printer.print_diagnostic ~error_format);
-    let (error_count, warning_count) =
-      Diagnostics.count_errors_and_warnings error_list
-    in
-    let passed = error_count = 0 in
-    Client_jsonl_printer.print_summary ~passed ~error_count ~warning_count;
-    if passed then
-      Exit_status.No_error
-    else
-      Exit_status.Type_error
-  end else
-    let error_count =
-      if
+    Client_jsonl_printer.print_summary ~passed ~error_count ~warning_count
+  end else if
         output_json
-        || (Option.is_none error_format && not is_interactive)
-        || List.is_empty error_list
-      then (
-        Server_error.print_error_list
-          stdout
-          ~stale_msg
-          ~output_json
-          ~error_format
-          ~error_list
-          ~recheck_stats:last_recheck_stats;
-        (* [--json] exits 0 even when there are errors: callers read the
-           payload's "passed" field. *)
-        if output_json then
-          0
-        else
-          let (error_count, _warning_count) =
-            Diagnostics.count_errors_and_warnings error_list
-          in
-          error_count
-      ) else
-        let error_format = Diagnostics.format_or_default error_format in
-        List.iter error_list ~f:(print_diagnostic ~error_format);
-        let (error_count, warning_count) =
-          Diagnostics.count_errors_and_warnings error_list
-        in
-        Option.iter
-          (Diagnostics.format_summary
-             error_format
-             ~error_count
-             ~warning_count
-             ~dropped_count:(Some dropped_count)
-             ~max_errors)
-          ~f:(fun msg -> Printf.printf "%s" msg);
-        (* [stale_msg] ultimately comes from [Server_main.query_notifier], and says whether the check
-           reflects data from a sync file watcher query, or just whatever has arrived asynchronously
-           so far. *)
-        Option.iter stale_msg ~f:(fun msg -> Printf.printf "%s" msg);
-        error_count
+        || ((Option.is_none error_format && not is_interactive)
+           || List.is_empty diagnostics)
+           && not all_hidden
+      then
+    Server_error.print_diagnostics
+      ~passed
+      stdout
+      ~stale_msg
+      ~output_json
+      ~diagnostic_format:error_format
+      ~diagnostics
+      ~recheck_stats:last_recheck_stats
+  else begin
+    let error_format = Diagnostics.format_or_default error_format in
+    List.iter diagnostics ~f:(print_diagnostic ~error_format);
+    let summary_format =
+      if all_hidden then
+        Diagnostics.Context
+      else
+        error_format
     in
-    if Int.( = ) error_count 0 then
-      Exit_status.No_error
-    else
-      Exit_status.Type_error
+    Option.iter
+      (Diagnostics.format_summary
+         summary_format
+         ~error_count
+         ~warning_count
+         ~dropped_count:(Some dropped_count)
+         ~max_errors:(Option.map max_errors ~f:(Int.max 0)))
+      ~f:(fun msg -> Printf.printf "%s" msg);
+    Option.iter stale_msg ~f:(fun msg -> Printf.printf "%s" msg)
+  end;
+  (* [--json] exits 0 even when there are errors: callers read the
+     payload's "passed" field. *)
+  if passed || (output_json && not output_jsonl) then
+    Exit_status.No_error
+  else
+    Exit_status.Type_error
 
 type end_sentinel =
   | Completed of Server_progress.completion_reason

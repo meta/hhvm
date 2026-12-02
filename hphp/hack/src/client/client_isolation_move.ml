@@ -130,7 +130,7 @@ module Move_error = struct
 
   let of_status (status : Server_command_types.Server_status.t) =
     List.filter_map
-      status.Server_command_types.Server_status.error_list
+      status.Server_command_types.Server_status.diagnostics.error_list
       ~f:(fun diagnostic ->
         match diagnostic.User_diagnostic.severity with
         | User_diagnostic.Warning _ -> None

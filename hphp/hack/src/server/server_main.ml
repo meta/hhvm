@@ -50,12 +50,14 @@ module Program = struct
         ~f:Server_env.RecheckLoopStats.to_user_telemetry
         env.Server_env.last_recheck_loop_stats_for_actual_work
     in
-    Server_error.print_error_list
+    let has_errors = Diagnostics.has_errors env.diagnostics in
+    Server_error.print_diagnostics
+      ~passed:(not has_errors)
       stdout
       ~stale_msg:None
       ~output_json:(Server_args.json_mode genv.options)
-      ~error_format:(Some Diagnostics.Raw)
-      ~error_list:
+      ~diagnostic_format:(Some Diagnostics.Raw)
+      ~diagnostics:
         (List.map
            (Diagnostics.get_diagnostic_list env.diagnostics)
            ~f:User_diagnostic.to_absolute)
@@ -63,7 +65,6 @@ module Program = struct
 
     Worker_controller.force_quit_all ();
 
-    let has_errors = Diagnostics.has_errors env.diagnostics in
     let error_code =
       if has_errors then
         if Option.is_some (Server_args.write_symbol_info genv.options) then

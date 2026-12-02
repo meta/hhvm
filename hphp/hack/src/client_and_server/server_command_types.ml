@@ -17,10 +17,18 @@ type status_liveness =
   | Live_status
 
 module Server_status = struct
+  (** [error_count] and [warning_count] count all diagnostics that match the
+      caller's filters. The caller can limit how many entries the server returns
+      in [error_list], so even an empty list can represent a failing check. *)
+  type diagnostics = {
+    error_list: Diagnostics.finalized_diagnostic list;
+    error_count: int;
+    warning_count: int;
+  }
+
   type t = {
     liveness: status_liveness;
-    error_list: Diagnostics.finalized_diagnostic list;
-    dropped_count: int;
+    diagnostics: diagnostics;
     last_recheck_stats: Telemetry.t option;
     file_watcher_clock: Server_notifier_types.clock option;
   }
@@ -596,7 +604,7 @@ type _ t =
           (** Whether to show preexisting warnings
             (the ones that were there prior to saved state revision) *)
     }
-      -> ((Diagnostics.finalized_diagnostic list * int)
+      -> (Server_status.diagnostics
          * Tast.program Tast_with_dynamic.t Relative_path.Map.t option)
          t
   | LOG_ERRORS : {

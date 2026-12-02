@@ -10,20 +10,24 @@
 open Hh_prelude
 open Option.Monad_infix
 
-(** [take_max_errors n diagnostics] truncate [diagnostics] so its length is
-  at most [n].
-
-  Returns the truncated diagnostics and the dropped diagnostic count. *)
-let take_max_errors
-    (max_errors : int option) (diagnostics_list : (_, _) User_diagnostic.t list)
-    : (_, _) User_diagnostic.t list * int =
-  match max_errors with
-  | Some max_errors ->
-    let (diagnostics_list, dropped_diagnostics) =
-      List.split_n diagnostics_list max_errors
-    in
-    (diagnostics_list, List.length dropped_diagnostics)
-  | None -> (diagnostics_list, 0)
+(** Truncate [diagnostics] so its length is at most [max_diagnostics] *)
+let take_max_diagnostics
+    ?(max_diagnostics : int option)
+    (diagnostics : Diagnostics.finalized_diagnostic list) :
+    Server_command_types.Server_status.diagnostics =
+  let (error_count, warning_count) =
+    Diagnostics.count_errors_and_warnings diagnostics
+  in
+  let visible_diagnostics =
+    match max_diagnostics with
+    | None -> diagnostics
+    | Some limit -> List.take diagnostics limit
+  in
+  {
+    Server_command_types.Server_status.error_list = visible_diagnostics;
+    error_count;
+    warning_count;
+  }
 
 let single_ctx env path file_input =
   let contents =
@@ -48,13 +52,14 @@ let handle :
     a Server_command_types.t ->
     Server_env.env * a =
  fun genv env ~is_stale metadata -> function
-  | Server_command_types.STATUS { max_errors; error_filter } ->
+  | Server_command_types.STATUS { max_errors = max_diagnostics; error_filter }
+    ->
     log_check_response env;
-    let (diagnostics_list, dropped_count) =
+    let diagnostics =
       env.Server_env.diagnostics
       |> Diagnostics.sort_and_finalize
       |> Filter_diagnostics.filter error_filter
-      |> take_max_errors max_errors
+      |> take_max_diagnostics ?max_diagnostics
     in
     let liveness =
       if is_stale then
@@ -75,15 +80,14 @@ let handle :
     ( env,
       {
         Server_command_types.Server_status.liveness;
-        error_list = diagnostics_list;
-        dropped_count;
+        diagnostics;
         last_recheck_stats;
         file_watcher_clock = env.Server_env.clock;
       } )
   | Server_command_types.STATUS_SINGLE
       {
         file_names;
-        max_errors;
+        max_errors = max_diagnostics;
         error_filter;
         preexisting_warnings;
         return_expanded_tast;
@@ -132,7 +136,9 @@ let handle :
           ~error_filter
     in
     let diagnostics =
-      diagnostics |> Diagnostics.sort_and_finalize |> take_max_errors max_errors
+      diagnostics
+      |> Diagnostics.sort_and_finalize
+      |> take_max_diagnostics ?max_diagnostics
     in
     (* Unforced lazy values are closures which make serialization over RPC fail. *)
     let tasts =

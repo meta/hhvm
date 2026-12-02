@@ -12,15 +12,16 @@
 (*****************************************************************************)
 open Hh_prelude
 
-let get_error_list_json
-    (error_format : Diagnostics.format option)
-    (error_list : Diagnostics.finalized_diagnostic list)
+let get_diagnostics_json
+    ~passed
+    (diagnostic_format : Diagnostics.format option)
+    (diagnostics : Diagnostics.finalized_diagnostic list)
     ~(recheck_stats : Telemetry.t option) =
-  let error_format = Diagnostics.format_or_default error_format in
+  let diagnostic_format = Diagnostics.format_or_default diagnostic_format in
   (* for extended reasons, we produce a human-readable format. *)
   let human_formatter =
     Diagnostics.(
-      match error_format with
+      match diagnostic_format with
       | Extended -> Some Extended_diagnostic_formatter.to_string
       | Context
       | Agent
@@ -30,27 +31,15 @@ let get_error_list_json
       | PlainHighlighted ->
         None)
   in
-  let (error_list, did_pass) =
-    match error_list with
-    | [] -> ([], true)
-    | error_list ->
-      let passed =
-        not
-          (List.exists error_list ~f:(fun error ->
-               match error.severity with
-               | Err -> true
-               | Warning _ -> false))
-      in
-      ( List.map
-          ~f:(fun e ->
-            User_diagnostic.to_json ~human_formatter ~filename_to_string:Fn.id e)
-          error_list,
-        passed )
+  let diagnostics_json =
+    List.map
+      diagnostics
+      ~f:(User_diagnostic.to_json ~human_formatter ~filename_to_string:Fn.id)
   in
   let properties =
     [
-      ("passed", `Bool did_pass);
-      ("errors", `List error_list);
+      ("passed", `Bool passed);
+      ("errors", `List diagnostics_json);
       ("version", Hh_version.version_json);
     ]
   in
@@ -62,28 +51,37 @@ let get_error_list_json
   in
   `Assoc properties
 
-let print_error_list_json
+let print_diagnostics_json
+    ~passed
     (oc : Out_channel.t)
-    (error_format : Diagnostics.format option)
-    (error_list : Diagnostics.finalized_diagnostic list)
+    (diagnostic_format : Diagnostics.format option)
+    (diagnostics : Diagnostics.finalized_diagnostic list)
     (recheck_stats : Telemetry.t option) =
-  let res = get_error_list_json error_format error_list ~recheck_stats in
+  let res =
+    get_diagnostics_json ~passed diagnostic_format diagnostics ~recheck_stats
+  in
   Yojson.Safe.to_channel oc res;
   Out_channel.flush oc
 
-let print_error_list
+let print_diagnostics
+    ~passed
     (oc : Out_channel.t)
     ~(stale_msg : string option)
     ~(output_json : bool)
-    ~(error_format : Diagnostics.format option)
-    ~(error_list : Diagnostics.finalized_diagnostic list)
+    ~(diagnostic_format : Diagnostics.format option)
+    ~(diagnostics : Diagnostics.finalized_diagnostic list)
     ~(recheck_stats : Telemetry.t option) =
   (if output_json then
-    print_error_list_json oc error_format error_list recheck_stats
-  else if List.is_empty error_list then
+    print_diagnostics_json
+      ~passed
+      oc
+      diagnostic_format
+      diagnostics
+      recheck_stats
+  else if List.is_empty diagnostics then
     Out_channel.output_string oc "No errors!\n"
   else
-    let sl = List.map ~f:Diagnostics.to_string error_list in
+    let sl = List.map ~f:Diagnostics.to_string diagnostics in
     let sl = List.dedup_and_sort ~compare:String.compare sl in
     List.iter
       ~f:
