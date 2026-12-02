@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<9e6b57062425c26b9f88eb9673d8d763>>
+// @generated SignedSource<<cc022a972ed24f3850f90ab71f8993c8>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -68,10 +68,10 @@ arena_deserializer::impl_deserialize_in_arena!(Format);
 #[rust_to_ocaml(attr = "deriving (eq, hash, ord, show)")]
 pub type Diagnostic = user_diagnostic::UserDiagnostic<pos::Pos, pos_or_decl::PosOrDecl>;
 
-/// Type representing the errors for a single file.
+/// Type representing the diagnostics for a single file.
 pub type PerFileDiagnostics = Vec<Diagnostic>;
 
-/// The type of collections of errors
+/// The type of collections of diagnostics
 #[rust_to_ocaml(attr = "deriving (eq, show)")]
 pub type Diagnostics = relative_path::map::Map<Vec<Diagnostic>>;
 
