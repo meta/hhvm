@@ -18,6 +18,10 @@
 
 #include "hphp/runtime/base/tracing.h"
 
+#include "hphp/util/hash-map.h"
+#include "hphp/util/thread-local.h"
+#include "folly/Range.h"
+#include "folly/lang/Hint.h"
 #include "hphp/runtime/base/init-fini-node.h"
 
 #include "hphp/runtime/server/cli-server.h"
@@ -37,6 +41,15 @@
 #include "common/fbwhoami/FbWhoAmI.h"
 #endif
 
+#include <stddef.h>
+#include <stdint.h>
+#include <algorithm>
+#include <chrono>
+#include <limits>
+#include <new>
+#include <tuple>
+#include <utility>
+#include <vector>
 #include <memory>
 #include <mutex>
 

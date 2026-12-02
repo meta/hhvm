@@ -16,6 +16,22 @@
 
 #include "hphp/runtime/base/type-array.h"
 
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/builtin-functions.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/tv-comparisons.h"
+#include "hphp/runtime/base/tv-conversions.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-refcount.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/bstring.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/array-util.h"
@@ -25,6 +41,10 @@
 #include "hphp/runtime/base/zend-qsort.h"
 #include "hphp/zend/zend-string.h"
 
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <type_traits>
 #include <vector>
 
 namespace HPHP {

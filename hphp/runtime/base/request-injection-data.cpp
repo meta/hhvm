@@ -16,6 +16,10 @@
 
 #include "hphp/runtime/base/request-injection-data.h"
 
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <functional>
 #include <atomic>
 #include <limits>
 #include <string>
@@ -23,9 +27,26 @@
 
 #include <signal.h>
 
+#include <folly/String.h>
+#include <folly/lang/Bits.h>
 #include <folly/Random.h>
 #include <folly/portability/SysTime.h>
 
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/execution-context.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/surprise-flags.h"
+#include "hphp/runtime/base/type-object.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/server/virtual-host.h"
+#include "hphp/runtime/vm/type-profile.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/process.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/util/configs/server.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/file.h"

@@ -3,6 +3,8 @@
 #include "hphp/runtime/base/request-fanout-limit-wrapper.h"
 
 
+#include "hphp/runtime/base/request-fanout-limit.h"
+#include "hphp/runtime/base/request-id.h"
 namespace HPHP {
 
   static RequestFanoutLimit* s_xboxRequestFanoutLimit;

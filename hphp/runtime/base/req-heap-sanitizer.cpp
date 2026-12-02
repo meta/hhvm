@@ -16,6 +16,10 @@
 
 #include "hphp/runtime/base/req-heap-sanitizer.h"
 
+#include <atomic>
+
+#include "hphp/util/alloc-defs.h"
+#include "hphp/util/assertions.h"
 #include "hphp/runtime/base/crash-reporter.h"
 #include "hphp/runtime/base/request-info.h"
 #include "hphp/util/stack-trace.h"

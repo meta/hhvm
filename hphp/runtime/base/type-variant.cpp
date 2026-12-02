@@ -16,6 +16,27 @@
 
 #include "hphp/runtime/base/type-variant.h"
 
+#include <folly/json/dynamic.h>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/object-data.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/strings.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-resource.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/vm/class-meth-data.h"
+#include "hphp/runtime/vm/rclass-meth-data.h"
+#include "hphp/runtime/vm/rfunc-data.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/bespoke-array.h"
@@ -35,6 +56,7 @@
 #include "hphp/util/abi-cxx.h"
 #include "hphp/util/roar.h"
 
+#include <vector>
 #include <utility>
 
 extern "C" __attribute__((weak))

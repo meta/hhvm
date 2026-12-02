@@ -16,6 +16,14 @@
 
 #include "hphp/runtime/base/struct-log-util.h"
 
+#include <string>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/util/struct-log.h"
 #include "hphp/util/stack-trace.h"
 
 namespace HPHP::StructuredLog {

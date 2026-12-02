@@ -16,6 +16,16 @@
 
 #include "hphp/runtime/base/tv-shared.h"
 
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/vm/class-meth-data.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/util/alloc.h"
+#include "hphp/util/assertions.h"
 #include "hphp/runtime/base/apc-stats.h"
 #include "hphp/runtime/base/array-data.h"
 #include "hphp/runtime/base/array-iterator.h"

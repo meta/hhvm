@@ -15,6 +15,21 @@
 */
 #include "hphp/runtime/base/static-string-table.h"
 
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/rds-symbol.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/constant.h"
+#include "hphp/util/alloc.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/service-data.h"
+#include "hphp/util/struct-log.h"
+#include "hphp/util/type-scan.h"
+#include "hphp/util/word-mem.h"
+#include "hphp/util/configs/eval.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/perf-warning.h"
 #include "hphp/runtime/base/type-array.h"
@@ -25,8 +40,14 @@
 
 #include "hphp/util/ptr.h"
 
+#include <folly/AtomicHashArray.h>
 #include <folly/AtomicHashMap.h>
 
+#include <stdint.h>
+#include <string.h>
+#include <algorithm>
+#include <new>
+#include <utility>
 #include <type_traits>
 
 namespace HPHP {

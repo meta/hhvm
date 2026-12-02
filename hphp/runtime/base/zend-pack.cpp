@@ -16,11 +16,21 @@
 */
 
 #include "hphp/runtime/base/zend-pack.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/req-tiny-vector.h"
 
+#include <folly/lang/Bits.h>
 #include <folly/Singleton.h>
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <bit>
 #include <algorithm>
 
 namespace HPHP {

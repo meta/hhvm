@@ -16,9 +16,32 @@
 
 #include "hphp/runtime/base/string-data.h"
 
+#include <ctype.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <limits>
 #include <cmath>
 #include <utility>
 
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/header-kind.h"
+#include "hphp/runtime/base/memory-manager.h"
+#include "hphp/runtime/base/string-data-macros.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/named-entity.h"
+#include "hphp/runtime/vm/unit.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/blob-encoder.h"
+#include "hphp/util/hash.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/util/word-mem.h"
 #include "hphp/runtime/base/tv-conv-throw.h"
 #include "hphp/util/alloc.h"
 

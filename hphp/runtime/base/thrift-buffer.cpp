@@ -16,12 +16,22 @@
 
 #include "hphp/runtime/base/thrift-buffer.h"
 
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-object.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/variable-serializer.h"
+#include "hphp/util/exception.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/variable-unserializer.h"
 
 #include "hphp/util/assertions.h"
 #include "hphp/util/logger.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <vector>
 
 #define INVALID_DATA 1

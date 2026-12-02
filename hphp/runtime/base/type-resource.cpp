@@ -16,6 +16,8 @@
 
 #include "hphp/runtime/base/type-resource.h"
 
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/resource-data.h"
 #include "hphp/runtime/base/type-array.h"
 #include "hphp/runtime/base/type-string.h"
 

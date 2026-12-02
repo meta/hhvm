@@ -15,6 +15,17 @@
 */
 
 #include "hphp/runtime/base/temp-file.h"
+
+#include <errno.h>
+#include <stdlib.h>
+
+#include <folly/String.h>
+
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/file.h"
+#include "hphp/runtime/base/plain-file.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/util/assertions.h"
 #include "hphp/runtime/base/stat-cache.h"
 #include "hphp/runtime/base/runtime-error.h"
 

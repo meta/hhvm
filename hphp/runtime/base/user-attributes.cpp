@@ -15,11 +15,30 @@
 */
 
 #include "hphp/runtime/base/user-attributes.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <atomic>
+#include <string>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/util/copy-ptr.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/tv-comparisons.h"
 #include "hphp/runtime/base/type-array.h"
 #include "hphp/runtime/vm/disas.h"
 
+#include <tbb/tbb_allocator.h>
+#include <folly/container/MapUtil.h>
+#include <folly/hash/Hash.h>
+#include <folly/lang/Hint.h>
+#include <folly/synchronization/HazptrDomain.h>
+#include <folly/synchronization/HazptrHolder.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
 #include <tbb/concurrent_unordered_set.h>
 

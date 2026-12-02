@@ -15,6 +15,9 @@
 */
 
 #include "hphp/runtime/base/url.h"
+
+#include <string.h>
+
 #include "hphp/util/assertions.h"
 
 namespace HPHP {

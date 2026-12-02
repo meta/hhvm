@@ -16,6 +16,20 @@
 
 #include "hphp/runtime/debugger/cmd/cmd_constant.h"
 
+#include <memory>
+
+#include "hphp/runtime/debugger/debugger_command.h"
+#include "hphp/runtime/debugger/debugger_proxy.h"
+#include "hphp/runtime/debugger/debugger_thrift_buffer.h"
+#include "hphp/runtime/base/req-root.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/vm/native.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/debugger/debugger_client.h"
 #include "hphp/runtime/ext/array/ext_array.h"

@@ -14,12 +14,23 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stddef.h>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <utility>
 #include <exception>
 #include <string>
 #include <string_view>
 
 #include "hphp/runtime/base/watchman-connection.h"
 
+#include "hphp/runtime/base/runtime-option.h"
+#include "hphp/runtime/base/watchman.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/hdf.h"
+#include "hphp/util/optional.h"
 #include "hphp/runtime/base/config.h"
 #include "hphp/runtime/base/ini-setting.h"
 #include "hphp/util/configs/sandbox.h"
@@ -27,6 +38,10 @@
 #include "hphp/util/trace.h"
 #include "hphp/util/user-info.h"
 
+#include <folly/portability/Fcntl.h>
+#include <folly/lang/Hint.h>
+#include <folly/synchronization/HazptrDomain.h>
+#include <folly/synchronization/HazptrHolder.h>
 #include <fmt/format.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
 #include <folly/ScopeGuard.h>

@@ -15,8 +15,18 @@
 */
 
 #include "hphp/runtime/base/string-util.h"
+#include <string.h>
 #include <algorithm>
 #include <vector>
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/req-vector.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/configs/server.h"
+#include "hphp/zend/zend-string.h"
 #include "hphp/zend/zend-html.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/util/bstring.h"

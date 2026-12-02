@@ -15,6 +15,21 @@
 */
 #include "hphp/runtime/base/weakref-data.h"
 
+#include <new>
+#include <utility>
+
+#include <folly/ConstexprMath.h>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/object-data.h"
+#include "hphp/runtime/base/req-hash-map.h"
+#include "hphp/runtime/base/req-memory.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/string-hash-map.h"
 #include "hphp/runtime/base/tv-refcount.h"
 #include "hphp/runtime/base/type-object.h"

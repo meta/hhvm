@@ -16,6 +16,13 @@
 
 #include "hphp/runtime/base/request-tracing.h"
 
+#include <atomic>
+#include <utility>
+
+#include <folly/AtomicHashArray.h>
+#include <folly/AtomicHashMap.h>
+
+#include "hphp/util/optional.h"
 #include "hphp/runtime/base/execution-context.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/type-string.h"

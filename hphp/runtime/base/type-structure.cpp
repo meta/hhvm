@@ -16,6 +16,36 @@
 
 #include "hphp/runtime/base/type-structure.h"
 
+#include <stddef.h>
+#include <algorithm>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include <folly/Conv.h>
+#include <folly/String.h>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/base/annot-type.h"
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/req-hash-map.h"
+#include "hphp/runtime/base/req-vector.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-functors.h"
+#include "hphp/runtime/base/tv-array-like.h"
+#include "hphp/runtime/base/tv-conversions.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-structure-kinds.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/type-alias.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/exception.h"
 #include "hphp/runtime/base/array-data.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/array-iterator.h"

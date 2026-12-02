@@ -16,6 +16,10 @@
 
 #include "hphp/runtime/base/zstd-string-buffer.h"
 
+#include <stddef.h>
+
+#include "hphp/runtime/base/string-buffer.h"
+#include "hphp/runtime/base/type-string.h"
 #include "hphp/util/exception.h"
 #include "hphp/util/safe-cast.h"
 

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/ext/icu/icu.h"
 
 #include <unicode/coll.h> // icu

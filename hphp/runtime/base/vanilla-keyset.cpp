@@ -16,6 +16,28 @@
 
 #include "hphp/runtime/base/vanilla-keyset.h"
 
+#include <string.h>
+#include <tuple>
+
+#include <folly/lang/Bits.h>
+
+#include "hphp/runtime/base/apc-handle.h"
+#include "hphp/runtime/base/apc-typed-value.h"
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/hash-table.h"
+#include "hphp/runtime/base/header-kind.h"
+#include "hphp/runtime/base/static-literals.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tv-conversions.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/util/word-mem.h"
 #include "hphp/runtime/base/apc-array.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/array-iterator.h"

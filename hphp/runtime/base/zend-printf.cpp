@@ -19,8 +19,20 @@
 
 #include "hphp/runtime/base/zend-printf.h"
 
+#include <ctype.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 #include <cmath>
 
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/zend/zend-printf.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/execution-context.h"

@@ -16,8 +16,11 @@
 
 #include "hphp/runtime/base/surprise-flags.h"
 
+#include "hphp/util/type-scan.h"
 #include "hphp/util/rds-local.h"
 
+#include <new>
+#include <utility>
 #include <climits>
 #include <type_traits>
 

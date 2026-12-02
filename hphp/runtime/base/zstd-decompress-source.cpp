@@ -20,6 +20,9 @@
 #include <cstring>
 #include <utility>
 
+#include <folly/Range.h>
+
+#include "hphp/runtime/base/contiguous-source.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/exception.h"
 #include "hphp/util/portability.h"

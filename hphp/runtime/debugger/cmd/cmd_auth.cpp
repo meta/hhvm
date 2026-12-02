@@ -16,6 +16,10 @@
 
 #include "hphp/runtime/debugger/cmd/cmd_auth.h"
 
+#include "hphp/runtime/debugger/debugger_command.h"
+#include "hphp/runtime/debugger/debugger_proxy.h"
+#include "hphp/runtime/debugger/debugger_thrift_buffer.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/base/file-util.h"
 #include "hphp/runtime/debugger/debugger_client.h"
 #include "hphp/util/configs/debugger.h"

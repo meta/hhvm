@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <string>
+
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/type-array.h"
 #include "hphp/runtime/base/req-root.h"
 #include "hphp/runtime/debugger/debugger_command.h"

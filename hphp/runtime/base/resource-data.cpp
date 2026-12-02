@@ -14,6 +14,18 @@
    +----------------------------------------------------------------------+
 */
 
+#include <new>
+#include <utility>
+
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-resource.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/array-init.h"
 
 namespace HPHP {

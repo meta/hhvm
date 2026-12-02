@@ -15,11 +15,19 @@
 */
 #include "hphp/runtime/base/string-buffer.h"
 
+#include <stdarg.h>
 #include <algorithm>
 
+#include <folly/ScopeGuard.h>
 #include <folly/Conv.h>
 #include <folly/portability/Fcntl.h>
 
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/req-malloc.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
 #include "hphp/runtime/base/file.h"
 
 #include "hphp/util/conv-10.h"

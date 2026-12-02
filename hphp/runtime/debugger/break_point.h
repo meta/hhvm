@@ -16,12 +16,17 @@
 
 #pragma once
 
+#include <stdint.h>
 #include <list>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "hphp/runtime/base/req-memory.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/source-location.h"
 #include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/unit.h"

@@ -15,6 +15,13 @@
 */
 
 #include "hphp/runtime/base/req-root.h"
+
+#include <vector>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/base/typed-value.h"
 #include "hphp/runtime/base/type-string.h"
 #include "hphp/runtime/base/type-array.h"

@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include <folly/Range.h>
 #include <folly/Synchronized.h>
 #include <folly/json/dynamic.h>
 #include <folly/json/json.h>

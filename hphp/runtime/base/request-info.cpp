@@ -16,11 +16,31 @@
 
 #include "hphp/runtime/base/request-info.h"
 
+#include <algorithm>
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
 #include <map>
 #include <set>
 
 #include <fmt/format.h>
 
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/execution-context.h"
+#include "hphp/runtime/base/memory-usage-stats.h"
+#include "hphp/runtime/base/rds-header.h"
+#include "hphp/runtime/base/request-id.h"
+#include "hphp/runtime/base/request-injection-data.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/vm/native.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/logger.h"
+#include "hphp/util/process.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/mutex.h"
+#include "hphp/util/thread-local.h"
 #include "hphp/util/alloc.h"
 #include "hphp/util/lock.h"
 #include "hphp/util/perf-event.h"

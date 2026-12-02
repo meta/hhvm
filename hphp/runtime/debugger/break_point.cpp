@@ -16,10 +16,27 @@
 
 #include "hphp/runtime/debugger/break_point.h"
 
+#include <assert.h>
+#include <stddef.h>
+#include <utility>
 #include <vector>
 
 #include <folly/Conv.h>
 
+#include "hphp/runtime/debugger/debugger_base.h"
+#include "hphp/runtime/base/object-data.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-object.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/server/transport.h"
+#include "hphp/runtime/vm/act-rec.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/hhbc.h"
+#include "hphp/runtime/vm/preclass.h"
+#include "hphp/runtime/vm/unit.h"
+#include "hphp/runtime/vm/vm-regs.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/debugger/debugger.h"
 #include "hphp/runtime/debugger/debugger_proxy.h"
 #include "hphp/runtime/debugger/debugger_thrift_buffer.h"

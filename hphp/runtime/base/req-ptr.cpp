@@ -15,6 +15,12 @@
 */
 
 #include "hphp/runtime/base/req-ptr.h"
+
+#include <string>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
 #include "hphp/runtime/base/object-data.h"
 #include "hphp/runtime/base/resource-data.h"
 #include "hphp/runtime/base/exceptions.h"

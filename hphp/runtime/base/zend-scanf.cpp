@@ -17,6 +17,18 @@
 
 #include "hphp/runtime/base/zend-scanf.h"
 
+#include <ctype.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hphp/runtime/base/req-malloc.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/util/safe-cast.h"
 #include "hphp/runtime/base/builtin-functions.h"
 
 ///////////////////////////////////////////////////////////////////////////////

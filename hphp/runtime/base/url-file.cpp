@@ -15,7 +15,25 @@
 */
 
 #include "hphp/runtime/base/url-file.h"
+#include <stdlib.h>
+#include <string.h>
 #include <vector>
+
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/http-client.h"
+#include "hphp/runtime/base/mem-file.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/req-vector.h"
+#include "hphp/runtime/base/string-buffer.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/server/transport.h"
+#include "hphp/runtime/vm/native.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/tiny-vector.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/ext/pcre/ext_pcre.h"
 #include "hphp/runtime/ext/stream/ext_stream.h"

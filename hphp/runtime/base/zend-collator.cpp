@@ -15,6 +15,25 @@
    +----------------------------------------------------------------------+
 */
 #include "hphp/runtime/base/zend-collator.h"
+
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
+#include <cmath>
+
+#include <unicode/uchar.h>
+#include <unicode/utypes.h>
+#include <folly/ScopeGuard.h>
+
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/req-malloc.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/ext/icu/icu.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/exception.h"
 #include "hphp/runtime/base/intl-convert.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/runtime-error.h"

@@ -15,6 +15,20 @@
 */
 #include "hphp/runtime/base/typed-value.h"
 
+#include <stdio.h>
+#include <limits>
+
+#include <folly/lang/Hint.h>
+
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/variable-unserializer.h"
+#include "hphp/runtime/vm/lazy-class.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/builtin-functions.h"

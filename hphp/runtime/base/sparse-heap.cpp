@@ -13,6 +13,20 @@
    | license@php.net so we can mail you a copy immediately.               |
    +----------------------------------------------------------------------+
 */
+
+#include <stdlib.h>
+#include <algorithm>
+#include <atomic>
+#include <new>
+#include <utility>
+#include <vector>
+
+#include "hphp/runtime/base/header-kind.h"
+#include "hphp/runtime/base/memory-usage-stats.h"
+#include "hphp/util/address-range.h"
+#include "hphp/util/slab-manager.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/radix-map.h"
 #include "hphp/runtime/base/memory-manager.h"
 #include "hphp/util/alloc.h"
 #include "hphp/util/configs/eval.h"

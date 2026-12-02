@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <string>
+
 #include "hphp/runtime/debugger/debugger_command.h"
 
 namespace HPHP::Eval {

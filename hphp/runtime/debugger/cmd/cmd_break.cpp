@@ -16,6 +16,15 @@
 
 #include "hphp/runtime/debugger/cmd/cmd_break.h"
 
+#include <inttypes.h>
+#include <stdlib.h>
+#include <memory>
+
+#include "hphp/runtime/debugger/break_point.h"
+#include "hphp/runtime/debugger/debugger_command.h"
+#include "hphp/runtime/debugger/debugger_proxy.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/debugger/debugger_client.h"
 
 namespace HPHP::Eval {

@@ -18,6 +18,14 @@
 // NOTE: See also "hphp/zend/zend-string.*".
 
 #include "hphp/runtime/base/zend-string.h"
+#include "hphp/runtime/base/req-malloc.h"
+#include "hphp/runtime/base/req-vector.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/thread-local.h"
 #include "hphp/runtime/base/zend-printf.h"
 
 #include "hphp/util/lock.h"
@@ -25,9 +33,16 @@
 
 #include "hphp/zend/zend-math.h"
 
+#include <ctype.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <optional>
 #include <algorithm>
 #include <cmath>
 
+#include <folly/ScopeGuard.h>
 #include <monetary.h>
 
 #include "hphp/util/bstring.h"

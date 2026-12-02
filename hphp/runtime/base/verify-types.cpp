@@ -16,6 +16,54 @@
 
 #include "hphp/runtime/base/verify-types.h"
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <algorithm>
+#include <atomic>
+#include <exception>
+#include <functional>
+#include <memory>
+#include <thread>
+#include <utility>
+#include <variant>
+
+#include "hphp/runtime/base/attr.h"
+#include "hphp/runtime/base/autoload-map.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/execution-context.h"
+#include "hphp/runtime/base/runtime-option.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-structure.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/func-emitter.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/preclass.h"
+#include "hphp/runtime/vm/repo-file.h"
+#include "hphp/runtime/vm/treadmill.h"
+#include "hphp/runtime/vm/type-alias.h"
+#include "hphp/runtime/vm/type-constraint.h"
+#include "hphp/runtime/vm/unit-emitter.h"
+#include "hphp/runtime/vm/unit.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/atomic-shared-ptr.h"
+#include "hphp/util/exception.h"
+#include "hphp/util/hash-map.h"
+#include "hphp/util/hash-set.h"
+#include "hphp/util/logger.h"
+#include "hphp/util/optional.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/process-cpu.h"
+#include "hphp/util/configs/server.h"
 #include "hphp/runtime/base/autoload-handler.h"
 #include "hphp/runtime/base/program-functions.h"
 #include "hphp/runtime/base/tv-comparisons.h"
@@ -26,6 +74,10 @@
 #include "hphp/util/match.h"
 #include "hphp/util/process.h"
 
+#include <folly/Conv.h>
+#include <folly/ScopeGuard.h>
+#include <folly/container/MapUtil.h>
+#include <folly/lang/Hint.h>
 #include <boost/range/combine.hpp>
 
 namespace HPHP{

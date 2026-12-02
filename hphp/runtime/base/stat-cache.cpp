@@ -17,6 +17,7 @@
 
 #include <sys/stat.h>
 #include <sys/param.h>
+#include <stdlib.h>
 #include <sstream>
 
 #include <folly/MapUtil.h>

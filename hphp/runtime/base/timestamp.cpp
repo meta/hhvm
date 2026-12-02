@@ -15,7 +15,15 @@
 */
 #include "hphp/runtime/base/timestamp.h"
 
+#include <stdio.h>
+#include <time.h>
+
 #include <folly/portability/SysTime.h>
+
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/timezone.h"
+#include "hphp/util/type-scan.h"
 
 extern "C" {
 #include <timelib.h>

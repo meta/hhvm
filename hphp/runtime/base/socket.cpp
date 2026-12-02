@@ -18,6 +18,11 @@
 #include <folly/portability/Fcntl.h>
 #include <folly/portability/Sockets.h>
 
+#include "hphp/runtime/base/file.h"
+#include "hphp/runtime/base/request-injection-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/util/assertions.h"
 #include "hphp/runtime/base/request-info.h"
 #include "hphp/runtime/base/exceptions.h"
 #include "hphp/runtime/server/server-stats.h"

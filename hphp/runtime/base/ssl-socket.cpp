@@ -15,12 +15,30 @@
 */
 
 #include "hphp/runtime/base/ssl-socket.h"
+
+#include <errno.h>
+#include <string.h>
+
+#include "hphp/runtime/base/file.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/socket.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/util/network.h"
+#include "hphp/util/lock.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/file-util.h"
 #include "hphp/runtime/base/runtime-error.h"
 #include "hphp/runtime/base/req-ptr.h"
 #include "hphp/runtime/base/string-util.h"
 #include "hphp/runtime/server/server-stats.h"
 
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/ssl.h>
+#include <openssl/sslerr.h>
 #include <folly/String.h>
 #include <folly/portability/Sockets.h>
 #include <folly/portability/SysTime.h>

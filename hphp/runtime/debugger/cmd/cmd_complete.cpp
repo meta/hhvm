@@ -15,7 +15,12 @@
 */
 
 #include "hphp/runtime/debugger/cmd/cmd_complete.h"
+#include <stddef.h>
 #include <vector>
+#include "hphp/runtime/debugger/debugger_client.h"
+#include "hphp/runtime/debugger/debugger_command.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/debugger/cmd/cmd_info.h"
 
 namespace HPHP::Eval {

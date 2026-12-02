@@ -16,8 +16,29 @@
 
 #include "hphp/runtime/base/timezone.h"
 
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <new>
+#include <string>
+#include <utility>
+
+#include <folly/ScopeGuard.h>
 #include <folly/AtomicHashArray.h>
 
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/request-info.h"
+#include "hphp/runtime/base/request-injection-data.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/ext/std/ext_std_misc.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/mutex.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/datetime.h"

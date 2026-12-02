@@ -15,12 +15,24 @@
 */
 
 #include "hphp/runtime/base/stats.h"
+#include <inttypes.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <iterator>
+#include <string>
 #include <algorithm>
 #include <atomic>
 #include <utility>
 #include <vector>
+#include <folly/container/F14Map.h>
+#include <folly/lang/Hint.h>
 #include <fmt/format.h>
 
+#include "hphp/util/assertions.h"
+#include "hphp/util/hash-map.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/base/execution-context.h"
 #include "hphp/runtime/base/string-data.h"
 

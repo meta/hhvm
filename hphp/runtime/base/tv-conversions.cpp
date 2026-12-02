@@ -14,8 +14,20 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+#include <string>
+
 #include <fmt/format.h>
 
+#include "hphp/runtime/base/array-common.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/tv-array-like.h"
+#include "hphp/runtime/base/tv-conv-throw.h"
+#include "hphp/runtime/base/tv-conversions.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/runtime/vm/type-constraint.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/array-data.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/collections.h"

@@ -14,6 +14,12 @@
    +----------------------------------------------------------------------+
 */
 
+#include <stdint.h>
+
+#include "hphp/runtime/vm/class-meth-data.h"
+#include "hphp/runtime/vm/class.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/runtime/vm/rfunc-data.h"
 #include "hphp/runtime/base/array-data.h"
 #include "hphp/runtime/base/datatype.h"
 #include "hphp/runtime/base/object-data.h"

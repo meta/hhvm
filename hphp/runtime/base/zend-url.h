@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include <stddef.h>
+
 #include "hphp/runtime/base/type-string.h"
 
 namespace HPHP {

@@ -16,6 +16,38 @@
 
 #include "hphp/runtime/base/runtime-option.h"
 
+#include "hphp/hack/src/parser/ffi_bridge/parser_ffi.rs.h"
+#include "hphp/runtime/base/file.h"
+#include "hphp/runtime/base/package.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/stream-wrapper-registry.h"
+#include "hphp/runtime/base/stream-wrapper.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tracing.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/configs/repo-options-flags-generated.h"
+#include "hphp/runtime/ext/stream/ext_stream.h"
+#include "hphp/runtime/server/ip-block-map.h"
+#include "hphp/runtime/vm/treadmill.h"
+#include "hphp/util/alloc.h"
+#include "hphp/util/arena.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/functional.h"
+#include "hphp/util/hash-map.h"
+#include "hphp/util/hash.h"
+#include "hphp/util/process-cpu.h"
+#include "hphp/util/process-host.h"
+#include "hphp/util/rds-local.h"
+#include "hphp/util/sha1.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/util/type-scan.h"
+#include "hphp/util/trace.h"
+#include "hphp/util/configs/autoload.h"
+#include "hphp/util/configs/errorhandling.h"
+#include "hphp/util/configs/jit.h"
 #include "hphp/hack/src/hackc/compile/options_gen.h"
 #include "hphp/hack/src/hackc/ffi_bridge/compiler_ffi.rs.h"
 #include "hphp/runtime/base/autoload-handler.h"
@@ -71,6 +103,17 @@
 #include "hphp/util/struct-log.h"
 #include "hphp/zend/zend-string.h"
 
+#include <errno.h>
+#include <inttypes.h>
+#include <string.h>
+#include <atomic>
+#include <ctime>
+#include <functional>
+#include <iomanip>
+#include <new>
+#include <optional>
+#include <string_view>
+#include <utility>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
@@ -81,6 +124,12 @@
 #include <stdexcept>
 #include <vector>
 
+#include <folly/portability/Fcntl.h>
+#include <tbb/concurrent_hash_map.h>
+#include <folly/json/dynamic.h>
+#include <folly/json/json.h>
+#include <folly/lang/Assume.h>
+#include <folly/lang/Hint.h>
 #include <boost/algorithm/string/predicate.hpp>
 #include <fmt/format.h>
 #include <folly/Conv.h>

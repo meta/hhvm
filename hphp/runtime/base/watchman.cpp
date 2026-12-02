@@ -16,12 +16,31 @@
 
 #include "hphp/runtime/base/watchman.h"
 
+#include <stdint.h>
+#include <atomic>
+#include <functional>
+#include <iterator>
+#include <mutex>
+#include <system_error>
+#include <utility>
 #include <chrono>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include <folly/Optional.h>
+#include <fmt/format.h>
+#include <folly/ExceptionWrapper.h>
+#include <folly/Executor.h>
+#include <folly/Try.h>
+#include <folly/Utility.h>
+#include <folly/container/F14Map.h>
+#include <folly/futures/Future.h>
+#include <folly/io/async/AsyncSocketException.h>
+#include <folly/json/dynamic.h>
+#include <folly/lang/Exception.h>
+#include <folly/lang/Hint.h>
 #include <folly/Singleton.h>
 #include <folly/Synchronized.h>
 #include <folly/concurrency/ConcurrentHashMap.h>
@@ -30,6 +49,7 @@
 #include <folly/futures/FutureSplitter.h>
 #include <folly/json/json.h>
 
+#include "watchman/cppclient/WatchmanClient.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/hash-map.h"
 #include "hphp/util/optional.h"

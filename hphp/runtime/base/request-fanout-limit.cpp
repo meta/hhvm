@@ -16,6 +16,9 @@
 
 #include "hphp/runtime/base/request-fanout-limit.h"
 
+#include "hphp/runtime/base/request-id.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/service-data.h"
 #include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/server/server-note.h"
 #include "hphp/system/systemlib.h"

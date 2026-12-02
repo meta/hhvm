@@ -14,6 +14,14 @@
    +----------------------------------------------------------------------+
 */
 
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/stream-wrapper.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/vm/native.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/data-stream-wrapper.h"
 #include "hphp/runtime/base/file-stream-wrapper.h"
@@ -21,6 +29,16 @@
 #include "hphp/runtime/base/http-stream-wrapper.h"
 #include "hphp/runtime/base/php-stream-wrapper.h"
 #include "hphp/runtime/base/stream-wrapper-registry.h"
+
+#include <ctype.h>
+#include <string.h>
+#include <functional>
+#include <new>
+#include <string>
+#include <utility>
+
+#include <folly/lang/Hint.h>
+
 #include "hphp/runtime/base/string-hash-set.h"
 #include "hphp/runtime/base/string-hash-map.h"
 #include "hphp/runtime/ext/string/ext_string.h"

@@ -16,6 +16,43 @@
 
 #include "hphp/runtime/base/variable-serializer.h"
 
+#include <folly/ScopeGuard.h>
+
+#include "hphp/runtime/base/array-data-defs.h"
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/attr.h"
+#include "hphp/runtime/base/builtin-functions.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/exceptions.h"
+#include "hphp/runtime/base/header-kind-shared.h"
+#include "hphp/runtime/base/header-kind.h"
+#include "hphp/runtime/base/memory-usage-stats.h"
+#include "hphp/runtime/base/object-data.h"
+#include "hphp/runtime/base/req-hash-map.h"
+#include "hphp/runtime/base/req-root.h"
+#include "hphp/runtime/base/req-vector.h"
+#include "hphp/runtime/base/resource-data.h"
+#include "hphp/runtime/base/runtime-error.h"
+#include "hphp/runtime/base/string-buffer.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tv-array-like.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-object.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/base/types.h"
+#include "hphp/runtime/vm/class-meth-data.h"
+#include "hphp/runtime/vm/coeffects.h"
+#include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/preclass.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/portability.h"
+#include "hphp/util/safe-cast.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/zend/zend-printf.h"
 #include "hphp/runtime/base/array-iterator.h"
 #include "hphp/runtime/base/array-provenance.h"
 #include "hphp/runtime/base/backtrace.h"
@@ -45,6 +82,12 @@
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/rds-local.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <exception>
+#include <string>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 

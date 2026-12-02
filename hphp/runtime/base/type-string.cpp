@@ -16,6 +16,12 @@
 
 #include "hphp/runtime/base/type-string.h"
 
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/util/assertions.h"
+#include "hphp/zend/zend-printf.h"
 #include "hphp/runtime/base/builtin-functions.h"
 #include "hphp/runtime/base/comparisons.h"
 #include "hphp/runtime/base/init-fini-node.h"
@@ -23,8 +29,13 @@
 #include "hphp/runtime/base/zend-printf.h"
 #include "hphp/util/conv-10.h"
 
+#include <usdt/usdt_upstream.h>
 #include <usdt/usdt.h>
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <tuple>
 #include <algorithm>
 
 namespace HPHP {

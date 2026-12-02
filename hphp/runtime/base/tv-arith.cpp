@@ -15,13 +15,34 @@
 */
 #include "hphp/runtime/base/tv-arith.h"
 
+#include <stdint.h>
+#include <functional>
+#include <string>
 #include <type_traits>
 #include <limits>
 #include <algorithm>
 
+#include <usdt/usdt_upstream.h>
 #include <fmt/format.h>
 #include <usdt/usdt.h>
 
+#include "hphp/runtime/base/array-data.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tv-conv-throw.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-type.h"
+#include "hphp/runtime/base/tv-val.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/runtime/vm/lazy-class.h"
+#include "hphp/runtime/vm/native.h"
+#include "hphp/runtime/vm/type-constraint.h"
+#include "hphp/system/systemlib.h"
+#include "hphp/util/assertions.h"
+#include "hphp/util/portability.h"
 #include "hphp/runtime/base/array-data-defs.h"
 #include "hphp/runtime/base/double-to-int64.h"
 #include "hphp/runtime/base/runtime-error.h"

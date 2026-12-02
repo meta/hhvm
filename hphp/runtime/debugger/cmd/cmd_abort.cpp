@@ -16,6 +16,8 @@
 
 #include "hphp/runtime/debugger/cmd/cmd_abort.h"
 
+#include "hphp/runtime/debugger/debugger_command.h"
+#include "hphp/util/trace.h"
 #include "hphp/runtime/debugger/debugger_client.h"
 
 namespace HPHP::Eval {

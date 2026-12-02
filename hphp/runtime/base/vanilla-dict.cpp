@@ -16,6 +16,25 @@
 
 #include "hphp/runtime/base/vanilla-dict.h"
 
+#include <folly/lang/Bits.h>
+
+#include "hphp/runtime/base/apc-handle.h"
+#include "hphp/runtime/base/array-key-types.h"
+#include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/hash-table.h"
+#include "hphp/runtime/base/header-kind.h"
+#include "hphp/runtime/base/request-info.h"
+#include "hphp/runtime/base/static-literals.h"
+#include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/string-data.h"
+#include "hphp/runtime/base/tv-mutate.h"
+#include "hphp/runtime/base/tv-variant.h"
+#include "hphp/runtime/base/type-string.h"
+#include "hphp/runtime/base/type-variant.h"
+#include "hphp/runtime/base/typed-value.h"
+#include "hphp/util/thread-local.h"
+#include "hphp/util/word-mem.h"
+#include "hphp/util/configs/server.h"
 #include "hphp/runtime/base/apc-array.h"
 #include "hphp/runtime/base/array-data.h"
 #include "hphp/runtime/base/array-init.h"
@@ -32,6 +51,7 @@
 #include "hphp/util/trace.h"
 
 
+#include <string.h>
 #include <algorithm>
 
 #include "hphp/runtime/base/vanilla-dict-defs.h"

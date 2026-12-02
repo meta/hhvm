@@ -16,6 +16,7 @@
 
 #include "hphp/runtime/base/stack-logger.h"
 
+#include <string>
 #ifndef HHVM_FACEBOOK
 
 // folly::symbolizer isn't supported on all the platforms that HHVM is, so we

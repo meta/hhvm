@@ -16,6 +16,12 @@
 
 #include "hphp/runtime/base/type-object.h"
 
+#include <stddef.h>
+
+#include "hphp/runtime/base/object-data.h"
+#include "hphp/runtime/base/req-ptr.h"
+#include "hphp/runtime/base/type-array.h"
+#include "hphp/runtime/base/type-string.h"
 #include "hphp/runtime/base/array-iterator.h"
 
 #include "hphp/runtime/ext/datetime/ext_datetime.h"

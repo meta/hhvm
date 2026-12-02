@@ -15,8 +15,14 @@
 */
 
 #include "hphp/runtime/base/thread-safe-setlocale.h"
+#include <locale.h>
+#include <map>
+#include <new>
+#include <utility>
 #include <string.h>
 #include <math.h>
+#include "hphp/runtime/base/locale.h"
+#include "hphp/util/type-scan.h"
 #include "hphp/runtime/base/string-buffer.h"
 #include "hphp/runtime/base/execution-context.h"
 #include "hphp/util/rds-local.h"
