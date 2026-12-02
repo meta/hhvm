@@ -182,12 +182,6 @@ module Const_value = struct
     | CVConstAccess (cls, member) -> cls ^ "::" ^ member
     | CVAbsent -> "<absent>"
 
-  (** Values used only for shape key normalisation. *)
-  type concrete_value =
-    | SKVInt of Int64.t
-    | SKVString of string
-  [@@deriving ord]
-
   let concrete_value ~member_name (value : t) =
     match value with
     | CVInt value -> Some (SKVInt (Int64.of_int value))

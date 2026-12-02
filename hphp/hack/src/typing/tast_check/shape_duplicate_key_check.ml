@@ -11,9 +11,9 @@ open Aast
 open Typing_defs
 
 module Runtime_value_map = Stdlib.Map.Make (struct
-  type t = Const_value.concrete_value
+  type t = shape_key_value
 
-  let compare = Const_value.compare_concrete_value
+  let compare = compare_shape_key_value
 end)
 
 module Shape_key = Typing_shape_key.Make (Tast_env)
@@ -68,8 +68,8 @@ let report_duplicate_runtime_value
   else
     let runtime_value_text =
       match runtime_value with
-      | Const_value.SKVInt value -> Int64.to_string value
-      | Const_value.SKVString value -> value
+      | SKVInt value -> Int64.to_string value
+      | SKVString value -> value
     in
     let diagnostic =
       Naming_error_utils.to_user_diagnostic

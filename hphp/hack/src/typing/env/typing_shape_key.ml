@@ -22,18 +22,17 @@ module type Env = sig
 end
 
 module Make (Env : Env) = struct
-  let runtime_value env (field : tshape_field_name) :
-      Const_value.concrete_value option =
+  let runtime_value env (field : tshape_field_name) : shape_key_value option =
     match field with
     | TSFregex_group (_, literal) ->
       Option.map (Hhbc_string_utils.parse_int_literal literal) ~f:(fun n ->
-          Const_value.SKVInt n)
-    | TSFlit_str (_, value) -> Some (Const_value.SKVString value)
+          SKVInt n)
+    | TSFlit_str (_, value) -> Some (SKVString value)
     | TSFclass_const ((_, class_name), (_, "class")) ->
       let (_ : Decl_provider.class_decl Decl_entry.t) =
         Env.get_class env class_name
       in
-      Some (Const_value.SKVString (runtime_class_name class_name))
+      Some (SKVString (runtime_class_name class_name))
     | TSFclass_const ((_, class_name), (_, member_name)) ->
       (match Env.get_class env class_name with
       | Decl_entry.Found cls -> Env.get_const env cls member_name

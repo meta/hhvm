@@ -69,6 +69,11 @@ type tshape_field_name =
   | TSFclass_const of pos_id * pos_string
 [@@deriving eq, ord, show]
 
+type shape_key_value =
+  | SKVInt of Int64.t
+  | SKVString of Ast_defs.byte_string
+[@@deriving eq, ord, show]
+
 (** This is similar to Aast.ShapeField, but contains Pos_or_decl.t
     instead of Pos.t. Aast.ShapeField is used in shape expressions,
     while this is used in shape types. *)

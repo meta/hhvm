@@ -54,7 +54,7 @@ use Other\Target as Alias;
   parse_value_source ~parser_options source
 
 let show_value value =
-  let open Typing_defs.Const_value in
+  let open Typing_defs in
   match value with
   | Some (SKVInt value) -> "int " ^ Int64.to_string value
   | Some (SKVString value) -> Printf.sprintf "string %S" value
@@ -62,7 +62,7 @@ let show_value value =
 
 (* Each case is (test name, declaration keyword, initializer, normalized value). *)
 let cases =
-  let open Typing_defs.Const_value in
+  let open Typing_defs in
   [
     ("integer", "class", "0x2a", Some (SKVInt 42L));
     ("integer_decimal", "class", "42", Some (SKVInt 42L));
@@ -165,7 +165,7 @@ let () =
              assert_equal
                ~printer:show_value
                (Option.map expected ~f:(fun value ->
-                    Typing_defs.Const_value.SKVString value))
+                    Typing_defs.SKVString value))
                (parse_value ~namespace ~parser_options "class" expression))
        @ List.concat_map
            [
@@ -196,7 +196,7 @@ let () =
                  in
                  assert_equal
                    ~printer:show_value
-                   (Some (Typing_defs.Const_value.SKVString expected))
+                   (Some (Typing_defs.SKVString expected))
                    (parse_value
                       ~namespace
                       ~parser_options
@@ -214,11 +214,11 @@ let () =
                    (parse_value "class" literal)
                    (Option.map
                       (Hhbc_string_utils.parse_int_literal literal)
-                      ~f:(fun n -> Typing_defs.Const_value.SKVInt n))) );
+                      ~f:(fun n -> Typing_defs.SKVInt n))) );
            ( "enum_xhp_nameof" >:: fun _ ->
              assert_equal
                ~printer:show_value
-               (Some (Typing_defs.Const_value.SKVString "xhp_foo__bar"))
+               (Some (Typing_defs.SKVString "xhp_foo__bar"))
                (parse_value_source
                   ~parser_options
                   "<?hh enum Example: string { KEY = nameof :foo:bar; }") );

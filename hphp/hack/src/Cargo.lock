@@ -3304,6 +3304,7 @@ dependencies = [
  "naming_types",
  "no_pos_hash",
  "ocamlrep",
+ "ocamlrep_caml_builtins",
  "packages",
  "parser_core_types",
  "pretty_assertions",

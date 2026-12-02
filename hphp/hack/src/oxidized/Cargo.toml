@@ -29,6 +29,7 @@ itertools = "0.15.0"
 naming_types = { path = "../naming/rust/naming_types" }
 no_pos_hash = { path = "../utils/no_pos_hash" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
+ocamlrep_caml_builtins = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 packages = { path = "../packages/cargo" }
 parser_core_types = { path = "../parser/cargo/core_types" }
 rc_pos = { path = "../utils/rust/pos" }

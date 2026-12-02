@@ -8,6 +8,8 @@
 
 (** Resolution of shape field names to the runtime array keys they denote. *)
 
+open Typing_defs
+
 module type Env = sig
   type env
 
@@ -15,7 +17,7 @@ module type Env = sig
     env -> Decl_provider.type_key -> Decl_provider.class_decl Decl_entry.t
 
   val get_const :
-    env -> Decl_provider.class_decl -> string -> Typing_defs.class_const option
+    env -> Decl_provider.class_decl -> string -> class_const option
 end
 
 module Make (Env : Env) : sig
@@ -23,14 +25,9 @@ module Make (Env : Env) : sig
       statically known: a missing class or constant, an abstract constant, or
       a constant without a recorded value. Records dependencies on the classes
       and constants it reads. *)
-  val runtime_value :
-    Env.env ->
-    Typing_defs.tshape_field_name ->
-    Typing_defs.Const_value.concrete_value option
+  val runtime_value : Env.env -> tshape_field_name -> shape_key_value option
 end
 
 (** [Make] over [Typing_env]. *)
 val runtime_value :
-  Typing_env_types.env ->
-  Typing_defs.tshape_field_name ->
-  Typing_defs.Const_value.concrete_value option
+  Typing_env_types.env -> tshape_field_name -> shape_key_value option

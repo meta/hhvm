@@ -118,16 +118,10 @@ module Const_value : sig
       [member_name] supplies the name for the [CVLabel] case. *)
   val value_repr : member_name:string -> t -> string
 
-  (** Values used only for shape key normalisation. *)
-  type concrete_value =
-    | SKVInt of Int64.t
-    | SKVString of string
-  [@@deriving ord]
-
   (** For shape key normalisation only; [nameof] values become class-name strings,
       with legacy XHP names mangled as at runtime. Unrecorded and unresolved values
       return [None]. *)
-  val concrete_value : member_name:string -> t -> concrete_value option
+  val concrete_value : member_name:string -> t -> shape_key_value option
 
   (** Whether the value cannot be resolved to a concrete, comparable form. *)
   val is_uncheckable : t -> bool

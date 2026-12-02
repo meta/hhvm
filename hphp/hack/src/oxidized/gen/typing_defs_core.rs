@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<49ed13156fbb6d9805933090ebb25d8a>>
+// @generated SignedSource<<f11b800171fa2f36cee1cef2e7cf132f>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -14,6 +14,7 @@ use no_pos_hash::NoPosHash;
 use ocamlrep::FromOcamlRep;
 use ocamlrep::FromOcamlRepIn;
 use ocamlrep::ToOcamlRep;
+use ocamlrep_caml_builtins::Int64;
 pub use reason::PosId;
 use serde::Deserialize;
 use serde::Serialize;
@@ -180,6 +181,28 @@ pub enum TshapeFieldName {
     TSFlitStr(PosByteString),
     #[rust_to_ocaml(name = "TSFclass_const")]
     TSFclassConst(PosId, PosString),
+}
+
+#[derive(
+    Clone,
+    Debug,
+    Deserialize,
+    Eq,
+    EqModuloPos,
+    FromOcamlRep,
+    Hash,
+    NoPosHash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+    Serialize,
+    ToOcamlRep
+)]
+#[rust_to_ocaml(attr = "deriving (eq, hash, ord, show)")]
+#[repr(C, u8)]
+pub enum ShapeKeyValue {
+    SKVInt(Int64),
+    SKVString(bstr::BString),
 }
 
 #[derive(

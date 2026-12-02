@@ -64,6 +64,11 @@ type tshape_field_name =
   | TSFclass_const of pos_id * pos_string
 [@@deriving eq, hash, ord, show]
 
+type shape_key_value =
+  | SKVInt of Int64.t
+  | SKVString of t_byte_string
+[@@deriving eq, hash, ord, show]
+
 module TShapeField = struct
   type t = tshape_field_name [@@deriving hash, show { with_path = false }]
 
