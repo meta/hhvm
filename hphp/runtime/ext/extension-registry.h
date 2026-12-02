@@ -47,7 +47,6 @@ void threadShutdown();
 void requestInit();
 void requestShutdown();
 
-void moduleDeclInit();
 
 bool modulesInitialised();
 

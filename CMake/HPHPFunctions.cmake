@@ -165,7 +165,6 @@ function(embed_all_systemlibs TARGET ROOT DEST)
     list(APPEND SLIB_RELATIVE_PATHS ${SLIB_RELATIVE_PATH})
     list(
       APPEND PRECOMPILED_SYSTEMLIB_FILES
-      ${CMAKE_CURRENT_BINARY_DIR}/slib/${SLIB_FILENAME}.decls
       ${CMAKE_CURRENT_BINARY_DIR}/slib/${SLIB_FILENAME}.ue
     )
   endforeach()

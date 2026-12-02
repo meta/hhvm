@@ -33,7 +33,6 @@
 #include "hphp/runtime/ext/apc/ext_apc.h"
 #include "hphp/runtime/base/program-functions.h"
 #include "hphp/runtime/base/tv-shared.h"
-#include "hphp/runtime/vm/builtin-symbol-map.h"
 #include "hphp/runtime/vm/native-func-table.h"
 #include "hphp/runtime/vm/runtime-compiler.h"
 #include "hphp/runtime/vm/unit.h"
@@ -134,20 +133,6 @@ void Extension::loadEmitters(const EmbeddedDataReader& reader) {
   for (auto const& name : hackFiles()) {
     loadSystemlib(reader, name);
   }
-}
-
-void Extension::loadDecls(const EmbeddedDataReader& reader) {
-  // Look for "ext.{namehash}" in the binary and grab its decls
-  for (auto const& name : hackFiles()) {
-    loadDeclsFrom(reader, name);
-  }
-}
-
-void Extension::loadDeclsFrom(const EmbeddedDataReader& reader,
-                              const std::string& name) {
-  auto serialized_decls = reader.readSectionForPath("/:" + name + ".decls");
-  always_assert(serialized_decls.size() > 0);
-  Native::registerBuiltinSymbols(serialized_decls);
 }
 
 void Extension::deserialize(BlobDecoder& sd) {

@@ -2752,13 +2752,6 @@ void hphp_process_init(bool initForWorkerProcess /* = false */,
     jit::processInitProfData();
     jit::processInitTransStats();
   }
-  if (Cfg::Eval::EnableDecl) {
-    BootStats::markStart("s_builtin_symbols_populated");
-    if (!initForWorkerProcess) {
-      ExtensionRegistry::moduleDeclInit();
-    }
-    BootStats::mark("s_builtin_symbols_populated");
-  }
   BootStats::markStart("g_vmProcessInit");
   g_vmProcessInit();
   BootStats::mark("g_vmProcessInit");

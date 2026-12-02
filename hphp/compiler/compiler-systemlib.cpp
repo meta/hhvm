@@ -16,8 +16,6 @@
 
 #include "hphp/compiler/compiler-systemlib.h"
 
-#include "hphp/hack/src/hackc/ffi_bridge/compiler_ffi.rs.h"
-
 #include "hphp/hhvm/process-init.h"
 
 #include "hphp/runtime/base/file-util.h"
@@ -206,29 +204,6 @@ bool compile_systemlib(const std::filesystem::path& path,
   uew.serde(uew_encoder);
 
   boost::filesystem::save_string_file(output_dir + "/" + path.filename().string() + ".ue", std::string(static_cast<const char*>(uew_encoder.data()), uew_encoder.size()));
-
-  // Create Decls
-  auto const& defaults = RepoOptions::defaultsForSystemlib();
-
-  hackc::DeclParserConfig options;
-  defaults.flags().initDeclConfig(options);
-
-  options.use_obr_decls=false;
-  auto decls = hackc::direct_decl_parse_and_serialize(
-    options,
-    fname,
-    {(const uint8_t*)content.data(), content.size()}
-  );
-
-  if (decls.has_errors) {
-    Logger::Error("Something went wrong when getting decls for %s because it "
-                  "has errors",
-                  fname.c_str());
-    return false;
-  }
-
-  auto serialized = hackc::decls_holder_to_binary(*decls.decls);
-  boost::filesystem::save_string_file(output_dir + "/" + path.filename().string() + ".decls", std::string(serialized.begin(), serialized.end()));
 
   return true;
 }

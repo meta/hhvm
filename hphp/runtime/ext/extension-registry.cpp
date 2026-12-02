@@ -192,14 +192,6 @@ void moduleRegisterNative() {
   }
 }
 
-void moduleDeclInit() {
-  assertx(s_sorted);
-  EmbeddedDataReader reader;
-  for (auto& ext : s_ordered) {
-    ext->loadDecls(reader);
-  }
-}
-
 void cliClientInit() {
   assertx(s_sorted);
   for (auto& ext : s_ordered) {
