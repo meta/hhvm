@@ -1,0 +1,66 @@
+error: Typing[4110] Invalid return type [1]
+-> Expected `shape('a' => int, 'b' => int, ...)` [2]
+-> But got `(shape(...T, ...shape('a' => int, 'b' => string)) & shape(...T, ...shape('b' => string, 'c' => bool))) where T as shape(?'p' => shape(...T, ...shape('a' => int, 'b' => string)), ...), T as shape(?'p' => shape(...T, ...shape('b' => string, 'c' => bool)), ...)` [3]
+
+recursive_upper_bounds_bad_return.php:10:10
+ 5 | function recursive_upper_bounds_bad_return<T>(
+ 6 |   shape(...T, 'z' => bool) $row,
+ 7 | ): shape(?'p' => shape('a' => int, 'b' => int, ...), ...) where
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+ 8 |   T as shape(?'p' => shape(...T, 'a' => int, 'b' => string), ...),
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [3]
+ 9 |   T as shape(?'p' => shape(...T, 'b' => string, 'c' => bool), ...) {
+10 |   return $row;
+   |          ^^^^ [1]
+11 | }
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `int` [2]
+-> But got `string` [3]
+
+recursive_upper_bounds_bad_return.php:10:10
+ 5 | function recursive_upper_bounds_bad_return<T>(
+ 6 |   shape(...T, 'z' => bool) $row,
+ 7 | ): shape(?'p' => shape('a' => int, 'b' => int, ...), ...) where
+   |                                           ^^^ [2]
+ 8 |   T as shape(?'p' => shape(...T, 'a' => int, 'b' => string), ...),
+   |                                                     ^^^^^^ [3]
+ 9 |   T as shape(?'p' => shape(...T, 'b' => string, 'c' => bool), ...) {
+10 |   return $row;
+   |          ^^^^ [1]
+11 | }
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `int` [2]
+-> But got `string` [3]
+
+recursive_upper_bounds_bad_return.php:10:10
+ 5 | function recursive_upper_bounds_bad_return<T>(
+ 6 |   shape(...T, 'z' => bool) $row,
+ 7 | ): shape(?'p' => shape('a' => int, 'b' => int, ...), ...) where
+   |                                           ^^^ [2]
+ 8 |   T as shape(?'p' => shape(...T, 'a' => int, 'b' => string), ...),
+ 9 |   T as shape(?'p' => shape(...T, 'b' => string, 'c' => bool), ...) {
+   |                                         ^^^^^^ [3]
+10 |   return $row;
+   |          ^^^^ [1]
+11 | }
+
+error: Typing[4163] Invalid return type [1]
+-> The field `a` is **optional** [2]
+-> The field `a` is defined as **required** [2]
+-> `a` is defined here [3]
+
+recursive_upper_bounds_bad_return.php:10:10
+ 5 | function recursive_upper_bounds_bad_return<T>(
+ 6 |   shape(...T, 'z' => bool) $row,
+ 7 | ): shape(?'p' => shape('a' => int, 'b' => int, ...), ...) where
+   |                               ^^^ [3]
+ 8 |   T as shape(?'p' => shape(...T, 'a' => int, 'b' => string), ...),
+ 9 |   T as shape(?'p' => shape(...T, 'b' => string, 'c' => bool), ...) {
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+10 |   return $row;
+   |          ^^^^ [1]
+11 | }
+
+4 errors found

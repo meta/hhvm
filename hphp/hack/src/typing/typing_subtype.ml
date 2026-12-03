@@ -3440,19 +3440,27 @@ end = struct
       ~r
       ~(sub : Typing_shape_normalize.Row.t)
       ~(super : Typing_shape_normalize.Row.t) =
-    let labels = Typing_corners.subrow_labels cache env ~sub ~super r in
-    List.fold_left labels ~init:(valid env) ~f:(fun acc label ->
-        acc &&& fun env ->
-        subrow_splat_at
-          ~subtype_env
-          ~env
-          ~cache
-          ~this_ty
-          ~super_like
-          ~r
-          ~sub
-          ~super
-          label)
+    let ty_sub = Typing_shape_normalize.Row.to_ty ~reason:r sub in
+    let ty_super = Typing_shape_normalize.Row.to_ty ~reason:r super in
+    if
+      equal_locl_ty ty_sub ty_super
+      && Int.equal (Typing_corners.Splat_elem.compare ty_sub ty_super) 0
+    then
+      valid env
+    else
+      let labels = Typing_corners.subrow_labels cache env ~sub ~super r in
+      List.fold_left labels ~init:(valid env) ~f:(fun acc label ->
+          acc &&& fun env ->
+          subrow_splat_at
+            ~subtype_env
+            ~env
+            ~cache
+            ~this_ty
+            ~super_like
+            ~r
+            ~sub
+            ~super
+            label)
 
   and subrow_splat_at
       ~(subtype_env : Subtype_env.t)

@@ -23,7 +23,7 @@ constraint_equivs_bad_field_type.php:15:10
 10 | }
 11 | 
 12 | function field_super<T2 as shape('b' => bool), T1 super T2 as shape('b' => bool)>(
-   |                                                                            ^^^^ [3]
+   |                                         ^^^^ [3]
 13 |   T2 $s,
 14 | ): shape(...T2, 'b' => int) {
    |                        ^^^ [2]

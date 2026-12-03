@@ -227,13 +227,48 @@ end = struct
   let merge ~(left : t) ~(right : t) env =
     Typing_shape_normalize.merge_field_descs ~fd_left:left ~fd_right:right env
 
+  let has_shape_splat =
+    object
+      inherit [bool] Type_visitor.locl_type_visitor as super
+
+      method! on_type found ty = found || super#on_type found ty
+
+      method! on_tshape found r =
+        function
+        | Shape_splat _ -> true
+        | Shape_simple _ as shape -> super#on_tshape found r shape
+    end
+
+  let intersect_with_splat left_ty right_ty =
+    let r = get_reason left_ty in
+    let mixed = Typing_make_type.mixed r in
+    if
+      Typing_defs.is_nothing left_ty
+      || Int.equal (Splat_elem.compare left_ty right_ty) 0
+      || Typing_defs.equal_locl_ty right_ty mixed
+    then
+      left_ty
+    else if
+      Typing_defs.is_nothing right_ty || Typing_defs.equal_locl_ty left_ty mixed
+    then
+      right_ty
+    else
+      Typing_make_type.intersection r [left_ty; right_ty]
+
   let meet ~(left : t) ~(right : t) env =
+    let left_ty = left.sft_ty and right_ty = right.sft_ty in
     let (env, sft_ty) =
-      Typing_intersection.intersect
-        env
-        ~r:(get_reason left.sft_ty)
-        left.sft_ty
-        right.sft_ty
+      if
+        has_shape_splat#on_type false left_ty
+        || has_shape_splat#on_type false right_ty
+      then
+        (env, intersect_with_splat left_ty right_ty)
+      else
+        Typing_intersection.intersect
+          env
+          ~r:(get_reason left_ty)
+          left_ty
+          right_ty
     in
     (env, { sft_optional = left.sft_optional && right.sft_optional; sft_ty })
 
@@ -492,9 +527,6 @@ module Bound_lookup : sig
   val lower_bounds :
     Cache.t -> env -> Splat_elem.t -> Typing_reason.t -> env * locl_ty list
 
-  val combined_upper_bound :
-    Cache.t -> env -> Splat_elem.t -> Typing_reason.t -> env * locl_ty
-
   val concrete_supertypes : Cache.t -> env -> locl_ty -> env * locl_ty list
 
   val concrete_subtypes : Cache.t -> env -> locl_ty -> env * locl_ty list
@@ -518,28 +550,15 @@ end = struct
       }
   end
 
-  let combined_upper_bound cache env key r =
-    Env_memo.memoize cache.Cache.upper_bounds env key (fun () ->
-        match get_node key with
-        | Tnewtype (name, targs, _) ->
-          Typing_utils.get_newtype_super env (get_reason key) name targs
-        | Tgeneric name ->
-          let bounds = Typing_env.get_upper_bounds env name in
-          if Typing_set.is_empty bounds then
-            (env, Typing_make_type.mixed r)
-          else
-            Typing_intersection.intersect_list
-              env
-              r
-              (Typing_set.elements bounds)
-        | _ -> (env, Typing_make_type.mixed r))
-
-  let upper_bounds cache env key r =
+  let upper_bounds cache env key _r =
     match get_node key with
     | Tgeneric name ->
       (env, Typing_set.elements (Typing_env.get_upper_bounds env name))
-    | Tnewtype _ ->
-      let (env, bound) = combined_upper_bound cache env key r in
+    | Tnewtype (name, targs, _) ->
+      let (env, bound) =
+        Env_memo.memoize cache.Cache.upper_bounds env key (fun () ->
+            Typing_utils.get_newtype_super env (get_reason key) name targs)
+      in
       (env, [bound])
     | _ -> (env, [])
 
@@ -828,8 +847,16 @@ end = struct
         | shapes -> (env, Upper.Shapes shapes)))
 
   let bound_shape_upper cache env name assignment r =
-    let (env, bound_ty) = Bound_lookup.combined_upper_bound cache env name r in
-    bound_shape_upper_of_ty cache env bound_ty assignment r
+    let (env, bounds) = Bound_lookup.upper_bounds cache env name r in
+    match bounds with
+    | [] -> (env, Upper.Unconstrained)
+    | [bound] -> bound_shape_upper_of_ty cache env bound assignment r
+    | _ ->
+      let (env, views) =
+        List.fold_map bounds ~init:env ~f:(fun env bound ->
+            bound_shape_upper_of_ty cache env bound assignment r)
+      in
+      (env, intersect_upper_views views)
 
   let bound_shape_lower_of_ty cache env bound_ty assignment r =
     let (env, bound_ty) = Typing_env.expand_type env bound_ty in

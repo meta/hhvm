@@ -23,7 +23,7 @@ constraint_forms_bad_bound_field_type.php:15:10
 10 | }
 11 | 
 12 | function field_where_as<T1 as shape('b' => bool), T2 as shape('b' => bool)>(
-   |                                            ^^^^ [3]
+   |                                                                      ^^^^ [3]
 13 |   T2 $s,
 14 | ): shape(...T2, 'b' => int) where T2 as T1 {
    |                        ^^^ [2]
@@ -40,7 +40,7 @@ constraint_forms_bad_bound_field_type.php:21:10
 16 | }
 17 | 
 18 | function field_where_super<T1 as shape('b' => bool), T2 as shape('b' => bool)>(
-   |                                               ^^^^ [3]
+   |                                                                         ^^^^ [3]
 19 |   T2 $s,
 20 | ): shape(...T2, 'b' => int) where T1 super T2 {
    |                        ^^^ [2]
