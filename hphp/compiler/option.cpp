@@ -59,8 +59,6 @@ const int Option::kDefaultParserDirGroupSizeLimit = 50000;
 
 int Option::ParserGroupSize = kDefaultParserGroupSize;
 int Option::ParserDirGroupSizeLimit = kDefaultParserDirGroupSizeLimit;
-bool Option::ParserAsyncCleanup = true;
-bool Option::ParserOptimisticStore = true;
 
 bool Option::ForceEnableSymbolRefs = false;
 bool Option::UseExternWorkerForFullAnalysis = false;
@@ -169,11 +167,6 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
 
   Config::Bind(ConstFoldFileBC, ini, config,
                "ConstFoldFileBC", ConstFoldFileBC);
-
-  Config::Bind(ParserAsyncCleanup, ini, config,
-               "ParserAsyncCleanup", ParserAsyncCleanup);
-  Config::Bind(ParserOptimisticStore, ini, config,
-               "ParserOptimisticStore", ParserOptimisticStore);
 
   // Use case id for remote extern worker implementation.
   // If empty, use the builtin Subprocess impl.

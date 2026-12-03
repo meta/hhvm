@@ -85,22 +85,6 @@ struct Option {
   static int ParserDirGroupSizeLimit;
 
   /*
-   * If true, we'll free async state (which can take a while) in
-   * another thread asynchronously. If false, it will be done
-   * synchronously.
-   */
-  static bool ParserAsyncCleanup;
-
-  /*
-   * If true, as an optimization, we'll assume the files have already
-   * been stored with extern_worker previously and proceed as if they
-   * had. If not (so execution fails), we'll then store them and try
-   * again. This avoids doing a lot of redundant stores in the common
-   * case.
-   */
-  static bool ParserOptimisticStore;
-
-  /*
    * When an ActiveDeployment is specified, we disable SymbolRefs
    * logic and only compile the requested files. This option will
    * be used to force include SymbolRefs even when ActiveDeployment

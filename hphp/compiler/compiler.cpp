@@ -1123,8 +1123,8 @@ bool process(CompilerOptions &po) {
   sample.setInt("parser_group_size", Option::ParserGroupSize);
   sample.setInt("parser_dir_group_size_limit", Option::ParserDirGroupSizeLimit);
   sample.setInt("parser_thread_count", Option::ParserThreadCount);
-  sample.setInt("parser_optimistic_store", Option::ParserOptimisticStore);
-  sample.setInt("parser_async_cleanup", Option::ParserAsyncCleanup);
+  sample.setInt("parser_optimistic_store", true);
+  sample.setInt("parser_async_cleanup", true);
   sample.setStr("push_phases", po.push_phases);
   sample.setStr("matched_overrides", po.matched_overrides);
   sample.setStr("use_hphpc", "true");
@@ -1830,12 +1830,6 @@ bool process(CompilerOptions &po) {
   SCOPE_EXIT { if (asyncDispose.joinable()) asyncDispose.join(); };
   auto const dispose = [&] (std::unique_ptr<TicketExecutor> e,
                             std::unique_ptr<Client> c) {
-    if (!Option::ParserAsyncCleanup) {
-      // If we don't want to cleanup asynchronously, do so now.
-      c.reset();
-      e.reset();
-      return;
-    }
     // All the thread does is reset the unique_ptr to run the dtor.
     asyncDispose = std::thread{
       [e = std::move(e), c = std::move(c)] () mutable {

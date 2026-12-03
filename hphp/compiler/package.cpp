@@ -1022,8 +1022,7 @@ coro::Task<void> Package::parseGroup(
     // actually present in the workers, the execution will throw
     // an exception. If everything is present, we've skipped a
     // lot of work.
-    bool optimistic = Option::ParserOptimisticStore &&
-                      m_client.supportsOptimistic();
+    bool optimistic = m_client.supportsOptimistic();
     for (;;) {
       auto [configRef, metasRef, fileRefs, optionsRefs] = co_await
         storeInputs(optimistic, paths, metas, options, storedOptions,
@@ -1330,8 +1329,7 @@ coro::Task<void> Package::indexGroup(const IndexCallback& callback,
         // actually present in the workers, the execution will throw
         // an exception. If everything is present, we've skipped a
         // lot of work.
-        bool optimistic = Option::ParserOptimisticStore &&
-                          m_client.supportsOptimistic();
+        bool optimistic = m_client.supportsOptimistic();
         for (;;) {
           assertx(!metas.empty());
           Client::ExecMetadata metadata{
