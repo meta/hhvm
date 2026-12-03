@@ -154,11 +154,12 @@ void cgCheckType(IRLS& env, const IRInstruction* inst) {
         return cc;
       };
       if (tagType.isKnownDataType()) return cmp(tagType.toDataType(), CC_E);
+      auto const negType = known - tagType;
+      if (negType.isKnownDataType()) return cmp(negType.toDataType(), CC_NE);
       if (tagType == TArrLike)       return cmp(KindOfKeyset, CC_BE);
       if (tagType == (TVec|TDict))   return cmp(KindOfVec, CC_BE);
       if (tagType == TNull)          return cmp(KindOfUninit, CC_AE);
       if (tagType == TNonNull)       return cmp(KindOfUninit, CC_B);
-      if (tagType == TInitCell)      return cmp(KindOfUninit, CC_NE);
       always_assert_flog(false, "Uncheckable type: {}", typeParam);
     }();
     doJcc(cc, sf);
