@@ -34,13 +34,14 @@ namespace {
 
 // The repository schema may be overridden by a deployment. Reject layouts
 // independently, before interpreting any record contents.
-constexpr uint32_t kRecordLayoutVersion = 3;
+constexpr uint32_t kRecordLayoutVersion = 4;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
 using EncodedRegionLength = uint32_t;
 using EncodedExecutionCount = uint64_t;
 using EncodedAsmSize = uint32_t;
+using EncodedStackOffset = uint32_t;
 using EncodedPrologueCount = size_t;
 using EncodedPrologueArgs = uint32_t;
 using EncodedGuardCount = size_t;
@@ -84,7 +85,10 @@ constexpr size_t kMinEncodedProfileTranslationSize =
   sizeof(EncodedIncomingCount) +
   sizeof(EncodedPostConditionCount) +
   sizeof(EncodedTargetProfileCount) +
-  sizeof(EncodedAsmSize);
+  sizeof(EncodedAsmSize) +
+  sizeof(EncodedStackOffset) +
+  sizeof(EncodedGuardCount) +
+  sizeof(EncodedPostConditionCount);
 constexpr size_t kMinEncodedPrologueSize =
   sizeof(EncodedPrologueArgs) +
   sizeof(EncodedExecutionCount) +
@@ -331,6 +335,19 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
 
     writeTargetProfiles(writer, translation.targetProfiles);
     writer.writeValue(translation.asmSize);
+    writer.writeValue(translation.initialSpOffset);
+    writer.writeValue(translation.stackTypeGuards.size());
+    for (auto const& guard : translation.stackTypeGuards) {
+      writer.writeValue(guard.stackIndex);
+      writer.writeBytes(&guard.type, sizeof(guard.type));
+      writer.writeByte(static_cast<EncodedGuardCategory>(guard.category));
+    }
+    writer.writeValue(translation.stackPostConditions.size());
+    for (auto const& post : translation.stackPostConditions) {
+      writer.writeValue(post.stackIndex);
+      writer.writeByte(post.changed ? 1 : 0);
+      writer.writeBytes(&post.type, sizeof(post.type));
+    }
   }
 
   writer.writeValue(record.prologues.size());
@@ -459,7 +476,44 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       return std::nullopt;
     }
 
-    if (!reader.readValue(translation.asmSize)) return std::nullopt;
+    if (!reader.readValue(translation.asmSize) ||
+        !reader.readValue(translation.initialSpOffset) ||
+        !reader.readValue(guardCount) ||
+        guardCount > reader.remaining() / kEncodedLocalTypeGuardSize) {
+      return std::nullopt;
+    }
+    translation.stackTypeGuards.reserve(guardCount);
+    for (size_t j = 0; j < guardCount; ++j) {
+      EncodedStackOffset stackIndex{};
+      EncodedGuardType encodedType{};
+      EncodedGuardCategory category{};
+      if (!reader.readValue(stackIndex) ||
+          !reader.readBytes(&encodedType, sizeof(encodedType)) ||
+          !reader.readByte(category)) {
+        return std::nullopt;
+      }
+      translation.stackTypeGuards.push_back({
+        stackIndex, encodedType, static_cast<DataTypeCategory>(category)
+      });
+    }
+    if (!reader.readValue(postConditionCount) ||
+        postConditionCount >
+          reader.remaining() / kEncodedLocalPostConditionSize) {
+      return std::nullopt;
+    }
+    translation.stackPostConditions.reserve(postConditionCount);
+    for (size_t j = 0; j < postConditionCount; ++j) {
+      EncodedStackOffset stackIndex{};
+      EncodedPostConditionChanged changed{};
+      EncodedPostConditionType encodedType{};
+      if (!reader.readValue(stackIndex) || !reader.readByte(changed) ||
+          changed > 1 || !reader.readBytes(&encodedType, sizeof(encodedType))) {
+        return std::nullopt;
+      }
+      translation.stackPostConditions.push_back({
+        stackIndex, changed != 0, encodedType
+      });
+    }
     record.translations.push_back(std::move(translation));
   }
 

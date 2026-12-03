@@ -44,8 +44,10 @@ enum class ContProfCaptureRejection {
   UnexpectedBlock,
   InvalidEntry,
   InvalidLocalTypeGuards,
+  InvalidStackTypeGuards,
   InvalidEntryTypeGuards,
   InvalidLocalPostconditions,
+  InvalidStackPostconditions,
   ZeroExecutionCount,
   NoEligibleCandidates,
   InvalidFinalRecord,
@@ -60,6 +62,9 @@ enum class ContProfCaptureRejection {
  * InvalidEntry also covers malformed bytecode starts.
  * Examined/eligible translation counts precede per-start deduplication.
  * Retained/start-deduplicated counts precede final record validation.
+ * Nonzero-stack translations are a subset of retained translations.
+ * Omitted stack slots count cleared temporary callee inputs outside the
+ * caller's bound, only in eligible translations, before per-start dedup.
  * Region/block details partition UnexpectedRegion/UnexpectedBlock, using the
  * first failing condition. Missing regions include null and zero-block regions.
  */
@@ -68,10 +73,13 @@ struct ContProfCaptureStats {
   size_t translationsEligible{};
   size_t translationsRetained{};
   size_t translationsStartDeduplicated{};
+  size_t translationsNonzeroStack{};
+  size_t stackPostconditionOmittedSlots{};
+  size_t translationsWithOmittedStackPostconditions{};
   size_t missingRegions{};
   size_t multipleBlockRegions{};
   size_t mismatchedBlockStarts{};
-  size_t nonzeroStackOffsets{};
+  size_t invalidStackOffsets{};
   size_t emptyBlocks{};
   std::array<size_t, static_cast<size_t>(ContProfCaptureRejection::Count)>
     rejections{};

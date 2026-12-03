@@ -65,8 +65,8 @@ auto const s_invalidStart =
   ContProfCounter("jit.cprof.startup.rejected.invalid_start");
 auto const s_unknownStackOffset =
   ContProfCounter("jit.cprof.startup.rejected.unknown_stack_offset");
-auto const s_nonzeroStackOffset =
-  ContProfCounter("jit.cprof.startup.rejected.nonzero_stack_offset");
+auto const s_stackOffsetMismatch =
+  ContProfCounter("jit.cprof.startup.rejected.stack_offset_mismatch");
 auto const s_invalidRegion =
   ContProfCounter("jit.cprof.startup.rejected.invalid_region");
 auto const s_invalidGuards =
@@ -104,6 +104,9 @@ std::optional<SrcKey> validateTranslationRegion(
 
   for (uint32_t i = 0; i < translation.regionLength; ++i) {
     if (i != 0) last.advance(&func);
+    if (!last.anyFuncEntry() && !func.contains(last.offset())) {
+      return std::nullopt;
+    }
 
     while (profile != translation.targetProfiles.end() &&
            profile->bytecodeOffset == targetProfileOffset(last)) {
@@ -243,14 +246,16 @@ bool isContProfProfileRecordCompatible(
     }
 
     if (!start->anyFuncEntry()) {
-      // Replay supports only empty-stack starts.
       auto const stackOffset = mcgen::offsetAtLocation(*start);
       if (!stackOffset) {
         s_unknownStackOffset->increment();
         return false;
       }
-      if (*stackOffset != SBInvOffset{0}) {
-        s_nonzeroStackOffset->increment();
+      if (stackOffset->offset < 0 ||
+          static_cast<uint32_t>(stackOffset->offset) !=
+            translation.initialSpOffset ||
+          translation.initialSpOffset > func.maxStackCells()) {
+        s_stackOffsetMismatch->increment();
         return false;
       }
     }
@@ -288,6 +293,12 @@ bool isContProfProfileRecordCompatible(
 
     for (auto const& post : translation.localPostConditions) {
       if (post.localId >= func.numLocals()) {
+        s_invalidPostconditions->increment();
+        return false;
+      }
+    }
+    for (auto const& post : translation.stackPostConditions) {
+      if (post.stackIndex > func.maxStackCells()) {
         s_invalidPostconditions->increment();
         return false;
       }

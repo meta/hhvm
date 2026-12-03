@@ -38,7 +38,7 @@ struct ContProfRecordHeader {
 enum class ContProfStartKind : uint8_t {
   FuncEntry = 1,
   NamedParamsFuncEntry = 2,
-  // A single-block ResumeMode::None region with an empty initial stack.
+  // A single-block ResumeMode::None region.
   Bytecode = 3,
 };
 
@@ -59,6 +59,24 @@ struct ContProfLocalPostCondition {
   Type::bits_t type{Type::kCell};
 
   bool operator==(const ContProfLocalPostCondition&) const = default;
+};
+
+struct ContProfStackTypeGuard {
+  // Absolute SBInvOffset: positive distance below the evaluation-stack base.
+  uint32_t stackIndex{0};
+  Type::bits_t type{Type::kBottom};
+  DataTypeCategory category{DataTypeSpecific};
+
+  bool operator==(const ContProfStackTypeGuard&) const = default;
+};
+
+struct ContProfStackPostCondition {
+  uint32_t stackIndex{0};
+  bool changed{false};
+  // Basic cell-type bits, as for local postconditions.
+  Type::bits_t type{Type::kCell};
+
+  bool operator==(const ContProfStackPostCondition&) const = default;
 };
 
 enum class ContProfTargetProfileKind : uint8_t {
@@ -115,6 +133,12 @@ struct ContProfProfileTranslation {
   // Strictly ordered by (bytecodeOffset, kind, name).
   std::vector<ContProfTargetProfile> targetProfiles;
   uint32_t asmSize{0};
+  // Nonnegative SBInvOffset; function entries always start at depth zero.
+  uint32_t initialSpOffset{0};
+  // Strictly ordered by absolute stack index. Guards refer to live inputs;
+  // postconditions may also describe slots popped by this region.
+  std::vector<ContProfStackTypeGuard> stackTypeGuards;
+  std::vector<ContProfStackPostCondition> stackPostConditions;
 
   // Valid only for Bytecode starts.
   uint32_t offset() const;

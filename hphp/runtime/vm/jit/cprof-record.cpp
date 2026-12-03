@@ -26,6 +26,24 @@
 
 namespace HPHP::jit::cprof {
 
+namespace {
+
+bool validGuard(Type::bits_t bits, DataTypeCategory category) {
+  if (bits.empty() || (bits & Type::kCell) != bits ||
+      category > DataTypeSpecific) {
+    return false;
+  }
+  auto const type = Type{bits, PtrLocation::Bottom};
+  return relaxToGuardable(type) == type && typeFitsConstraint(type, category);
+}
+
+bool validPostCondition(Type::bits_t bits, bool changed) {
+  return !bits.empty() && (bits & Type::kCell) == bits &&
+    (changed || bits != Type::kCell);
+}
+
+}
+
 uint32_t ContProfProfileTranslation::offset() const {
   assertx(startKind == ContProfStartKind::Bytecode);
   return offsetOrNumEntryArgs;
@@ -107,23 +125,30 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
         return false;
     }
 
-    if (translation.regionLength == 0 || translation.executionCount == 0) {
+    if (translation.regionLength == 0 ||
+        translation.regionLength > std::numeric_limits<int32_t>::max() ||
+        translation.executionCount == 0 ||
+        translation.initialSpOffset > std::numeric_limits<int32_t>::max() ||
+        (translation.startKind != ContProfStartKind::Bytecode &&
+         translation.initialSpOffset != 0)) {
       return false;
     }
 
     auto const& guards = translation.localTypeGuards;
     for (size_t i = 0; i < guards.size(); ++i) {
       auto const& guard = guards[i];
-      if (guard.type.empty() || (guard.type & Type::kCell) != guard.type ||
-          guard.category > DataTypeSpecific) {
-        return false;
-      }
-      auto const type = Type{guard.type, PtrLocation::Bottom};
-      if (relaxToGuardable(type) != type ||
-          !typeFitsConstraint(type, guard.category)) {
-        return false;
-      }
+      if (!validGuard(guard.type, guard.category)) return false;
       if (i != 0 && guards[i - 1].localId >= guard.localId) {
+        return false;
+      }
+    }
+    auto const& stackGuards = translation.stackTypeGuards;
+    for (size_t i = 0; i < stackGuards.size(); ++i) {
+      auto const& guard = stackGuards[i];
+      if (guard.stackIndex == 0 ||
+          guard.stackIndex > translation.initialSpOffset ||
+          !validGuard(guard.type, guard.category) ||
+          (i != 0 && stackGuards[i - 1].stackIndex >= guard.stackIndex)) {
         return false;
       }
     }
@@ -147,12 +172,19 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
     for (size_t i = 0; i < posts.size(); ++i) {
       auto const& post = posts[i];
 
-      if (post.type.empty() || (post.type & Type::kCell) != post.type) {
-        return false;
-      }
-      if (!post.changed && post.type == Type::kCell) return false;
+      if (!validPostCondition(post.type, post.changed)) return false;
 
       if (i != 0 && posts[i - 1].localId >= post.localId) {
+        return false;
+      }
+    }
+    auto const& stackPosts = translation.stackPostConditions;
+    for (size_t i = 0; i < stackPosts.size(); ++i) {
+      auto const& post = stackPosts[i];
+      if (post.stackIndex == 0 ||
+          post.stackIndex > std::numeric_limits<int32_t>::max() ||
+          !validPostCondition(post.type, post.changed) ||
+          (i != 0 && stackPosts[i - 1].stackIndex >= post.stackIndex)) {
         return false;
       }
     }

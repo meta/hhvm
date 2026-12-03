@@ -316,10 +316,13 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   stats.translationsEligible = 3;
   stats.translationsRetained = 2;
   stats.translationsStartDeduplicated = 1;
+  stats.translationsNonzeroStack = 1;
+  stats.stackPostconditionOmittedSlots = 1;
+  stats.translationsWithOmittedStackPostconditions = 1;
   stats.missingRegions = 1;
   stats.multipleBlockRegions = 1;
   stats.mismatchedBlockStarts = 1;
-  stats.nonzeroStackOffsets = 1;
+  stats.invalidStackOffsets = 1;
   stats.emptyBlocks = 1;
   stats.rejections.fill(1);
   std::vector<TransID> sourceTransIds{0};
@@ -332,10 +335,13 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   EXPECT_EQ(0, stats.translationsEligible);
   EXPECT_EQ(0, stats.translationsRetained);
   EXPECT_EQ(0, stats.translationsStartDeduplicated);
+  EXPECT_EQ(0, stats.translationsNonzeroStack);
+  EXPECT_EQ(0, stats.stackPostconditionOmittedSlots);
+  EXPECT_EQ(0, stats.translationsWithOmittedStackPostconditions);
   EXPECT_EQ(0, stats.missingRegions);
   EXPECT_EQ(0, stats.multipleBlockRegions);
   EXPECT_EQ(0, stats.mismatchedBlockStarts);
-  EXPECT_EQ(0, stats.nonzeroStackOffsets);
+  EXPECT_EQ(0, stats.invalidStackOffsets);
   EXPECT_EQ(0, stats.emptyBlocks);
   expectRejections(stats, {{Rejection::NoProfileTranslations, 1}});
 }
@@ -544,28 +550,57 @@ TEST_F(ContProfCaptureTest, RequiresEntryTranslation) {
   expectRejections(stats, {{Rejection::InvalidFinalRecord, 1}});
 }
 
-TEST_F(ContProfCaptureTest, SkipsBytecodeWithNonzeroStackOffset) {
+TEST_F(ContProfCaptureTest, CapturesNonzeroStackStateAndIncoming) {
   ProfData profData;
   profData.resetCounters(100);
 
   auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
-  addProfileTranslation(profData, main, 2, 7);
-  addProfileTranslation(profData, mid(), 1, 5, SBInvOffset{1});
+  PostConditions entryPosts{};
+  entryPosts.refined = {{Location::Stack{SBInvOffset{1}}, TInitNull}};
+  auto const entryId = addProfileTranslation(
+    profData, main, 2, 7, SBInvOffset{0}, {}, {}, entryPosts
+  );
+  PostConditions posts{};
+  posts.refined = {{Location::Stack{SBInvOffset{1}}, TInt}};
+  posts.changed = {{Location::Stack{SBInvOffset{1}}, TCell}};
+  auto const midId = addProfileTranslation(
+    profData, mid(), 1, 5, SBInvOffset{1},
+    {{Location::Stack{SBInvOffset{1}}, Type::cns(int64_t{42}),
+      DataTypeSpecific}},
+    {entryId}, posts
+  );
   addProfileTranslation(profData, mid(), 1, 11, SBInvOffset{-1});
 
   ContProfCaptureStats stats{};
-  expectEntryOnlyRecord(snapshotContProfProfileRecord(
-    profData, *func(), nullptr, &stats
-  ));
+  std::vector<TransID> ids;
+  auto const record = snapshotContProfProfileRecord(
+    profData, *func(), &ids, &stats
+  );
+  ASSERT_TRUE(record);
+  ASSERT_EQ(2, record->translations.size());
+  EXPECT_EQ((std::vector<TransID>{entryId, midId}), ids);
+  EXPECT_EQ((std::vector<ContProfStackPostCondition>{
+              {1, false, Type::kInitNull}}),
+            record->translations.front().stackPostConditions);
+  auto const& translation = record->translations.back();
+  EXPECT_EQ(1, translation.initialSpOffset);
+  EXPECT_EQ((std::vector<ContProfStackTypeGuard>{{1, Type::kInt}}),
+            translation.stackTypeGuards);
+  // PopC leaves an empty stack, but its changed slot must still be transported.
+  EXPECT_EQ((std::vector<ContProfStackPostCondition>{{1, true, Type::kCell}}),
+            translation.stackPostConditions);
+  EXPECT_EQ((std::vector<uint32_t>{0}), translation.incoming);
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *func()));
   EXPECT_EQ(3, stats.translationsExamined);
-  EXPECT_EQ(1, stats.translationsEligible);
-  EXPECT_EQ(2, stats.nonzeroStackOffsets);
+  EXPECT_EQ(2, stats.translationsEligible);
+  EXPECT_EQ(1, stats.translationsNonzeroStack);
+  EXPECT_EQ(1, stats.invalidStackOffsets);
   EXPECT_EQ(0, stats.mismatchedBlockStarts);
   EXPECT_EQ(0, stats.emptyBlocks);
-  expectRejections(stats, {{Rejection::UnexpectedBlock, 2}});
+  expectRejections(stats, {{Rejection::UnexpectedBlock, 1}});
 }
 
-TEST_F(ContProfCaptureTest, SkipsBytecodeWithNonLocalTypeGuards) {
+TEST_F(ContProfCaptureTest, SkipsUnsupportedBytecodeTypeGuards) {
   ProfData profData;
   profData.resetCounters(100);
 
@@ -592,7 +627,87 @@ TEST_F(ContProfCaptureTest, SkipsBytecodeWithNonLocalTypeGuards) {
   expectEntryOnlyRecord(snapshotContProfProfileRecord(
     profData, *func(), nullptr, &stats
   ));
-  expectRejections(stats, {{Rejection::InvalidLocalTypeGuards, 2}});
+  expectRejections(stats, {
+    {Rejection::InvalidLocalTypeGuards, 1},
+    {Rejection::InvalidStackTypeGuards, 1},
+  });
+}
+
+TEST_F(ContProfCaptureTest, RejectsInvalidStackLocations) {
+  ProfData profData;
+  profData.resetCounters(100);
+  auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
+  addProfileTranslation(profData, main, 2, 7);
+  for (auto const index : {-1, 0, 2}) {
+    addProfileTranslation(
+      profData, mid(), 1, 5, SBInvOffset{1},
+      {{Location::Stack{SBInvOffset{index}}, TInt, DataTypeSpecific}}
+    );
+  }
+  for (auto const index : {-1, 0, static_cast<int>(func()->maxStackCells()) + 1}) {
+    PostConditions posts{};
+    posts.changed = {{Location::Stack{SBInvOffset{index}}, TInt}};
+    addProfileTranslation(
+      profData, mid(), 1, 5, SBInvOffset{1}, {}, {}, posts
+    );
+  }
+  ContProfCaptureStats stats{};
+  expectEntryOnlyRecord(snapshotContProfProfileRecord(
+    profData, *func(), nullptr, &stats
+  ));
+  expectRejections(stats, {
+    {Rejection::InvalidStackTypeGuards, 3},
+    {Rejection::InvalidStackPostconditions, 3},
+  });
+}
+
+TEST_F(ContProfCaptureTest, OmitsOnlyClearedStackSlotsPastFrame) {
+  ProfData profData;
+  profData.resetCounters(100);
+  addProfileTranslation(
+    profData, SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}}, 2, 7
+  );
+  auto const bound = static_cast<int32_t>(func()->maxStackCells());
+  ASSERT_GT(bound, 1);
+  auto const outside = Location::Stack{SBInvOffset{bound + 1}};
+  PostConditions posts{};
+  posts.changed = {
+    {outside, TCell},
+    {Location::Stack{SBInvOffset{1}}, TCell},
+    {Location::Stack{SBInvOffset{bound}}, TCell},
+  };
+  for (auto const count : {5, 0}) {
+    addProfileTranslation(
+      profData, mid(), 1, count, SBInvOffset{1}, {}, {}, posts
+    );
+  }
+  posts.refined = {{outside, TCell}};
+  addProfileTranslation(profData, mid(), 1, 5, SBInvOffset{1}, {}, {}, posts);
+  posts.refined.clear();
+  posts.changed.push_back({Location::Stack{SBInvOffset{1}}, TBottom});
+  addProfileTranslation(profData, mid(), 1, 5, SBInvOffset{1}, {}, {}, posts);
+  for (auto const index : {-1, 0}) {
+    posts.changed = {{Location::Stack{SBInvOffset{index}}, TCell}};
+    addProfileTranslation(profData, mid(), 1, 5, SBInvOffset{1}, {}, {}, posts);
+  }
+
+  ContProfCaptureStats stats;
+  auto const record = snapshotContProfProfileRecord(
+    profData, *func(), nullptr, &stats
+  );
+  ASSERT_TRUE(record);
+  ASSERT_EQ(2, record->translations.size());
+  EXPECT_EQ((std::vector<ContProfStackPostCondition>{
+              {1, true, Type::kCell},
+              {static_cast<uint32_t>(bound), true, Type::kCell}}),
+            record->translations.back().stackPostConditions);
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *func()));
+  EXPECT_EQ(1, stats.stackPostconditionOmittedSlots);
+  EXPECT_EQ(1, stats.translationsWithOmittedStackPostconditions);
+  expectRejections(stats, {
+    {Rejection::InvalidStackPostconditions, 4},
+    {Rejection::ZeroExecutionCount, 1},
+  });
 }
 
 TEST_F(ContProfCaptureTest, SkipsInvalidEntryRegion) {
@@ -1122,7 +1237,7 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
       ServiceData::exportCounterByKey(
         "jit.cprof.capture.translations_start_deduplicated").value_or(0),
       ServiceData::exportCounterByKey(
-        "jit.cprof.capture.rejected.nonzero_stack_offset").value_or(0),
+        "jit.cprof.capture.rejected.invalid_stack_offset").value_or(0),
       ServiceData::exportCounterByKey(
         "jit.cprof.capture.records").value_or(0),
     };

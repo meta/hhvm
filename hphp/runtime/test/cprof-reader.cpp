@@ -246,12 +246,10 @@ void expectMemoStart(const Func& func, Offset offset, int expectedDepth) {
 
   auto const key = makeContProfFuncKey(func);
   ASSERT_TRUE(key);
-  auto const record = makeBytecodeRecord(*key, offset, 1);
+  auto record = makeBytecodeRecord(*key, offset, 1);
+  record.translations.back().initialSpOffset = expectedDepth;
   ASSERT_TRUE(isValidContProfProfileRecord(record));
-  EXPECT_EQ(
-    expectedDepth == 0,
-    isContProfProfileRecordCompatible(record, func)
-  );
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, func));
 }
 
 bool writeTextFile(const std::string& path, const std::string& contents) {
@@ -554,11 +552,31 @@ TEST_F(ContProfReaderBytecodeTest, RejectsPrologueOutsidePositionalTable) {
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
 }
 
-TEST_F(ContProfReaderBytecodeTest, RejectsNonemptyStack) {
+TEST_F(ContProfReaderBytecodeTest, ValidatesNonzeroStackDepthAndBounds) {
   auto const key = makeContProfFuncKey(*func());
   ASSERT_TRUE(key);
 
-  auto const record = makeBytecodeRecord(*key, popOffset(), 1);
+  auto record = makeBytecodeRecord(*key, popOffset(), 1);
+  ASSERT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
+  auto& translation = record.translations.back();
+  translation.initialSpOffset = 1;
+  translation.stackTypeGuards = {{1, Type::kInt}};
+  translation.stackPostConditions = {{1, true, Type::kCell}};
+  // PopC consumes the only input; the changed fact for that slot remains valid.
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func()));
+  translation.initialSpOffset = 2;
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
+  translation.initialSpOffset = 1;
+  translation.stackPostConditions[0].stackIndex = func()->maxStackCells() + 1;
+  ASSERT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
+}
+
+TEST_F(ContProfReaderBytecodeTest, RejectsRegionPastFunctionEnd) {
+  auto const key = makeContProfFuncKey(*func());
+  ASSERT_TRUE(key);
+  auto record = makeBytecodeRecord(*key, trueOffset(), func()->bclen() + 1);
   ASSERT_TRUE(isValidContProfProfileRecord(record));
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
 }

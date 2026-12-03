@@ -214,6 +214,30 @@ TEST(ContProfSerde, ProfileRecordRoundTrip) {
   EXPECT_EQ(4, deserialized->translations[3].offset());
 }
 
+TEST(ContProfSerde, PreservesStackState) {
+  auto expected = exampleProfileRecord();
+  auto& translation = expected.translations.back();
+  translation.initialSpOffset = 2;
+  translation.stackTypeGuards = {
+    {1, Type::kInt}, {2, Type::kUncountedInit, DataTypeCountnessInit},
+  };
+  translation.stackPostConditions = {
+    {1, false, Type::kInt}, {2, true, Type::kCell},
+  };
+  auto const serialized = serializeContProfProfileRecord(expected);
+  ASSERT_TRUE(serialized);
+  auto const decoded = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(expected, *decoded);
+  for (size_t size = 0; size < serialized->size(); ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{serialized->data(), size}
+    ));
+  }
+}
+
 TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
   for (auto const index : {size_t{0}, size_t{2}, size_t{3}}) {
     for (auto const offset : {
@@ -241,6 +265,40 @@ TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
   }
 }
 
+TEST(ContProfSerde, RejectsInvalidStackState) {
+  auto record = exampleProfileRecord();
+  auto& translation = record.translations.back();
+  translation.initialSpOffset = 1;
+  translation.stackTypeGuards = {{1, Type::kInt}};
+  translation.stackPostConditions = {{1, true, Type::kCell}};
+  ASSERT_TRUE(serializeContProfProfileRecord(record));
+
+  for (auto const index : {uint32_t{0}, uint32_t{2}, uint32_t{1} << 31}) {
+    translation.stackTypeGuards[0].stackIndex = index;
+    EXPECT_FALSE(serializeContProfProfileRecord(record));
+  }
+  translation.stackTypeGuards[0].stackIndex = 1;
+  translation.stackTypeGuards.push_back(translation.stackTypeGuards[0]);
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  translation.stackTypeGuards.pop_back();
+  translation.stackTypeGuards[0].category = DataTypeSpecialized;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  translation.stackTypeGuards[0].category = DataTypeSpecific;
+  for (auto const index : {uint32_t{0}, uint32_t{1} << 31}) {
+    translation.stackPostConditions[0].stackIndex = index;
+    EXPECT_FALSE(serializeContProfProfileRecord(record));
+  }
+  translation.stackPostConditions[0].stackIndex = 1;
+  translation.stackPostConditions[0].changed = false;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  translation.stackPostConditions.clear();
+  translation.initialSpOffset = uint32_t{1} << 31;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  translation.initialSpOffset = 1;
+  record.translations.front().initialSpOffset = 1;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+}
+
 TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   ContProfProfileRecord record{};
   record.header = exampleRecordHeader();
@@ -258,7 +316,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2}) {
+  for (uint32_t const previousVersion : {1, 2, 3}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -266,8 +324,11 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
     ));
   }
 
-  // Reconstruct the unversioned layout with the same function key and schema.
+  // Reconstruct the unversioned layout: no version or per-translation stack
+  // fields, with the exact same serialized function key and repository schema.
   auto legacy = *serialized;
+  auto const tail = legacy.end() - sizeof(size_t); // prologues
+  legacy.erase(tail - sizeof(uint32_t) - 2 * sizeof(size_t), tail);
   legacy.erase(legacy.begin(), legacy.begin() + sizeof(uint32_t));
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{legacy.data(), legacy.size()}
@@ -454,18 +515,27 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(Type::kStr | Type::kInt);
   append(size_t{0}); // target profiles
   append(uint32_t{0}); // assembly size
+  append(uint32_t{0}); // initial stack depth
+  append(size_t{0}); // stack guards
+  append(size_t{0}); // stack postconditions
   appendTranslation(1, 1, 3, 7);
   append(size_t{0}); // local type guards
   append(size_t{0}); // incoming translations
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
   append(uint32_t{0}); // assembly size
+  append(uint32_t{0}); // initial stack depth
+  append(size_t{0}); // stack guards
+  append(size_t{0}); // stack postconditions
   appendTranslation(2, 0, 1, 11);
   append(size_t{0}); // local type guards
   append(size_t{0}); // incoming translations
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
   append(uint32_t{0}); // assembly size
+  append(uint32_t{0}); // initial stack depth
+  append(size_t{0}); // stack guards
+  append(size_t{0}); // stack postconditions
   appendTranslation(3, 4, 3, 13);
   append(size_t{1}); // local type guards
   append(uint32_t{1});
@@ -478,6 +548,9 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(size_t{0}); // local postconditions
   append(size_t{0}); // target profiles
   append(uint32_t{0}); // assembly size
+  append(uint32_t{0}); // initial stack depth
+  append(size_t{0}); // stack guards
+  append(size_t{0}); // stack postconditions
   append(size_t{0}); // prologues
 
   auto const translationsOffset = sizeof(uint32_t) + sizeof(size_t) +
@@ -1028,7 +1101,9 @@ TEST(ContProfSerde, RejectsMalformedTranslationStart) {
     incomingCountSize +
     localPostConditionCountSize +
     targetProfileCountSize +
-    asmSizeSize;
+    asmSizeSize +
+    sizeof(uint32_t) + // initial stack depth
+    2 * sizeof(size_t); // stack guards and postconditions
 
   auto const firstTranslation = encodedFuncKeyLengthSize +
     encodedFuncKey->size() +

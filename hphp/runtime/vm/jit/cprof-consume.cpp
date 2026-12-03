@@ -380,11 +380,18 @@ ContProfStartupCandidate prepareCandidate(
     auto const block = region->addBlock(
       *start,
       static_cast<int>(translation.regionLength),
-      SBInvOffset{0}
+      SBInvOffset{static_cast<int32_t>(translation.initialSpOffset)}
     );
     for (auto const& guard : translation.localTypeGuards) {
       block->addPreCondition(RegionDesc::GuardedLocation{
         Location::Local{guard.localId},
+        Type{guard.type, PtrLocation::Bottom},
+        guard.category,
+      });
+    }
+    for (auto const& guard : translation.stackTypeGuards) {
+      block->addPreCondition(RegionDesc::GuardedLocation{
+        Location::Stack{SBInvOffset{static_cast<int32_t>(guard.stackIndex)}},
         Type{guard.type, PtrLocation::Bottom},
         guard.category,
       });
@@ -398,6 +405,17 @@ ContProfStartupCandidate prepareCandidate(
         Type{post.type, PtrLocation::Bottom},
       };
 
+      if (post.changed) {
+        postConditions.changed.push_back(location);
+      } else {
+        postConditions.refined.push_back(location);
+      }
+    }
+    for (auto const& post : translation.stackPostConditions) {
+      auto const location = RegionDesc::TypedLocation{
+        Location::Stack{SBInvOffset{static_cast<int32_t>(post.stackIndex)}},
+        Type{post.type, PtrLocation::Bottom},
+      };
       if (post.changed) {
         postConditions.changed.push_back(location);
       } else {
@@ -529,10 +547,11 @@ bool installCandidate(
     return false;
   }
 
-  // Create every SrcRec before mutating ProfData. Replay supports only
-  // empty-stack starts, which capture and compatibility checks enforce.
+  // Create every SrcRec before mutating ProfData, with the validated stack depth
+  // used by its translate stub.
   for (auto const& translation : candidate.translations) {
-    if (!tc::createSrcRec(translation.start, SBInvOffset{0})) {
+    if (!tc::createSrcRec(
+          translation.start, translation.region->entry()->initialSpOffset())) {
       s_installSkippedSrcRec->increment();
       return false;
     }

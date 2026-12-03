@@ -102,6 +102,9 @@ auto const s_translationsRetained = ContProfCounter(
 auto const s_translationsStartDeduplicated = ContProfCounter(
   "jit.cprof.capture.translations_start_deduplicated"
 );
+auto const s_translationsNonzeroStack = ContProfCounter(
+  "jit.cprof.capture.translations_nonzero_stack"
+);
 // First-failing detail subsets of unexpected_region and unexpected_block.
 auto const s_missingRegions = ContProfCounter(
   "jit.cprof.capture.rejected.missing_region"
@@ -112,11 +115,18 @@ auto const s_multipleBlockRegions = ContProfCounter(
 auto const s_mismatchedBlockStarts = ContProfCounter(
   "jit.cprof.capture.rejected.mismatched_block_start"
 );
-auto const s_nonzeroStackOffsets = ContProfCounter(
-  "jit.cprof.capture.rejected.nonzero_stack_offset"
+auto const s_invalidStackOffsets = ContProfCounter(
+  "jit.cprof.capture.rejected.invalid_stack_offset"
 );
 auto const s_emptyBlocks = ContProfCounter(
   "jit.cprof.capture.rejected.empty_block"
+);
+// Eligible translations only, before per-start dedup and final validation.
+auto const s_stackPostconditionOmittedSlots = ContProfCounter(
+  "jit.cprof.capture.stack_postconditions.omitted_slots"
+);
+auto const s_translationsWithOmittedStackPostconditions = ContProfCounter(
+  "jit.cprof.capture.stack_postconditions.translations_with_omissions"
 );
 // Current process-local record count, updated under the record-map lock.
 auto const s_recordsCount = ContProfCounter(
@@ -150,10 +160,14 @@ RejectionCounter const s_rejections[] = {
     "jit.cprof.capture.rejected.invalid_entry")},
   {Rejection::InvalidLocalTypeGuards, ContProfCounter(
     "jit.cprof.capture.rejected.invalid_local_type_guards")},
+  {Rejection::InvalidStackTypeGuards, ContProfCounter(
+    "jit.cprof.capture.rejected.invalid_stack_type_guards")},
   {Rejection::InvalidEntryTypeGuards, ContProfCounter(
     "jit.cprof.capture.rejected.invalid_entry_type_guards")},
   {Rejection::InvalidLocalPostconditions, ContProfCounter(
     "jit.cprof.capture.rejected.invalid_local_postconditions")},
+  {Rejection::InvalidStackPostconditions, ContProfCounter(
+    "jit.cprof.capture.rejected.invalid_stack_postconditions")},
   {Rejection::ZeroExecutionCount, ContProfCounter(
     "jit.cprof.capture.rejected.zero_execution_count")},
   {Rejection::NoEligibleCandidates, ContProfCounter(
@@ -335,11 +349,15 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
   addCount(s_translationsEligible, stats.translationsEligible);
   addCount(s_translationsRetained, stats.translationsRetained);
   addCount(s_translationsStartDeduplicated, stats.translationsStartDeduplicated);
+  addCount(s_translationsNonzeroStack, stats.translationsNonzeroStack);
   addCount(s_missingRegions, stats.missingRegions);
   addCount(s_multipleBlockRegions, stats.multipleBlockRegions);
   addCount(s_mismatchedBlockStarts, stats.mismatchedBlockStarts);
-  addCount(s_nonzeroStackOffsets, stats.nonzeroStackOffsets);
+  addCount(s_invalidStackOffsets, stats.invalidStackOffsets);
   addCount(s_emptyBlocks, stats.emptyBlocks);
+  addCount(s_stackPostconditionOmittedSlots, stats.stackPostconditionOmittedSlots);
+  addCount(s_translationsWithOmittedStackPostconditions,
+           stats.translationsWithOmittedStackPostconditions);
   for (auto const& rejection : s_rejections) {
     auto const count = stats.rejections[static_cast<size_t>(rejection.reason)];
     addCount(rejection.counter, count);

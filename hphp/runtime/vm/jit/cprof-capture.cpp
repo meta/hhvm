@@ -41,27 +41,36 @@ TRACE_SET_MOD(cprof)
 namespace {
 
 /*
- * Snapshot basic local types and guard categories. Entry starts may omit
- * non-local preconditions; bytecode starts reject them.
+ * Snapshot basic local or stack types and guard categories. MBase preconditions
+ * are unsupported for bytecode starts.
  */
-std::optional<std::vector<ContProfLocalTypeGuard>>
-snapshotLocalTypeGuards(const RegionDesc::Block& block, const Func& func) {
+template<class Guard>
+std::optional<std::vector<Guard>> snapshotTypeGuards(
+  const RegionDesc::Block& block,
+  LTag tag,
+  uint32_t limit
+) {
   auto const isEntry = block.start().anyFuncEntry();
-  auto const localLimit = isEntry
-    ? func.numFuncEntryInputs()
-    : static_cast<uint32_t>(func.numLocals());
-
-  std::map<uint32_t, ContProfLocalTypeGuard> guards;
+  std::map<uint32_t, Guard> guards;
 
   for (auto const& precondition : block.typePreConditions()) {
     auto const& location = precondition.location;
-    if (location.tag() != LTag::Local) {
-      if (!isEntry) return std::nullopt;
+    if (location.tag() != tag) {
+      if (location.tag() == LTag::MBase && !isEntry) return std::nullopt;
       continue;
     }
 
-    auto const localId = location.localId();
-    if (localId >= localLimit) return std::nullopt;
+    uint32_t index;
+    if (tag == LTag::Local) {
+      index = location.localId();
+      if (index >= limit) return std::nullopt;
+    } else {
+      auto const offset = location.stackIdx().offset;
+      if (offset <= 0 || static_cast<uint32_t>(offset) > limit) {
+        return std::nullopt;
+      }
+      index = static_cast<uint32_t>(offset);
+    }
 
     auto const type = precondition.type;
     if (type == TBottom || !(type <= TCell)) return std::nullopt;
@@ -76,7 +85,7 @@ snapshotLocalTypeGuards(const RegionDesc::Block& block, const Func& func) {
     }
 
     auto [it, inserted] = guards.try_emplace(
-      localId, ContProfLocalTypeGuard{localId, bits, category}
+      index, Guard{index, bits, category}
     );
     if (!inserted) {
       if (it->second.type != bits) return std::nullopt;
@@ -84,16 +93,18 @@ snapshotLocalTypeGuards(const RegionDesc::Block& block, const Func& func) {
     }
   }
 
-  std::vector<ContProfLocalTypeGuard> result;
+  std::vector<Guard> result;
   result.reserve(guards.size());
   for (auto const& [_, guard] : guards) result.push_back(guard);
   return result;
 }
 
-std::optional<std::vector<ContProfLocalPostCondition>>
-snapshotLocalPostConditions(
+template<class PostCondition>
+std::optional<std::vector<PostCondition>> snapshotPostConditions(
   const PostConditions& postConditions,
-  const Func& func
+  LTag tag,
+  uint32_t limit,
+  size_t* omittedSlots = nullptr
 ) {
   struct State {
     bool changed;
@@ -105,16 +116,29 @@ snapshotLocalPostConditions(
   auto const merge = [&](const TypedLocations& locations, bool changed) {
     for (auto const& condition : locations) {
       auto const& location = condition.location;
-      if (location.tag() != LTag::Local) continue;
+      if (location.tag() != tag) continue;
 
-      auto const localId = location.localId();
-      if (localId >= static_cast<uint32_t>(func.numLocals())) return false;
+      uint32_t index;
+      if (tag == LTag::Local) {
+        index = location.localId();
+        if (index >= limit) return false;
+      } else {
+        auto const offset = location.stackIdx().offset;
+        // Temporary callee inputs can leave cleared slots outside this frame.
+        if (offset > 0 && static_cast<uint32_t>(offset) > limit &&
+            changed && condition.type == TCell) {
+          if (omittedSlots) ++*omittedSlots;
+          continue;
+        }
+        if (offset <= 0 || static_cast<uint32_t>(offset) > limit) return false;
+        index = static_cast<uint32_t>(offset);
+      }
 
       auto const type = condition.type;
       if (type == TBottom || !(type <= TCell)) return false;
 
       auto const bits = type.rawBits();
-      auto [it, inserted] = states.emplace(localId, State{changed, bits});
+      auto [it, inserted] = states.emplace(index, State{changed, bits});
 
       if (!inserted) {
         it->second.changed = it->second.changed || changed;
@@ -130,12 +154,12 @@ snapshotLocalPostConditions(
     return std::nullopt;
   }
 
-  std::vector<ContProfLocalPostCondition> result;
+  std::vector<PostCondition> result;
   result.reserve(states.size());
 
-  for (auto const& [localId, state] : states) {
+  for (auto const& [index, state] : states) {
     if (!state.changed && state.type == Type::kCell) continue;
-    result.push_back({localId, state.changed, state.type});
+    result.push_back({index, state.changed, state.type});
   }
 
   return result;
@@ -227,15 +251,19 @@ snapshotContProfProfileRecord(
     }
 
     auto const block = region->entry();
+    auto const stackOffset = block->initialSpOffset().offset;
+    auto const invalidStackOffset = stackOffset < 0 ||
+      static_cast<uint32_t>(stackOffset) > func.maxStackCells() ||
+      (start.anyFuncEntry() && stackOffset != 0);
     if (block->start() != start ||
-        block->initialSpOffset() != SBInvOffset{0} ||
+        invalidStackOffset ||
         block->length() <= 0) {
       reject(ContProfCaptureRejection::UnexpectedBlock);
       if (stats) {
         if (block->start() != start) {
           ++stats->mismatchedBlockStarts;
-        } else if (block->initialSpOffset() != SBInvOffset{0}) {
-          ++stats->nonzeroStackOffsets;
+        } else if (invalidStackOffset) {
+          ++stats->invalidStackOffsets;
         } else {
           ++stats->emptyBlocks;
         }
@@ -250,6 +278,7 @@ snapshotContProfProfileRecord(
     candidate.region = region;
     auto& translation = candidate.translation;
     translation.regionLength = static_cast<uint32_t>(block->length());
+    translation.initialSpOffset = static_cast<uint32_t>(stackOffset);
 
     if (start.funcEntry()) {
       if (start.numEntryArgs() > func.numPositionalParams()) {
@@ -279,7 +308,11 @@ snapshotContProfProfileRecord(
       translation.offsetOrNumEntryArgs = static_cast<uint32_t>(offset);
     }
 
-    auto localTypeGuards = snapshotLocalTypeGuards(*block, func);
+    auto localTypeGuards = snapshotTypeGuards<ContProfLocalTypeGuard>(
+      *block, LTag::Local, start.anyFuncEntry()
+        ? func.numFuncEntryInputs()
+        : static_cast<uint32_t>(func.numLocals())
+    );
     if (!localTypeGuards) {
       reject(ContProfCaptureRejection::InvalidLocalTypeGuards);
       continue;
@@ -296,14 +329,35 @@ snapshotContProfProfileRecord(
 
     translation.localTypeGuards = std::move(*localTypeGuards);
 
-    auto localPostConditions =
-      snapshotLocalPostConditions(block->postConds(), func);
+    auto stackTypeGuards = snapshotTypeGuards<ContProfStackTypeGuard>(
+      *block, LTag::Stack, translation.initialSpOffset
+    );
+    if (!stackTypeGuards) {
+      reject(ContProfCaptureRejection::InvalidStackTypeGuards);
+      continue;
+    }
+    translation.stackTypeGuards = std::move(*stackTypeGuards);
+
+    auto localPostConditions = snapshotPostConditions<ContProfLocalPostCondition>(
+      block->postConds(), LTag::Local, func.numLocals()
+    );
     if (!localPostConditions) {
       reject(ContProfCaptureRejection::InvalidLocalPostconditions);
       continue;
     }
 
     translation.localPostConditions = std::move(*localPostConditions);
+
+    // FrameState also retains changed facts about slots beyond the exit depth.
+    size_t omittedSlots = 0;
+    auto stackPostConditions = snapshotPostConditions<ContProfStackPostCondition>(
+      block->postConds(), LTag::Stack, func.maxStackCells(), &omittedSlots
+    );
+    if (!stackPostConditions) {
+      reject(ContProfCaptureRejection::InvalidStackPostconditions);
+      continue;
+    }
+    translation.stackPostConditions = std::move(*stackPostConditions);
 
     auto const count = profData.transCounter(transId);
     assertx(count >= 0);
@@ -315,7 +369,11 @@ snapshotContProfProfileRecord(
     translation.asmSize = record->asmSize();
 
     candidates.push_back(std::move(candidate));
-    if (stats) ++stats->translationsEligible;
+    if (stats) {
+      ++stats->translationsEligible;
+      stats->stackPostconditionOmittedSlots += omittedSlots;
+      stats->translationsWithOmittedStackPostconditions += omittedSlots != 0;
+    }
   }
 
   if (candidates.empty()) {
@@ -338,6 +396,9 @@ snapshotContProfProfileRecord(
 
     selectedCandidates.push_back(&selected);
     result.translations.push_back(translation);
+    if (stats && translation.initialSpOffset != 0) {
+      ++stats->translationsNonzeroStack;
+    }
 
     auto next = i + 1;
     while (next < candidates.size() &&
