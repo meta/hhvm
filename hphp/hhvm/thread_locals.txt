@@ -149,6 +149,10 @@ guard variable for HPHP::lmdb::LmdbObjectMap<MDB_txn>::get()::map
 HPHP::jit::tc::(anonymous namespace)::tl_liveStreak
 HPHP::jit::tc::tl_threadIsFull
 
+# JIT FuncOrder counters, thread locals to avoid contention during profiling.
+guard variable for HPHP::jit::FuncOrder::(anonymous namespace)::threadCallCounters()::counters
+HPHP::jit::FuncOrder::(anonymous namespace)::threadCallCounters()::counters
+
 # sbcc cache per-thread "am I inside a request" flag for request-scoped stats.
 HPHP::(anonymous namespace)::s_in_request
 
