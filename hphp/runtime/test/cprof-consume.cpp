@@ -62,6 +62,7 @@
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
 #include "hphp/runtime/vm/jit/decref-profile.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
+#include "hphp/runtime/vm/jit/mcgen.h"
 #include "hphp/runtime/vm/jit/meth-profile.h"
 #include "hphp/runtime/vm/jit/prof-data-target-profile.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
@@ -1089,8 +1090,156 @@ INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
 );
 
+void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
+  folly::test::TemporaryDirectory directory{"native-retranslate-all"};
+  auto const root = directory.path().native() + "/";
+  auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
+  auto const oldServerMode = std::exchange(Cfg::Server::Mode, false);
+  auto const oldRepoAuthoritative =
+    std::exchange(Cfg::Repo::Authoritative, true);
+  auto const oldJitEnabled = std::exchange(Cfg::Jit::Enabled, true);
+  auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+  auto const oldAsyncProfile =
+    std::exchange(Cfg::Eval::EnableAsyncJITProfile, false);
+  auto const oldProfileThreshold =
+    std::exchange(Cfg::Jit::ProfileThreshold, uint8_t{0});
+  auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
+  auto const oldProfileBCSize =
+    std::exchange(Cfg::Jit::ProfileBCSize, 1 << 20);
+  auto const oldWorkers = std::exchange(Cfg::Jit::WorkerThreads, numWorkers);
+  auto const oldRetranslateAllRequest =
+    std::exchange(Cfg::Jit::RetranslateAllRequest, 1'000'000u);
+  auto const oldRetranslateAllSeconds =
+    std::exchange(Cfg::Jit::RetranslateAllSeconds, 1'000'000u);
+  auto const oldRerun = std::exchange(Cfg::Jit::RerunRetranslateAll, true);
+  auto const oldDebugFunctions = Cfg::Jit::SerdesDebugFunctions;
+  Cfg::Jit::SerdesDebugFunctions.clear();
+  if (filterEmpty) {
+    Cfg::Jit::SerdesDebugFunctions.emplace("native_rta_absent_f253b418");
+  }
+  auto const oldSerdesMode =
+    std::exchange(RuntimeOption::EvalJitSerdesMode, JitSerdesMode::Off);
+  SCOPE_EXIT {
+    Cfg::Server::SourceRoot = oldSourceRoot;
+    Cfg::Server::Mode = oldServerMode;
+    Cfg::Repo::Authoritative = oldRepoAuthoritative;
+    Cfg::Jit::Enabled = oldJitEnabled;
+    Cfg::Jit::PGO = oldPGO;
+    Cfg::Eval::EnableAsyncJITProfile = oldAsyncProfile;
+    Cfg::Jit::ProfileThreshold = oldProfileThreshold;
+    Cfg::Jit::Concurrently = oldConcurrently;
+    Cfg::Jit::ProfileBCSize = oldProfileBCSize;
+    Cfg::Jit::WorkerThreads = oldWorkers;
+    Cfg::Jit::RetranslateAllRequest = oldRetranslateAllRequest;
+    Cfg::Jit::RetranslateAllSeconds = oldRetranslateAllSeconds;
+    Cfg::Jit::RerunRetranslateAll = oldRerun;
+    Cfg::Jit::SerdesDebugFunctions = oldDebugFunctions;
+    RuntimeOption::EvalJitSerdesMode = oldSerdesMode;
+    RID().updateJit();
+  };
+  RID().updateJit();
+  ASSERT_TRUE(RID().getJit());
+
+  std::string hhas;
+  for (int i = 0; i < 2; ++i) {
+    hhas += ".function N native_rta_f253b418_" + std::to_string(i) +
+      "() {\n  Int " + std::to_string(100 + i) + "\n  RetC None\n}\n";
+  }
+  auto const path = root + "functions.php";
+  auto const emitter = assemble_string(
+    hhas.c_str(), path.c_str(), SHA1{uint64_t{6}}, nullptr,
+    RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  emitter->m_sn = 0;
+  auto const repo = installTestRepo(root + "test.hhbc", {emitter.get()});
+  auto const unit = lookupUnit(
+    makeStaticString(path), "", nullptr, nullptr, false
+  );
+  ASSERT_NE(nullptr, unit);
+  unit->merge();
+  ASSERT_EQ(2, unit->funcs().size());
+
+  auto const previousProfData = jit::profData();
+  auto const createdProfData = globalProfData() == nullptr;
+  if (createdProfData) processInitProfData();
+  SCOPE_EXIT {
+    if (createdProfData) discardProfData();
+    *rl_profData = previousProfData;
+  };
+  requestInitProfData();
+  auto const profData = jit::profData();
+  ASSERT_NE(nullptr, profData);
+  SCOPE_EXIT {
+    for (auto const func : unit->funcs()) {
+      profData->cleanupFunc(func, {}, {PrologueID{func, 0}});
+    }
+  };
+
+  auto const invoke = [](Func* func) {
+    return Variant::attach(g_context->invokeFuncFew(
+      func, nullptr, 0, nullptr, nullptr, RuntimeCoeffects::fixme(), false
+    ));
+  };
+  for (size_t i = 0; i < unit->funcs().size(); ++i) {
+    auto const func = unit->funcs()[i];
+    auto const result = invoke(func);
+    ASSERT_TRUE(result.isInteger());
+    EXPECT_EQ(100 + i, result.toInt64());
+    ASSERT_TRUE(profData->profiling(func));
+    ASSERT_FALSE(profData->optimized(func));
+    mcgen::getFuncPrologue(func, 0);
+    ASSERT_NE(kInvalidTransID, profData->proflogueTransId(func, 0));
+  }
+
+  ASSERT_FALSE(mcgen::retranslateAllScheduled());
+  mcgen::checkRetranslateAll(true, true);
+  ASSERT_TRUE(mcgen::retranslateAllComplete());
+  EXPECT_TRUE(mcgen::retranslateAllScheduled());
+  EXPECT_EQ(0, mcgen::getActiveWorker());
+  for (size_t i = 0; i < unit->funcs().size(); ++i) {
+    auto const func = unit->funcs()[i];
+    auto const start = SrcKey{func, 0, false, SrcKey::FuncEntryTag{}};
+    auto const srcRec = tc::findSrcRec(start);
+    ASSERT_NE(nullptr, srcRec);
+    EXPECT_EQ(!filterEmpty, profData->optimized(func));
+    if (filterEmpty) {
+      EXPECT_EQ(0, srcRec->numTrans());
+      EXPECT_EQ(tc::ustubs().fcallHelperThunk, func->getPrologue(0));
+      EXPECT_EQ(
+        tc::ustubs().handleTranslateMainFuncEntry, func->getFuncEntry()
+      );
+    } else {
+      EXPECT_NE(0, srcRec->numTrans());
+      EXPECT_TRUE(tc::code().inMain(func->getPrologue(0)));
+    }
+    auto const result = invoke(func);
+    ASSERT_TRUE(result.isInteger());
+    EXPECT_EQ(100 + i, result.toInt64());
+  }
+}
+
+struct NativeRetranslateAllTest : testing::TestWithParam<int> {};
+
+TEST_P(NativeRetranslateAllTest, RerunsAndPublishes) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { runNativeRetranslateAll(numWorkers, false); });
+}
+
+TEST_P(NativeRetranslateAllTest, FilteredEmptyCohortStillInvalidatesProfiles) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { runNativeRetranslateAll(numWorkers, true); });
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  WorkerCounts, NativeRetranslateAllTest, testing::Values(1, 4)
+);
+
 void optimizeStartupFunctions(int numWorkers,
                               bool discardProfiles = false,
+                              bool keepProfiling = false,
                               bool eagerPrologues = false) {
   folly::test::TemporaryDirectory directory{"cont-prof-startup-optimize"};
   auto const root = directory.path().native() + "/";
@@ -1100,7 +1249,13 @@ void optimizeStartupFunctions(int numWorkers,
     std::exchange(Cfg::Repo::Authoritative, true);
   auto const oldJitEnabled = std::exchange(Cfg::Jit::Enabled, true);
   auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+  auto const oldAsyncProfile =
+    std::exchange(Cfg::Eval::EnableAsyncJITProfile, false);
+  auto const oldProfileThreshold =
+    std::exchange(Cfg::Jit::ProfileThreshold, uint8_t{0});
   auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
+  auto const oldProfileBCSize =
+    std::exchange(Cfg::Jit::ProfileBCSize, 1 << 20);
   auto const oldWorkers =
     std::exchange(Cfg::Jit::WorkerThreadsForSerdes, numWorkers);
   auto const oldMaxFunctions =
@@ -1122,7 +1277,10 @@ void optimizeStartupFunctions(int numWorkers,
     Cfg::Repo::Authoritative = oldRepoAuthoritative;
     Cfg::Jit::Enabled = oldJitEnabled;
     Cfg::Jit::PGO = oldPGO;
+    Cfg::Eval::EnableAsyncJITProfile = oldAsyncProfile;
+    Cfg::Jit::ProfileThreshold = oldProfileThreshold;
     Cfg::Jit::Concurrently = oldConcurrently;
+    Cfg::Jit::ProfileBCSize = oldProfileBCSize;
     Cfg::Jit::WorkerThreadsForSerdes = oldWorkers;
     Cfg::Jit::ContProfStartupMaxFunctions = oldMaxFunctions;
     Cfg::Jit::ContProfCheckpointDirectory = oldDirectory;
@@ -1130,7 +1288,10 @@ void optimizeStartupFunctions(int numWorkers,
     Cfg::Jit::RetranslateAllRequest = oldRetranslateAllRequest;
     RuntimeOption::EvalJitSerdesMode = oldSerdesMode;
     Cfg::Jit::DisabledByVSDebug = oldDisabledByVSDebug;
+    RID().updateJit();
   };
+  RID().updateJit();
+  ASSERT_TRUE(RID().getJit());
 
   std::vector<std::string> names;
   std::string hhas;
@@ -1181,6 +1342,31 @@ void optimizeStartupFunctions(int numWorkers,
     }
   };
 
+  Func* profilingFunc = nullptr;
+  SrcKey profilingStart;
+  TCA profilingEntry = nullptr;
+  TCA profilingPrologue = nullptr;
+  if (keepProfiling) {
+    auto const prepared = prepareContProfStartupCandidates(
+      {records.front()}, 1, {"functions.php"}
+    );
+    ASSERT_EQ(1, prepared.candidates.size());
+    profilingFunc = prepared.candidates.front().func;
+    profilingStart = prepared.candidates.front().translations.front().start;
+    auto const result = Variant::attach(g_context->invokeFuncFew(
+      profilingFunc, nullptr, 0, nullptr, nullptr,
+      RuntimeCoeffects::fixme(), false
+    ));
+    ASSERT_TRUE(result.isInteger());
+    ASSERT_TRUE(profData->profiling(profilingFunc));
+    ASSERT_FALSE(profData->optimized(profilingFunc));
+    auto const srcRec = tc::findSrcRec(profilingStart);
+    ASSERT_NE(nullptr, srcRec);
+    ASSERT_NE(0, srcRec->numTrans());
+    profilingEntry = srcRec->getTopTranslation();
+    profilingPrologue = profilingFunc->getPrologue(0);
+  }
+
   auto const counter = [](const char* name) {
     return ServiceData::exportCounterByKey(name).value_or(0);
   };
@@ -1189,7 +1375,7 @@ void optimizeStartupFunctions(int numWorkers,
   auto const attempts = counter("jit.cprof.startup.optimize_attempts");
   ASSERT_TRUE(contProfStartupActive());
   consumeContProfAtStartup();
-  auto const published = discardProfiles ? 4 : 5;
+  auto const published = 5;
   EXPECT_EQ(errors, counter("jit.cprof.startup.errors"));
   EXPECT_EQ(captures, counter("jit.cprof.capture.opportunities"));
   EXPECT_EQ(attempts + published, counter("jit.cprof.startup.optimize_attempts"));
@@ -1197,16 +1383,27 @@ void optimizeStartupFunctions(int numWorkers,
   ASSERT_EQ(discardProfiles ? nullptr : profData, globalProfData());
   ASSERT_EQ(profData, jit::profData());
 
+  if (keepProfiling) {
+    EXPECT_FALSE(mcgen::retranslateAllScheduled());
+    EXPECT_FALSE(profData->optimized(profilingFunc));
+    EXPECT_EQ(profilingEntry,
+              tc::findSrcRec(profilingStart)->getTopTranslation());
+    EXPECT_EQ(profilingPrologue, profilingFunc->getPrologue(0));
+    EXPECT_TRUE(mcgen::retranslateOpt(profilingFunc));
+    EXPECT_TRUE(profData->optimized(profilingFunc));
+    EXPECT_EQ(captures + 1, counter("jit.cprof.capture.opportunities"));
+  }
+
   ASSERT_TRUE(RID().getJit());
   ASSERT_TRUE(rds::local::tcCheck());
   for (size_t i = 0; i < names.size(); ++i) {
     auto const func = Func::lookup(makeStaticString(names[i]));
     ASSERT_NE(nullptr, func);
     funcs.push_back(func);
-    auto const optimized = i >= names.size() - published;
+    auto const optimized = i >= names.size() - published || keepProfiling;
     EXPECT_EQ(optimized, profData->optimized(func));
     if (i == 0) {
-      EXPECT_TRUE(profData->funcProfTransIDs(func).empty());
+      EXPECT_EQ(!keepProfiling, profData->funcProfTransIDs(func).empty());
       continue;
     }
     auto const start = contProfTranslationSrcKey(
@@ -1243,12 +1440,17 @@ INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfStartupOptimizeTest, testing::Values(1, 4)
 );
 
-TEST_P(ContProfStartupOptimizeTest, PublishesObservedProloguesBeforeCalls) {
+TEST_P(ContProfStartupOptimizeTest, PreservesUnrelatedProfiling) {
   auto const numWorkers = GetParam();
   runRepoTest([&] { optimizeStartupFunctions(numWorkers, false, true); });
 }
 
-TEST(ContProfConsume, StopsOptimizingAfterProfileDisposal) {
+TEST_P(ContProfStartupOptimizeTest, PublishesObservedProloguesBeforeCalls) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] { optimizeStartupFunctions(numWorkers, false, false, true); });
+}
+
+TEST(ContProfConsume, FinishesPublishingAfterProfileDisposal) {
   if (transdb::enabled()) {
     GTEST_SKIP() << "Translation debugging retains ProfData";
   }
@@ -1263,7 +1465,7 @@ TEST(ContProfConsume, StopsOptimizingAfterProfileDisposal) {
       Cfg::Eval::EnableReusableTC = oldReusableTC;
       Cfg::Eval::KeepProfData = oldKeepProfData;
     };
-    // Publishing the first batch detaches ProfData before the fifth job starts.
+    // Publication detaches global ProfData after every generation job finishes.
     optimizeStartupFunctions(1, true);
   });
 }

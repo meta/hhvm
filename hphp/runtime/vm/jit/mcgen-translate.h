@@ -83,12 +83,11 @@ Optional<SBInvOffset> offsetAtLocation(SrcKey sk);
 void optimizeFunc(Func* func);
 
 /*
- * Optimize functions in parallel and publish in input order. The caller must
- * hold a VM session, exclusively own these distinct, profiled, unoptimized
+ * Optimize functions in parallel and bulk publish in input order. The caller
+ * must hold a VM session, exclusively own these distinct, profiled, unoptimized
  * functions, and prevent concurrent ProfData disposal during generation.
- * Returns the processed prefix length, stopping if publication discards
- * ProfData between batches.
+ * All generation finishes before publication can discard global ProfData.
  */
-size_t optimizeFuncs(const std::vector<Func*>& funcs, int numThreads);
+void optimizeFuncs(const std::vector<Func*>& funcs, int numThreads);
 
 }}

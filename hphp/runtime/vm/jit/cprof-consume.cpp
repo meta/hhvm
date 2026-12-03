@@ -567,13 +567,12 @@ size_t optimizeCandidates(
   };
   auto const numThreads = Cfg::Jit::WorkerThreadsForSerdes
     ? Cfg::Jit::WorkerThreadsForSerdes : Process::GetCPUCount();
-  auto const processed = mcgen::optimizeFuncs(funcs, numThreads);
-  s_optimizeAttempts->addValue(processed);
-  if (processed != funcs.size()) s_startupProfDataUnavailable->increment();
+  mcgen::optimizeFuncs(funcs, numThreads);
+  s_optimizeAttempts->addValue(funcs.size());
 
   size_t published = 0;
-  for (size_t i = 0; i < processed; ++i) {
-    auto const& translations = ready[i]->translations;
+  for (auto const candidate : ready) {
+    auto const& translations = candidate->translations;
     if (std::any_of(translations.begin(), translations.end(), [](auto const& t) {
       auto const srcRec = tc::findSrcRec(t.start);
       return srcRec && srcRec->numTrans() != 0;

@@ -288,15 +288,27 @@ struct FuncMetaInfo {
  */
 void publishOptFunc(const Func* func, FuncMetaInfo info);
 
+enum class OptFuncScope {
+  // Invalidate profiling translations for all profiled functions (native RTA).
+  AllProfiling,
+  // Invalidate profiling translations only for submitted functions (cprof).
+  Submitted,
+};
+
 /*
  * Acquires the code and metadata locks once, and then processes all the
  * functions in `infos' by:
  *  1) relocating their translations into the TC in the order given by `infos';
  *  2) smashing all the calls and jumps between these translations;
  *  3) optimizing the calls and jumps smashed in step 2);
- *  4) publishing these translations.
+ *  4) invalidating the profiling translations selected by `scope';
+ *  5) publishing these translations.
+ *
+ * The caller must hold a ProfData/Treadmill session and keep `infos' alive
+ * until all generation workers have finished, including on exceptional exit.
  */
-void relocatePublishSortedOptFuncs(std::vector<FuncMetaInfo> infos);
+void relocatePublishSortedOptFuncs(std::vector<FuncMetaInfo>& infos,
+                                   OptFuncScope scope);
 
 ////////////////////////////////////////////////////////////////////////////////
 

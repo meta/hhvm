@@ -441,12 +441,13 @@ void smashOptSortedOptFuncs(std::vector<FuncMetaInfo>& infos,
   }
 }
 
-void invalidateFuncsProfSrcKeys() {
+void invalidateFuncsProfSrcKeys(const std::vector<FuncMetaInfo>& infos,
+                                OptFuncScope scope) {
   BootStats::Block timer("RTA_invalidate_prof_srckeys",
                          Cfg::Server::Mode);
   auto const pd = profData();
   assertx(pd);
-  pd->forEachProfilingFunc([&](auto const& func) {
+  auto const invalidate = [&](const Func* func) {
     always_assert(func);
 
     invalidateFuncProfSrcKeys(func);
@@ -457,7 +458,15 @@ void invalidateFuncsProfSrcKeys() {
     for (int p = 0; p < numPrologues; p++) {
       const_cast<Func*>(func)->resetPrologue(p);
     }
-  });
+  };
+
+  if (scope == OptFuncScope::AllProfiling) {
+    pd->forEachProfilingFunc(invalidate);
+  } else {
+    for (auto const& info : infos) {
+      if (auto const func = info.funcToken->getFunc()) invalidate(func);
+    }
+  }
 }
 
 void publishSortedOptFuncsMeta(std::vector<FuncMetaInfo>& infos) {
@@ -565,10 +574,8 @@ void publishOptFunc(const Func* func, FuncMetaInfo info) {
   processOptFuncsPidMapEntries({&info, 1});
 }
 
-void relocatePublishSortedOptFuncs(std::vector<FuncMetaInfo> infos) {
-  // Grab the session now (which includes a Treadmill::Session) so
-  // that no Func's get destroyed during this step
-  ProfData::Session pds(Treadmill::SessionKind::RetranslateAll);
+void relocatePublishSortedOptFuncs(std::vector<FuncMetaInfo>& infos,
+                                   OptFuncScope scope) {
   const bool serverMode = Cfg::Server::Mode;
 
   PrologueTCAMap prologueTCAs;
@@ -601,7 +608,7 @@ void relocatePublishSortedOptFuncs(std::vector<FuncMetaInfo> infos) {
     Logger::Info("retranslateAll: starting to publish functions");
   }
 
-  invalidateFuncsProfSrcKeys();
+  invalidateFuncsProfSrcKeys(infos, scope);
 
   // Publish the metadata for all the translations/prologues before actually
   // publishing any of their code.  This is necessary because we've smashed

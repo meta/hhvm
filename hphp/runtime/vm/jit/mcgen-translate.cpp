@@ -257,10 +257,6 @@ WorkerDispatcher& dispatcher() {
   return *dispatcher;
 }
 
-void enqueueRetranslateOptRequest(tc::FuncMetaInfo* info) {
-  dispatcher().enqueue(info);
-}
-
 void createSrcRecs(const Func* func) {
   auto const profData = globalProfData();
   auto const numPosParams = func->numPositionalParams();
@@ -287,6 +283,45 @@ void createSrcRecs(const Func* func) {
        i <= func->numPositionalParams(); ++i) {
     create_one(i);
   }
+}
+
+void optimizeSortedFuncs(const std::vector<Func*>& funcs,
+                         WorkerDispatcher& workers,
+                         tc::OptFuncScope scope,
+                         bool rerun = false) {
+  auto const initialSize = tc::LocalTCBuffer::kDefaultInitialSize;
+  std::unique_ptr<uint8_t[]> codeBuffer{
+    new uint8_t[funcs.size() * initialSize]
+  };
+  std::vector<tc::FuncMetaInfo> jobs;
+  jobs.reserve(funcs.size());
+  SCOPE_EXIT { workers.stop(); };
+
+  auto const generate = [&] {
+    for (size_t i = 0; i < funcs.size(); ++i) {
+      jobs.emplace_back(
+        funcs[i],
+        tc::LocalTCBuffer(codeBuffer.get() + i * initialSize, initialSize)
+      );
+      createSrcRecs(funcs[i]);
+      workers.enqueue(&jobs.back());
+    }
+  };
+  generate();
+
+  if (rerun) {
+    workers.waitEmpty(false);
+    for (auto const& job : jobs) {
+      auto const func = job.funcToken->getFunc();
+      if (func && profData()->optimized(func)) profData()->unsetOptimized(func);
+    }
+    jobs.clear();
+    profData()->clearAllOptimizedSKs();
+    clearCachedInliningMetadata();
+    generate();
+  }
+
+  tc::relocatePublishSortedOptFuncs(jobs, scope);
 }
 
 void killProcess() {
@@ -448,7 +483,6 @@ void retranslateAll(bool skipSerialize) {
   }
   setInliningMetadata(globalProfData()->baseProfCount(), FuncOrder::getTargetCounts());
   auto const& sortedFuncs = FuncOrder::get();
-  auto const nFuncs = sortedFuncs.size();
 
   // 2) Perform bespoke coloring and finalize the layout hierarchy.
   //    Jumpstart consumers use the coloring computed by the seeder.
@@ -479,70 +513,29 @@ void retranslateAll(bool skipSerialize) {
 
   // 5) Generate machine code for all the profiled functions.
 
-  auto const initialSize = tc::LocalTCBuffer::kDefaultInitialSize;
-  std::vector<tc::FuncMetaInfo> jobs;
-  jobs.reserve(nFuncs);
-  std::unique_ptr<uint8_t[]> codeBuffer(new uint8_t[nFuncs * initialSize]);
   ViewHolder viewer{pthread_self(), true};
-
   {
     std::lock_guard<std::mutex> lock{s_dispatcherMutex};
     BootStats::Block timer("RTA_translate_and_relocate",
                            Cfg::Server::Mode, true);
-    auto const runParallelRetranslate = [&] {
-      {
-        Treadmill::Session session(Treadmill::SessionKind::Retranslate);
-        auto bufp = codeBuffer.get();
-        for (auto i = 0u; i < nFuncs; ++i, bufp += initialSize) {
-          auto const fid = sortedFuncs[i];
-          auto const func = const_cast<Func*>(Func::fromFuncId(fid));
-          if (!Cfg::Jit::SerdesDebugFunctions.empty()) {
-            // Only run specified functions
-            if (!Cfg::Jit::SerdesDebugFunctions.
-                count(func->fullName()->toCppString())) {
-              continue;
-            }
-          }
-
-          jobs.emplace_back(
-            tc::FuncMetaInfo(func, tc::LocalTCBuffer(bufp, initialSize))
-          );
-
-          createSrcRecs(func);
-          enqueueRetranslateOptRequest(&jobs.back());
-        }
-      }
+    ProfData::Session pds(Treadmill::SessionKind::RetranslateAll);
+    SCOPE_EXIT {
+      delete s_dispatcher.exchange(nullptr, std::memory_order_acq_rel);
     };
-    runParallelRetranslate();
-
-    if (Cfg::Jit::RerunRetranslateAll) {
-      if (auto const dispatcher = s_dispatcher.load(std::memory_order_acquire)) {
-        dispatcher->waitEmpty(false);
+    std::vector<Func*> funcs;
+    funcs.reserve(sortedFuncs.size());
+    for (auto const fid : sortedFuncs) {
+      auto const func = const_cast<Func*>(Func::fromFuncId(fid));
+      if (!Cfg::Jit::SerdesDebugFunctions.empty() &&
+          !Cfg::Jit::SerdesDebugFunctions.count(func->fullName()->toCppString())) {
+        continue;
       }
-      {
-        ProfData::Session pds;
-        for (auto const& job : jobs) {
-          auto const func = job.funcToken->getFunc();
-          if (func && profData()->optimized(func)) {
-            profData()->unsetOptimized(func);
-          }
-        }
-        jobs.clear();
-        jobs.reserve(nFuncs);
-        profData()->clearAllOptimizedSKs();
-        clearCachedInliningMetadata();
-      }
-      runParallelRetranslate();
+      funcs.push_back(func);
     }
 
     // 6) Relocate the machine code into code.hot in the desired order
-    tc::relocatePublishSortedOptFuncs(std::move(jobs));
-
-    if (auto const dispatcher = s_dispatcher.load(std::memory_order_acquire)) {
-      s_dispatcher.store(nullptr, std::memory_order_release);
-      dispatcher->waitEmpty(true);
-      delete dispatcher;
-    }
+    optimizeSortedFuncs(funcs, dispatcher(), tc::OptFuncScope::AllProfiling,
+                        Cfg::Jit::RerunRetranslateAll);
   }
 
   if (serverMode) {
@@ -819,45 +812,18 @@ void optimizeFunc(Func* func) {
   tc::checkFreeProfData();
 }
 
-size_t optimizeFuncs(const std::vector<Func*>& funcs, int numThreads) {
-  if (funcs.empty()) return 0;
+void optimizeFuncs(const std::vector<Func*>& funcs, int numThreads) {
+  if (funcs.empty()) return;
 
   VMProtect protect;
   ViewHolder viewer{pthread_self(), true};
-  auto const pd = profData();
+  auto const DEBUG_ONLY pd = profData();
   assertx(pd && pd == globalProfData());
   numThreads = std::max(numThreads, 1);
-  auto const batchSize = std::min(funcs.size(), size_t(numThreads) * 4);
-  auto const initialSize = tc::LocalTCBuffer::kDefaultInitialSize;
-  auto codeBuffer = std::make_unique<uint8_t[]>(batchSize * initialSize);
-  std::vector<tc::FuncMetaInfo> jobs;
-  jobs.reserve(batchSize);
   WorkerDispatcher workers{numThreads, numThreads, 0, false, nullptr};
   workers.start();
-
-  size_t processed = 0;
-  while (processed < funcs.size() && globalProfData() == pd) {
-    jobs.clear();
-    auto const count = std::min(batchSize, funcs.size() - processed);
-    for (size_t i = 0; i < count; ++i) {
-      jobs.emplace_back(
-        funcs[processed + i],
-        tc::LocalTCBuffer(codeBuffer.get() + i * initialSize, initialSize)
-      );
-    }
-    for (auto& job : jobs) workers.enqueue(&job);
-
-    // Publishing may discard global ProfData, which new worker sessions need.
-    workers.waitEmpty(false);
-    for (auto& job : jobs) {
-      if (auto const func = job.funcToken->getFunc()) {
-        tc::publishOptFunc(func, std::move(job));
-      }
-    }
-    tc::checkFreeProfData();
-    processed += count;
-  }
-  return processed;
+  optimizeSortedFuncs(funcs, workers, tc::OptFuncScope::Submitted);
+  tc::checkFreeProfData();
 }
 
 bool retranslateAllEnabled() {
