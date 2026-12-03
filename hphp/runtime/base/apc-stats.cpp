@@ -25,8 +25,8 @@
 #include "hphp/runtime/base/tv-val.h"
 #include "hphp/runtime/base/typed-value.h"
 #include "hphp/runtime/base/vanilla-vec.h"
-#include "hphp/runtime/ext/apc/ext_apc.h"
 
+#include "hphp/util/configs/stats.h"
 #include "hphp/util/trace.h"
 
 
@@ -268,10 +268,8 @@ std::string APCStats::getStatsInfo() const {
           std::to_string(m_sharedEntries->getValue()) +
           "\nIn memory uncounted blocks: " +
           std::to_string(m_sharedBlocks->getValue());
-  if (apcExtension::UseUncounted) {
-    info += "\nPending deletes via treadmill size: " +
-            std::to_string(m_pendingDeleteSize->getValue());
-  }
+  info += "\nPending deletes via treadmill size: " +
+          std::to_string(m_pendingDeleteSize->getValue());
   if (m_detailedStats) {
     info += m_detailedStats->getStatsInfo();
   }

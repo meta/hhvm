@@ -99,9 +99,7 @@ void apcExtension::moduleLoad(const IniSetting::Map& ini, Hdf config) {
   Config::Bind(SerializePrefix, ini, config, "Server.APC.SerializePrefix");
   Config::Bind(HotSize, ini, config, "Server.APC.HotSize", 30000);
   Config::Bind(HotLoadFactor, ini, config, "Server.APC.HotLoadFactor", 0.5);
-  Config::Bind(UseUncounted, ini, config, "Server.APC.MemModelTreadmill", true);
   Config::Bind(ShareUncounted, ini, config, "Server.APC.ShareUncounted", true);
-  if (!UseUncounted && ShareUncounted) ShareUncounted = false;
 
   Config::Bind(SizedSampleBytes, ini, config, "Server.APC.SizedSampleBytes", 0);
 
@@ -138,7 +136,6 @@ int apcExtension::HotSize = 30000;
 double apcExtension::HotLoadFactor = 0.5;
 std::vector<std::string> apcExtension::HotPrefix;
 std::vector<std::string> apcExtension::SerializePrefix;
-bool apcExtension::UseUncounted = true;
 bool apcExtension::ShareUncounted = true;
 bool apcExtension::Stat = true;
 // Different from zend default but matches what we've been returning for years
@@ -807,10 +804,6 @@ void apc_sample_by_size() {
 }
 
 void apcExtension::moduleInit() {
-  if (!UseUncounted) {
-    Logger::Error("Server.APC.MemModelTreadmill=false ignored");
-    UseUncounted = true;
-  }
   apc_store().init();
 }
 

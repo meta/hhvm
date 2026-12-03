@@ -2030,7 +2030,6 @@ private:
 }
 
 void ExecutionContext::manageAPCHandle() {
-  assertx(apcExtension::UseUncounted || m_apcHandles.size() == 0);
   if (m_apcHandles.size() > 0) {
     Treadmill::enqueue(
       FreedAPCHandle(std::move(m_apcHandles), m_apcMemSize)

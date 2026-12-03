@@ -107,7 +107,7 @@ APCHandle::Pair APCCollection::Make(const ObjectData* obj,
    * use a better representation.  For the OuterHandle case, we just delegate
    * to APCArray below (which will do the full DataWalker pass).
    */
-  if (level == APCHandleLevel::Inner && apcExtension::UseUncounted) {
+  if (level == APCHandleLevel::Inner) {
     DataWalker walker(DataWalker::LookupFeature::DetectNonPersistable);
     auto const features = walker.traverseData(ad);
     assertx(!features.isCircular);

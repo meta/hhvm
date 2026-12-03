@@ -63,7 +63,7 @@ APCArray::MakeCopiedImpl(ArrayData* arr, APCHandleLevel level,
       }
     }
 
-    if (apcExtension::UseUncounted && !features.hasNonPersistable) {
+    if (!features.hasNonPersistable) {
       auto const base_size = use_jemalloc ?
         tl_heap->getAllocated() - tl_heap->getDeallocated() :
         seenArrays.get() ? getMemSize(seenArrays.get()) :
@@ -193,7 +193,6 @@ APCHandle::Pair APCArray::MakeHash(ArrayData* arr, APCKind kind,
 APCHandle* APCArray::MakeSharedArray(
     ArrayData* ad, MakeSharedEnv::ArrayMap* seenArrays,
     MakeSharedEnv::StringSet* seenStrings) {
-  assertx(apcExtension::UseUncounted);
   auto const env = MakeSharedEnv { seenArrays, seenStrings };
   auto const data = ::HPHP::MakeSharedArray(ad, env, true);
   return APCTypedValue::ForArray(data)->getHandle();

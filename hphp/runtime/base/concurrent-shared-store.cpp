@@ -890,9 +890,6 @@ bool ConcurrentTableSharedStore::storeImpl(const OptString& key,
     }
   }
   }  // m_lock
-  if (!apcExtension::UseUncounted && apcExtension::ExpireOnSets) {
-    purgeExpired();
-  }
 
   return true;
 }

@@ -1419,7 +1419,6 @@ function hhvm_cmd_impl(
 
     if ($options->bespoke) {
       $args[] = '-vEval.BespokeArrayLikeMode=1';
-      $args[] = '-vServer.APC.MemModelTreadmill=true';
     }
 
     // SBCC runtime args: inject Eval.SBCCPath when the test has SBCC metadata.

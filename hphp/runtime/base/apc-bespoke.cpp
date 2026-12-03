@@ -23,7 +23,6 @@
 #include "hphp/runtime/base/bespoke/logging-array.h"
 #include "hphp/runtime/base/bespoke/logging-profile.h"
 #include "hphp/runtime/base/vanilla-dict-defs.h"
-#include "hphp/runtime/ext/apc/ext_apc.h"
 
 #include <vector>
 
@@ -323,7 +322,6 @@ struct APCBespokeData {
 
 APCBespoke initAPCBespoke(ArrayData* ad) {
   if (!allowBespokeArrayLikes()) return { ad, nullptr };
-  if (!apcExtension::UseUncounted) return { ad, nullptr };
 
   // After layout selection, use its results to make a (maybe bespoke) array.
   if (Layout::HierarchyFinalized()) {
