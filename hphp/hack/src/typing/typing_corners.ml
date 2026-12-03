@@ -238,7 +238,18 @@ end = struct
     (env, { sft_optional = left.sft_optional && right.sft_optional; sft_ty })
 
   let join ~(left : t) ~(right : t) env =
-    let (env, sft_ty) = Typing_union.union env left.sft_ty right.sft_ty in
+    let left_ty = left.sft_ty and right_ty = right.sft_ty in
+    let sft_ty =
+      if Typing_defs.is_nothing left_ty then
+        right_ty
+      else if
+        Typing_defs.is_nothing right_ty
+        || Typing_defs.equal_locl_ty left_ty right_ty
+      then
+        left_ty
+      else
+        Typing_make_type.union (get_reason left_ty) [left_ty; right_ty]
+    in
     (env, { sft_optional = left.sft_optional || right.sft_optional; sft_ty })
 
   module Corners = struct
@@ -484,9 +495,6 @@ module Bound_lookup : sig
   val combined_upper_bound :
     Cache.t -> env -> Splat_elem.t -> Typing_reason.t -> env * locl_ty
 
-  val combined_lower_bound :
-    Cache.t -> env -> Splat_elem.t -> Typing_reason.t -> env * locl_ty
-
   val concrete_supertypes : Cache.t -> env -> locl_ty -> env * locl_ty list
 
   val concrete_subtypes : Cache.t -> env -> locl_ty -> env * locl_ty list
@@ -526,20 +534,6 @@ end = struct
               (Typing_set.elements bounds)
         | _ -> (env, Typing_make_type.mixed r))
 
-  let combined_lower_bound cache env key r =
-    Env_memo.memoize cache.Cache.lower_bounds env key (fun () ->
-        match get_node key with
-        | Tnewtype (name, targs, _) ->
-          let (env, lower) = Typing_utils.get_newtype_sub_opt env name targs in
-          (env, Option.value lower ~default:(Typing_make_type.nothing r))
-        | Tgeneric name ->
-          let bounds = Typing_env.get_lower_bounds env name in
-          if Typing_set.is_empty bounds then
-            (env, Typing_make_type.nothing r)
-          else
-            Typing_union.union_list env r (Typing_set.elements bounds)
-        | _ -> (env, Typing_make_type.nothing r))
-
   let upper_bounds cache env key r =
     match get_node key with
     | Tgeneric name ->
@@ -553,8 +547,14 @@ end = struct
     match get_node key with
     | Tgeneric name ->
       (env, Typing_set.elements (Typing_env.get_lower_bounds env name))
-    | Tnewtype _ ->
-      let (env, bound) = combined_lower_bound cache env key r in
+    | Tnewtype (name, targs, _) ->
+      let (env, bound) =
+        Env_memo.memoize cache.Cache.lower_bounds env key (fun () ->
+            let (env, lower) =
+              Typing_utils.get_newtype_sub_opt env name targs
+            in
+            (env, Option.value lower ~default:(Typing_make_type.nothing r)))
+      in
       (env, [bound])
     | _ -> (env, [])
 
@@ -876,8 +876,16 @@ end = struct
         | shapes -> (env, Lower.Shapes shapes)))
 
   let bound_shape_lower cache env name assignment r =
-    let (env, bound_ty) = Bound_lookup.combined_lower_bound cache env name r in
-    bound_shape_lower_of_ty cache env bound_ty assignment r
+    let (env, bounds) = Bound_lookup.lower_bounds cache env name r in
+    match bounds with
+    | [] -> (env, Lower.Bottom)
+    | [bound] -> bound_shape_lower_of_ty cache env bound assignment r
+    | _ ->
+      let (env, views) =
+        List.fold_map bounds ~init:env ~f:(fun env bound ->
+            bound_shape_lower_of_ty cache env bound assignment r)
+      in
+      (env, union_lower_views views)
 
   (* -- Projecting one field interval ------------------------------------- *)
 

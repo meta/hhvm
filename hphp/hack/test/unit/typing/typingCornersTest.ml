@@ -1964,6 +1964,37 @@ let distributed_union_rows_survive_outer_bound_expansion _ =
   | (_, Typing_corners.Lower_bottom) ->
     assert_failure "outer lower-bound expansion dropped distributed rows"
 
+let lower_bound_join_preserves_field_alternatives _ =
+  let only_a = simple_shape_field "a" (field (MakeType.int r)) in
+  let only_b = simple_shape_field "b" (field (MakeType.int r)) in
+  let env =
+    Env.add_lower_bound
+      (dummy_env ())
+      "T"
+      (simple_shape_field "x" (field only_a))
+  in
+  let env =
+    Env.add_lower_bound env "T" (simple_shape_field "x" (field only_b))
+  in
+  let label = Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))) in
+  let (_env, bounds) =
+    Typing_corners.field_bounds
+      env
+      (tgeneric "T")
+      label
+      Typing_corners.Splat_elem.Map.empty
+      r
+  in
+  let (lower, _) = expect_ok bounds in
+  match get_node lower.sft_ty with
+  | Tunion alternatives ->
+    assert_bool
+      "the union must contain exactly the two original field types"
+      (Typing_set.equal
+         (Typing_set.of_list [only_a; only_b])
+         (Typing_set.of_list alternatives))
+  | _ -> assert_failure "the two field types must remain separate alternatives"
+
 let bottom_upper_view_beside_shape_is_discarded _ =
   let key = tgeneric "T" in
   let upper =
@@ -2068,6 +2099,8 @@ let () =
          >:: distributed_lower_union_exposes_all_rows;
          "distributed_union_rows_survive_outer_bound_expansion"
          >:: distributed_union_rows_survive_outer_bound_expansion;
+         "lower_bound_join_preserves_field_alternatives"
+         >:: lower_bound_join_preserves_field_alternatives;
          "bottom_upper_view_beside_shape_is_discarded"
          >:: bottom_upper_view_beside_shape_is_discarded;
          "supportdyn_exact_open_bound_projects_exactly"
