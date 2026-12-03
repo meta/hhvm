@@ -17,6 +17,7 @@
 #include "hphp/runtime/vm/jit/cprof-capture.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -32,6 +33,7 @@
 #include "hphp/runtime/vm/jit/trans-cfg.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/hash-map.h"
+#include "hphp/util/logger.h"
 #include "hphp/util/trace.h"
 
 namespace HPHP::jit::cprof {
@@ -99,11 +101,17 @@ std::optional<std::vector<Guard>> snapshotTypeGuards(
   return result;
 }
 
+struct PostconditionFailure {
+  const RegionDesc::TypedLocation* condition{nullptr};
+  bool changed{false};
+};
+
 template<class PostCondition>
 std::optional<std::vector<PostCondition>> snapshotPostConditions(
   const PostConditions& postConditions,
   LTag tag,
   uint32_t limit,
+  PostconditionFailure* failure = nullptr,
   size_t* omittedSlots = nullptr
 ) {
   struct State {
@@ -117,11 +125,15 @@ std::optional<std::vector<PostCondition>> snapshotPostConditions(
     for (auto const& condition : locations) {
       auto const& location = condition.location;
       if (location.tag() != tag) continue;
+      auto const reject = [&] {
+        if (failure) *failure = {&condition, changed};
+        return false;
+      };
 
       uint32_t index;
       if (tag == LTag::Local) {
         index = location.localId();
-        if (index >= limit) return false;
+        if (index >= limit) return reject();
       } else {
         auto const offset = location.stackIdx().offset;
         // Temporary callee inputs can leave cleared slots outside this frame.
@@ -130,12 +142,12 @@ std::optional<std::vector<PostCondition>> snapshotPostConditions(
           if (omittedSlots) ++*omittedSlots;
           continue;
         }
-        if (offset <= 0 || static_cast<uint32_t>(offset) > limit) return false;
+        if (offset <= 0 || static_cast<uint32_t>(offset) > limit) return reject();
         index = static_cast<uint32_t>(offset);
       }
 
       auto const type = condition.type;
-      if (type == TBottom || !(type <= TCell)) return false;
+      if (type == TBottom || !(type <= TCell)) return reject();
 
       auto const bits = type.rawBits();
       auto [it, inserted] = states.emplace(index, State{changed, bits});
@@ -163,6 +175,41 @@ std::optional<std::vector<PostCondition>> snapshotPostConditions(
   }
 
   return result;
+}
+
+void recordStackPostconditionFailure(
+  const RegionDesc::Block& block,
+  const PostconditionFailure& failure,
+  int64_t executionCount,
+  ContProfCaptureStats* stats
+) {
+  using Reason = ContProfStackPostconditionRejection;
+  assertx(failure.condition);
+  auto const& condition = *failure.condition;
+  auto const offset = condition.location.stackIdx().offset;
+  auto const limit = block.func()->maxStackCells();
+  auto const reason = offset <= 0 ? Reason::NonpositiveOffset :
+    static_cast<uint32_t>(offset) > limit ? Reason::PastMaxStackCells :
+    condition.type == TBottom ? Reason::BottomType : Reason::NonCellType;
+  auto const index = static_cast<size_t>(reason);
+  if (stats) ++stats->stackPostconditionRejections[index];
+
+  static std::atomic<size_t> logged[static_cast<size_t>(Reason::Count)]{};
+  constexpr size_t kExamplesPerReason = 4;
+  if (logged[index].fetch_add(1, std::memory_order_relaxed) >=
+      kExamplesPerReason) return;
+  static constexpr const char* names[] = {
+    "nonpositive_offset", "past_max_stack_cells", "bottom_type", "non_cell_type"
+  };
+  Logger::Info(
+    "cont-prof stack postcondition rejected: reason=%s start=%s last=%s "
+    "initial_sp=%d slot=%d max_stack_cells=%u type=%s changed=%d count=%lld",
+    names[index], show(block.start()).c_str(), show(block.last()).c_str(),
+    block.initialSpOffset().offset, offset, limit,
+    condition.type.dropConstVal().unspecialize().toString().c_str(),
+    failure.changed,
+    static_cast<long long>(executionCount)
+  );
 }
 
 struct TranslationCandidate {
@@ -225,6 +272,7 @@ snapshotContProfProfileRecord(
   }
 
   std::vector<TranslationCandidate> candidates;
+  bool rejectedContinuation = false;
 
   for (auto const transId : transIds) {
     if (stats) ++stats->translationsExamined;
@@ -349,12 +397,17 @@ snapshotContProfProfileRecord(
     translation.localPostConditions = std::move(*localPostConditions);
 
     // FrameState also retains changed facts about slots beyond the exit depth.
+    PostconditionFailure failure;
     size_t omittedSlots = 0;
     auto stackPostConditions = snapshotPostConditions<ContProfStackPostCondition>(
-      block->postConds(), LTag::Stack, func.maxStackCells(), &omittedSlots
+      block->postConds(), LTag::Stack, func.maxStackCells(), &failure,
+      &omittedSlots
     );
     if (!stackPostConditions) {
       reject(ContProfCaptureRejection::InvalidStackPostconditions);
+      auto const count = profData.transCounter(transId);
+      recordStackPostconditionFailure(*block, failure, count, stats);
+      rejectedContinuation |= !start.anyFuncEntry() && count > 0;
       continue;
     }
     translation.stackPostConditions = std::move(*stackPostConditions);
@@ -374,6 +427,17 @@ snapshotContProfProfileRecord(
       stats->stackPostconditionOmittedSlots += omittedSlots;
       stats->translationsWithOmittedStackPostconditions += omittedSlots != 0;
     }
+  }
+
+  if (stats) {
+    stats->stackPostconditionNoCandidates = candidates.empty() &&
+      stats->rejections[static_cast<size_t>(
+        ContProfCaptureRejection::InvalidStackPostconditions
+      )] != 0;
+    stats->stackPostconditionNoContinuations = rejectedContinuation &&
+      std::none_of(candidates.begin(), candidates.end(), [](auto const& c) {
+        return c.translation.startKind == ContProfStartKind::Bytecode;
+      });
   }
 
   if (candidates.empty()) {

@@ -55,6 +55,7 @@
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/jit/call-target-profile.h"
 #include "hphp/runtime/vm/jit/code-cache.h"
+#include "hphp/runtime/vm/jit/cprof-capture.h"
 #include "hphp/runtime/vm/jit/cprof-checkpoint.h"
 #include "hphp/runtime/vm/jit/cprof-controller.h"
 #include "hphp/runtime/vm/jit/cprof-key.h"
@@ -1154,7 +1155,60 @@ INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
 );
 
-void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
+void checkCapturedCallStackPostconditions(ProfData& profData, Func* caller) {
+  std::vector<TransID> callIds;
+  size_t omittedSlots = 0;
+  for (auto const id : profData.funcProfTransIDs(caller)) {
+    auto const record = profData.transRec(id);
+    auto const last = record->lastSrcKey();
+    if (last.anyFuncEntry() || last.op() != Op::FCallFuncD) continue;
+    ASSERT_GT(profData.transCounter(id), 0);
+    bool pastMaxStackCells = false;
+    auto const& postConditions = record->region()->blocks().back()->postConds();
+    // Omitted callee inputs were pushed and cleared in the caller's frame.
+    for (auto const& post : postConditions.changed) {
+      if (post.location.tag() != LTag::Stack ||
+          post.location.stackIdx().offset <= caller->maxStackCells()) {
+        continue;
+      }
+      ASSERT_EQ(TCell, post.type);
+      ++omittedSlots;
+      pastMaxStackCells = true;
+    }
+    ASSERT_TRUE(pastMaxStackCells);
+    callIds.push_back(id);
+  }
+  ASSERT_FALSE(callIds.empty());
+
+  ContProfCaptureStats stats;
+  std::vector<TransID> capturedIds;
+  auto const captured = snapshotContProfProfileRecord(
+    profData, *caller, &capturedIds, &stats
+  );
+  ASSERT_TRUE(captured);
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*captured, *caller));
+  EXPECT_EQ(omittedSlots, stats.stackPostconditionOmittedSlots);
+  EXPECT_EQ(callIds.size(), stats.translationsWithOmittedStackPostconditions);
+  EXPECT_EQ(0, stats.rejections[
+    static_cast<size_t>(ContProfCaptureRejection::InvalidStackPostconditions)
+  ]);
+  for (auto const id : callIds) {
+    EXPECT_NE(
+      capturedIds.end(), std::find(capturedIds.begin(), capturedIds.end(), id)
+    );
+  }
+}
+
+enum class NativeProfileCheck { None, StackPostconditions };
+
+void runNativeRetranslateAll(
+  int numWorkers,
+  bool filterEmpty,
+  NativeProfileCheck profileCheck = NativeProfileCheck::None
+) {
+  auto const calls = profileCheck != NativeProfileCheck::None;
+  auto const stackPostconditions =
+    profileCheck == NativeProfileCheck::StackPostconditions;
   folly::test::TemporaryDirectory directory{"native-retranslate-all"};
   auto const root = directory.path().native() + "/";
   auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
@@ -1170,6 +1224,11 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
   auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
   auto const oldProfileBCSize =
     std::exchange(Cfg::Jit::ProfileBCSize, 1 << 20);
+  // Keep the call and function-entry snapshots independently capturable.
+  auto const oldMaxRegionInstrs = Cfg::Jit::MaxRegionInstrs;
+  if (stackPostconditions) Cfg::Jit::MaxRegionInstrs = 1;
+  auto const oldPostConditions = Cfg::Jit::PGOUsePostConditions;
+  if (stackPostconditions) Cfg::Jit::PGOUsePostConditions = true;
   auto const oldWorkers = std::exchange(Cfg::Jit::WorkerThreads, numWorkers);
   auto const oldRetranslateAllRequest =
     std::exchange(Cfg::Jit::RetranslateAllRequest, 1'000'000u);
@@ -1193,6 +1252,8 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
     Cfg::Jit::ProfileThreshold = oldProfileThreshold;
     Cfg::Jit::Concurrently = oldConcurrently;
     Cfg::Jit::ProfileBCSize = oldProfileBCSize;
+    Cfg::Jit::MaxRegionInstrs = oldMaxRegionInstrs;
+    Cfg::Jit::PGOUsePostConditions = oldPostConditions;
     Cfg::Jit::WorkerThreads = oldWorkers;
     Cfg::Jit::RetranslateAllRequest = oldRetranslateAllRequest;
     Cfg::Jit::RetranslateAllSeconds = oldRetranslateAllSeconds;
@@ -1206,8 +1267,21 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
 
   std::string hhas;
   for (int i = 0; i < 2; ++i) {
-    hhas += ".function N native_rta_f253b418_" + std::to_string(i) +
-      "() {\n  Int " + std::to_string(100 + i) + "\n  RetC None\n}\n";
+    hhas += ".function N native_rta_f253b418_" + std::to_string(i);
+    if (calls && i == 0) {
+      // Nontrivial defaults keep the intermediate arity1 entry unvisited.
+      hhas += "(N $x = DV0, N $y = DV1) {\nmain:\n  Int 100\n  RetC None\n"
+        "DV0:\n  Int 0\n  Int 1\n  Add\n  PopL $x\n"
+        "DV1:\n  Int 0\n  Int 1\n  Add\n  PopL $y\n  Enter main\n}\n";
+    } else if (calls) {
+      hhas += "() {\n  NullUninit\n  NullUninit\n"
+        "  FCallFuncD <> 0 1 \"\" \"\" $ - \"\" \"native_rta_f253b418_0\"\n"
+        "  PopC\n  NullUninit\n  NullUninit\n"
+        "  FCallFuncD <> 0 1 \"\" \"\" $ - \"\" \"native_rta_f253b418_0\"\n"
+        "  RetC None\n}\n";
+    } else {
+      hhas += "() {\n  Int " + std::to_string(100 + i) + "\n  RetC None\n}\n";
+    }
   }
   auto const path = root + "functions.php";
   auto const emitter = assemble_string(
@@ -1225,6 +1299,11 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
   ASSERT_NE(nullptr, unit);
   unit->merge();
   ASSERT_EQ(2, unit->funcs().size());
+  if (calls) {
+    for (auto const& param : unit->funcs()[0]->params()) {
+      ASSERT_FALSE(param.hasTrivialDefaultValue());
+    }
+  }
 
   auto const previousProfData = jit::profData();
   auto const createdProfData = globalProfData() == nullptr;
@@ -1251,11 +1330,17 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
     auto const func = unit->funcs()[i];
     auto const result = invoke(func);
     ASSERT_TRUE(result.isInteger());
-    EXPECT_EQ(100 + i, result.toInt64());
+    EXPECT_EQ(calls ? 100 : 100 + i, result.toInt64());
+    if (calls) EXPECT_EQ(100, invoke(func).toInt64());
     ASSERT_TRUE(profData->profiling(func));
     ASSERT_FALSE(profData->optimized(func));
     mcgen::getFuncPrologue(func, 0);
     ASSERT_NE(kInvalidTransID, profData->proflogueTransId(func, 0));
+  }
+
+  if (stackPostconditions) {
+    checkCapturedCallStackPostconditions(*profData, unit->funcs()[1]);
+    return;
   }
 
   ASSERT_FALSE(mcgen::retranslateAllScheduled());
@@ -1281,7 +1366,7 @@ void runNativeRetranslateAll(int numWorkers, bool filterEmpty) {
     }
     auto const result = invoke(func);
     ASSERT_TRUE(result.isInteger());
-    EXPECT_EQ(100 + i, result.toInt64());
+    EXPECT_EQ(calls ? 100 : 100 + i, result.toInt64());
   }
 }
 
@@ -1295,6 +1380,12 @@ TEST_P(NativeRetranslateAllTest, RerunsAndPublishes) {
 TEST_P(NativeRetranslateAllTest, FilteredEmptyCohortStillInvalidatesProfiles) {
   auto const numWorkers = GetParam();
   runRepoTest([&] { runNativeRetranslateAll(numWorkers, true); });
+}
+
+TEST(ContProfCapture, CapturesNativeCallsWithTemporaryStackSlots) {
+  runRepoTest([] {
+    runNativeRetranslateAll(1, false, NativeProfileCheck::StackPostconditions);
+  });
 }
 
 INSTANTIATE_TEST_SUITE_P(

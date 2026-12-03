@@ -54,6 +54,14 @@ enum class ContProfCaptureRejection {
   Count,
 };
 
+enum class ContProfStackPostconditionRejection {
+  NonpositiveOffset,
+  PastMaxStackCells,
+  BottomType,
+  NonCellType,
+  Count,
+};
+
 /*
  * Per-snapshot counts, reset on each call. InvalidFuncKey,
  * NoProfileTranslations, NoEligibleCandidates, and InvalidFinalRecord count
@@ -65,6 +73,12 @@ enum class ContProfCaptureRejection {
  * Nonzero-stack translations are a subset of retained translations.
  * Omitted stack slots count cleared temporary callee inputs outside the
  * caller's bound, only in eligible translations, before per-start dedup.
+ * Stack-postcondition details partition InvalidStackPostconditions. The
+ * no-candidates flag means at least one stack postcondition was rejected and
+ * no translation survived admission. The
+ * no-continuations flag means a positive-count Bytecode start was rejected
+ * here and no Bytecode candidate survived. Neither implies a final-record
+ * outcome; both are per-snapshot observations, not unique function counts.
  * Region/block details partition UnexpectedRegion/UnexpectedBlock, using the
  * first failing condition. Missing regions include null and zero-block regions.
  */
@@ -81,6 +95,11 @@ struct ContProfCaptureStats {
   size_t mismatchedBlockStarts{};
   size_t invalidStackOffsets{};
   size_t emptyBlocks{};
+  bool stackPostconditionNoCandidates{};
+  bool stackPostconditionNoContinuations{};
+  std::array<
+    size_t, static_cast<size_t>(ContProfStackPostconditionRejection::Count)
+  > stackPostconditionRejections{};
   std::array<size_t, static_cast<size_t>(ContProfCaptureRejection::Count)>
     rejections{};
 };

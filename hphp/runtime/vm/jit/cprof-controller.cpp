@@ -121,6 +121,25 @@ auto const s_invalidStackOffsets = ContProfCounter(
 auto const s_emptyBlocks = ContProfCounter(
   "jit.cprof.capture.rejected.empty_block"
 );
+// First-failure reasons partition rejected.invalid_stack_postconditions.
+ContProfCounter const s_stackPostconditionRejections[] = {
+  ContProfCounter("jit.cprof.capture.stack_postconditions.nonpositive_offset"),
+  ContProfCounter("jit.cprof.capture.stack_postconditions.past_max_stack_cells"),
+  ContProfCounter("jit.cprof.capture.stack_postconditions.bottom_type"),
+  ContProfCounter("jit.cprof.capture.stack_postconditions.non_cell_type"),
+};
+static_assert(std::size(s_stackPostconditionRejections) ==
+              static_cast<size_t>(ContProfStackPostconditionRejection::Count));
+// Function snapshot attempts, including duplicates and zero-count rejections.
+auto const s_stackPostconditionFunctions = ContProfCounter(
+  "jit.cprof.capture.stack_postconditions.functions"
+);
+auto const s_stackPostconditionNoCandidates = ContProfCounter(
+  "jit.cprof.capture.stack_postconditions.no_candidates"
+);
+auto const s_stackPostconditionNoContinuations = ContProfCounter(
+  "jit.cprof.capture.stack_postconditions.no_continuations"
+);
 // Eligible translations only, before per-start dedup and final validation.
 auto const s_stackPostconditionOmittedSlots = ContProfCounter(
   "jit.cprof.capture.stack_postconditions.omitted_slots"
@@ -355,9 +374,21 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
   addCount(s_mismatchedBlockStarts, stats.mismatchedBlockStarts);
   addCount(s_invalidStackOffsets, stats.invalidStackOffsets);
   addCount(s_emptyBlocks, stats.emptyBlocks);
+  if (stats.rejections[static_cast<size_t>(
+        ContProfCaptureRejection::InvalidStackPostconditions
+      )]) {
+    s_stackPostconditionFunctions->increment();
+  }
+  addCount(s_stackPostconditionNoCandidates, stats.stackPostconditionNoCandidates);
+  addCount(s_stackPostconditionNoContinuations,
+           stats.stackPostconditionNoContinuations);
   addCount(s_stackPostconditionOmittedSlots, stats.stackPostconditionOmittedSlots);
   addCount(s_translationsWithOmittedStackPostconditions,
            stats.translationsWithOmittedStackPostconditions);
+  for (size_t i = 0; i < stats.stackPostconditionRejections.size(); ++i) {
+    addCount(s_stackPostconditionRejections[i],
+             stats.stackPostconditionRejections[i]);
+  }
   for (auto const& rejection : s_rejections) {
     auto const count = stats.rejections[static_cast<size_t>(rejection.reason)];
     addCount(rejection.counter, count);
