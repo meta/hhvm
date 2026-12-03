@@ -1155,6 +1155,131 @@ INSTANTIATE_TEST_SUITE_P(
   WorkerCounts, ContProfUnitPreloadTest, testing::Values(1, 4)
 );
 
+void checkCapturedDirectCallers(ProfData& profData, Func* callee, Func* caller) {
+  auto const entry = SrcKey{callee, 0, false, SrcKey::FuncEntryTag{}};
+  auto const srcRec = tc::findSrcRec(entry);
+  ASSERT_NE(nullptr, srcRec);
+  std::vector<std::pair<TCA, TransID>> calls;
+  uint64_t expectedCount = 0;
+  {
+    auto lock = srcRec->readlock();
+    for (auto const& branch : srcRec->incomingBranches()) {
+      if (branch.type() != IncomingBranch::Tag::CALL) continue;
+      auto const id = profData.jmpTransID(branch.toSmash());
+      ASSERT_NE(kInvalidTransID, id);
+      auto const record = profData.transRec(id);
+      ASSERT_NE(nullptr, record);
+      ASSERT_TRUE(record->isProfile());
+      ASSERT_EQ(caller, record->func());
+      ASSERT_GT(profData.transCounter(id), 0);
+      expectedCount += profData.transCounter(id);
+      calls.emplace_back(branch.toSmash(), id);
+    }
+  }
+  ASSERT_EQ(2, calls.size());
+  auto const key = makeContProfFuncKey(*caller);
+  ASSERT_TRUE(key);
+  ContProfCaptureStats stats;
+  auto const captured = snapshotContProfProfileRecord(
+    profData, *callee, nullptr, &stats
+  );
+  ASSERT_TRUE(captured);
+  std::vector<ContProfCaller> const expected{{*key, expectedCount}};
+  EXPECT_EQ(expected, captured->callers);
+  EXPECT_EQ(2, stats.entryCallerSites);
+  EXPECT_EQ(0, stats.prologueCallerSites);
+  EXPECT_EQ(2, stats.retainedCallerSites);
+  EXPECT_EQ(1, stats.callerEdges);
+
+  auto const oldReusableTC = std::exchange(Cfg::Eval::EnableReusableTC, false);
+  SCOPE_EXIT { Cfg::Eval::EnableReusableTC = oldReusableTC; };
+  ASSERT_GT(callee->numPositionalParams(), 1);
+  auto const unprofiledEntry = SrcKey{
+    callee, 1, false, SrcKey::FuncEntryTag{}
+  };
+  ASSERT_NE(entry, unprofiledEntry);
+  for (auto const id : profData.funcProfTransIDs(callee)) {
+    ASSERT_NE(unprofiledEntry, profData.transRec(id)->srcKey());
+  }
+  ASSERT_TRUE(tc::createSrcRec(unprofiledEntry, SBInvOffset{0}));
+  auto const unprofiledSrcRec = tc::findSrcRec(unprofiledEntry);
+  ASSERT_NE(nullptr, unprofiledSrcRec);
+  ASSERT_EQ(0, unprofiledSrcRec->numTrans());
+
+  auto const prologueId = profData.proflogueTransId(callee, 0);
+  ASSERT_NE(kInvalidTransID, prologueId);
+  auto const prologue = profData.transRec(prologueId);
+  auto const callerId = calls.front().second;
+  auto const oldCounter = *profData.transCounterAddr(callerId);
+  auto const target = srcRec->getTopTranslation();
+  ASSERT_NE(nullptr, target);
+  TCA address = target;
+  auto const addressKey = reinterpret_cast<TCA>(&address);
+  SCOPE_EXIT {
+    *profData.transCounterAddr(callerId) = oldCounter;
+    for (auto const& [site, id] : calls) profData.setJmpTransID(site, id);
+    profData.clearJmpTransID(addressKey);
+    {
+      auto lock = prologue->lockCallerList();
+      prologue->removeMainCaller(calls[0].first);
+    }
+    unprofiledSrcRec->removeIncomingBranch(calls[1].first);
+    unprofiledSrcRec->removeIncomingBranch(addressKey);
+    auto codeLock = tc::lockCode();
+    auto metadataLock = tc::lockMetadata();
+    auto lock = srcRec->writelock();
+    srcRec->chainFrom(IncomingBranch::callFrom(calls[1].first), target);
+  };
+
+  // One call is visible only through an entry which has never been profiled.
+  srcRec->removeIncomingBranch(calls[1].first);
+  {
+    auto codeLock = tc::lockCode();
+    auto metadataLock = tc::lockMetadata();
+    auto lock = unprofiledSrcRec->writelock();
+    unprofiledSrcRec->chainFrom(IncomingBranch::callFrom(calls[1].first), target);
+    unprofiledSrcRec->chainFrom(IncomingBranch::addr(&address), target);
+  }
+  for (auto const& [site, _] : calls) profData.setJmpTransID(site, callerId);
+  profData.setJmpTransID(addressKey, callerId);
+  *profData.transCounterAddr(callerId) = profData.counterDefault() - 7;
+  {
+    auto lock = prologue->lockCallerList();
+    prologue->addMainCaller(calls[0].first);
+  }
+  auto const deduplicated = snapshotContProfProfileRecord(
+    profData, *callee, nullptr, &stats
+  );
+  ASSERT_TRUE(deduplicated);
+  std::vector<ContProfCaller> const twoSites{{*key, 14}};
+  EXPECT_EQ(twoSites, deduplicated->callers);
+  EXPECT_EQ(2, stats.entryCallerSites);
+  EXPECT_EQ(1, stats.prologueCallerSites);
+  EXPECT_EQ(1, stats.duplicateCallerSites);
+  EXPECT_EQ(2, stats.retainedCallerSites);
+  EXPECT_EQ(1, stats.callerEdges);
+
+  profData.clearJmpTransID(calls[0].first);
+  profData.setJmpTransID(calls[1].first, prologueId);
+  auto const filtered = snapshotContProfProfileRecord(
+    profData, *callee, nullptr, &stats
+  );
+  ASSERT_TRUE(filtered);
+  EXPECT_TRUE(filtered->callers.empty());
+  EXPECT_EQ(1, stats.unmappedCallers);
+  EXPECT_EQ(1, stats.nonProfileCallers);
+  EXPECT_EQ(0, stats.retainedCallerSites);
+
+  profData.setJmpTransID(calls[0].first, callerId);
+  *profData.transCounterAddr(callerId) = profData.counterDefault();
+  auto const zero = snapshotContProfProfileRecord(
+    profData, *callee, nullptr, &stats
+  );
+  ASSERT_TRUE(zero);
+  EXPECT_TRUE(zero->callers.empty());
+  EXPECT_EQ(1, stats.zeroCountCallers);
+}
+
 void checkCapturedCallStackPostconditions(ProfData& profData, Func* caller) {
   std::vector<TransID> callIds;
   size_t omittedSlots = 0;
@@ -1199,7 +1324,7 @@ void checkCapturedCallStackPostconditions(ProfData& profData, Func* caller) {
   }
 }
 
-enum class NativeProfileCheck { None, StackPostconditions };
+enum class NativeProfileCheck { None, Callers, StackPostconditions };
 
 void runNativeRetranslateAll(
   int numWorkers,
@@ -1342,6 +1467,9 @@ void runNativeRetranslateAll(
     checkCapturedCallStackPostconditions(*profData, unit->funcs()[1]);
     return;
   }
+  if (profileCheck == NativeProfileCheck::Callers) {
+    checkCapturedDirectCallers(*profData, unit->funcs()[0], unit->funcs()[1]);
+  }
 
   ASSERT_FALSE(mcgen::retranslateAllScheduled());
   mcgen::checkRetranslateAll(true, true);
@@ -1380,6 +1508,12 @@ TEST_P(NativeRetranslateAllTest, RerunsAndPublishes) {
 TEST_P(NativeRetranslateAllTest, FilteredEmptyCohortStillInvalidatesProfiles) {
   auto const numWorkers = GetParam();
   runRepoTest([&] { runNativeRetranslateAll(numWorkers, true); });
+}
+
+TEST(ContProfCapture, CapturesDirectCallsAcrossEntryAndPrologueSources) {
+  runRepoTest([] {
+    runNativeRetranslateAll(1, false, NativeProfileCheck::Callers);
+  });
 }
 
 TEST(ContProfCapture, CapturesNativeCallsWithTemporaryStackSlots) {

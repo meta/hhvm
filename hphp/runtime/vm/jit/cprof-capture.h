@@ -81,6 +81,9 @@ enum class ContProfStackPostconditionRejection {
  * outcome; both are per-snapshot observations, not unique function counts.
  * Region/block details partition UnexpectedRegion/UnexpectedBlock, using the
  * first failing condition. Missing regions include null and zero-block regions.
+ * Caller source counts precede physical-call deduplication; filters and retained
+ * sites follow it. Deserialized caller occurrences have no physical address.
+ * Caller edges count unique caller keys, before final record validation.
  */
 struct ContProfCaptureStats {
   size_t translationsExamined{};
@@ -95,6 +98,15 @@ struct ContProfCaptureStats {
   size_t mismatchedBlockStarts{};
   size_t invalidStackOffsets{};
   size_t emptyBlocks{};
+  size_t prologueCallerSites{};
+  size_t entryCallerSites{};
+  size_t duplicateCallerSites{};
+  size_t unmappedCallers{};
+  size_t nonProfileCallers{};
+  size_t invalidCallers{};
+  size_t zeroCountCallers{};
+  size_t retainedCallerSites{};
+  size_t callerEdges{};
   bool stackPostconditionNoCandidates{};
   bool stackPostconditionNoContinuations{};
   std::array<

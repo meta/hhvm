@@ -31,9 +31,12 @@
 #include "hphp/runtime/vm/jit/guard-constraint.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
+#include "hphp/runtime/vm/jit/srcdb.h"
+#include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-cfg.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/hash-map.h"
+#include "hphp/util/hash-set.h"
 #include "hphp/util/logger.h"
 #include "hphp/util/trace.h"
 
@@ -511,6 +514,14 @@ snapshotContProfProfileRecord(
   );
   std::vector<TransID> callerTransIds;
   std::vector<TransID> prologueTransIds;
+  hphp_fast_set<TCA> callerSites;
+  auto const addCallerSite = [&](TCA call) {
+    if (!callerSites.insert(call).second) {
+      if (stats) ++stats->duplicateCallerSites;
+      return;
+    }
+    callerTransIds.push_back(profData.jmpTransID(call));
+  };
   for (uint32_t numArgs = 0; numArgs <= maxArgs; ++numArgs) {
     auto const transId = profData.proflogueTransId(&func, numArgs);
     if (transId == kInvalidTransID) continue;
@@ -525,25 +536,66 @@ snapshotContProfProfileRecord(
 
     auto lock = prologue->lockCallerList();
     auto const& callers = prologue->profCallers();
+    if (stats) stats->prologueCallerSites += callers.size();
     callerTransIds.insert(callerTransIds.end(), callers.begin(), callers.end());
     for (auto const call : prologue->mainCallers()) {
-      callerTransIds.push_back(profData.jmpTransID(call));
+      if (stats) ++stats->prologueCallerSites;
+      addCallerSite(call);
     }
+  }
+
+  auto const addEntryCallers = [&](SrcKey start) {
+    auto const sr = tc::findSrcRec(start);
+    if (!sr) return;
+    auto lock = sr->readlock();
+    for (auto const& branch : sr->incomingBranches()) {
+      if (branch.type() != IncomingBranch::Tag::CALL) continue;
+      if (stats) ++stats->entryCallerSites;
+      addCallerSite(branch.toSmash());
+    }
+  };
+  for (auto numArgs = func.numRequiredPositionalParams();
+       numArgs <= func.numPositionalParams(); ++numArgs) {
+    addEntryCallers(SrcKey{&func, numArgs, false, SrcKey::FuncEntryTag{}});
+  }
+  if (func.hasOptionalNamedParameters()) {
+    addEntryCallers(SrcKey{
+      &func, func.numPositionalParams(), true, SrcKey::FuncEntryTag{}
+    });
   }
 
   std::map<ContProfFuncKey, uint64_t> callerCounts;
   for (auto const transId : callerTransIds) {
-    if (transId == kInvalidTransID) continue;
+    if (transId == kInvalidTransID) {
+      if (stats) ++stats->unmappedCallers;
+      continue;
+    }
     auto const callerRecord = profData.transRec(transId);
-    if (!callerRecord || !callerRecord->isProfile()) continue;
+    if (!callerRecord || !callerRecord->isProfile()) {
+      if (stats) ++stats->nonProfileCallers;
+      continue;
+    }
     auto const funcId = callerRecord->funcId();
-    if (!Func::isFuncIdValid(funcId)) continue;
+    if (!Func::isFuncIdValid(funcId)) {
+      if (stats) ++stats->invalidCallers;
+      continue;
+    }
     auto const caller = Func::fromFuncId(funcId);
-    if (caller != callerRecord->func()) continue;
+    if (caller != callerRecord->func()) {
+      if (stats) ++stats->invalidCallers;
+      continue;
+    }
     auto key = makeContProfFuncKey(*caller);
-    if (!key) continue;
+    if (!key) {
+      if (stats) ++stats->invalidCallers;
+      continue;
+    }
     auto const count = profData.transCounter(transId);
-    if (count <= 0) continue;
+    if (count <= 0) {
+      if (stats) ++stats->zeroCountCallers;
+      continue;
+    }
+    if (stats) ++stats->retainedCallerSites;
     auto& total = callerCounts[std::move(*key)];
     total += std::min(
       static_cast<uint64_t>(count), std::numeric_limits<uint64_t>::max() - total
@@ -552,6 +604,7 @@ snapshotContProfProfileRecord(
   for (auto const& [key, count] : callerCounts) {
     result.callers.push_back({key, count});
   }
+  if (stats) stats->callerEdges = result.callers.size();
 
   auto const capturedAtMs =
     std::chrono::duration_cast<std::chrono::milliseconds>(

@@ -325,6 +325,15 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   stats.mismatchedBlockStarts = 1;
   stats.invalidStackOffsets = 1;
   stats.emptyBlocks = 1;
+  stats.prologueCallerSites = 1;
+  stats.entryCallerSites = 1;
+  stats.duplicateCallerSites = 1;
+  stats.unmappedCallers = 1;
+  stats.nonProfileCallers = 1;
+  stats.invalidCallers = 1;
+  stats.zeroCountCallers = 1;
+  stats.retainedCallerSites = 1;
+  stats.callerEdges = 1;
   stats.stackPostconditionNoCandidates = true;
   stats.stackPostconditionNoContinuations = true;
   stats.stackPostconditionRejections.fill(1);
@@ -347,6 +356,15 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   EXPECT_EQ(0, stats.mismatchedBlockStarts);
   EXPECT_EQ(0, stats.invalidStackOffsets);
   EXPECT_EQ(0, stats.emptyBlocks);
+  EXPECT_EQ(0, stats.prologueCallerSites);
+  EXPECT_EQ(0, stats.entryCallerSites);
+  EXPECT_EQ(0, stats.duplicateCallerSites);
+  EXPECT_EQ(0, stats.unmappedCallers);
+  EXPECT_EQ(0, stats.nonProfileCallers);
+  EXPECT_EQ(0, stats.invalidCallers);
+  EXPECT_EQ(0, stats.zeroCountCallers);
+  EXPECT_EQ(0, stats.retainedCallerSites);
+  EXPECT_EQ(0, stats.callerEdges);
   EXPECT_FALSE(stats.stackPostconditionNoCandidates);
   EXPECT_FALSE(stats.stackPostconditionNoContinuations);
   EXPECT_EQ((decltype(stats.stackPostconditionRejections){}),
@@ -567,9 +585,21 @@ TEST_F(ContProfCaptureTest, AggregatesCallerOccurrencesAcrossPrologues) {
   std::sort(expected.begin(), expected.end(), [](auto const& a, auto const& b) {
     return a.funcKey < b.funcKey;
   });
-  auto const record = snapshotContProfProfileRecord(profData, *requiredFunc());
+  ContProfCaptureStats stats;
+  auto const record = snapshotContProfProfileRecord(
+    profData, *requiredFunc(), nullptr, &stats
+  );
   ASSERT_TRUE(record);
   EXPECT_EQ(expected, record->callers);
+  EXPECT_EQ(11, stats.prologueCallerSites);
+  EXPECT_EQ(0, stats.entryCallerSites);
+  EXPECT_EQ(0, stats.duplicateCallerSites);
+  EXPECT_EQ(2, stats.unmappedCallers);
+  EXPECT_EQ(2, stats.nonProfileCallers);
+  EXPECT_EQ(0, stats.invalidCallers);
+  EXPECT_EQ(1, stats.zeroCountCallers);
+  EXPECT_EQ(6, stats.retainedCallerSites);
+  EXPECT_EQ(2, stats.callerEdges);
 
   *profData.transCounterAddr(caller) = profData.counterDefault() - 99;
   auto const newer = snapshotContProfProfileRecord(profData, *requiredFunc());

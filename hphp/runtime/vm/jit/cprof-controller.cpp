@@ -147,6 +147,34 @@ auto const s_stackPostconditionOmittedSlots = ContProfCounter(
 auto const s_translationsWithOmittedStackPostconditions = ContProfCounter(
   "jit.cprof.capture.stack_postconditions.translations_with_omissions"
 );
+// Caller observations include snapshots later discarded as duplicate records.
+auto const s_prologueCallerSites = ContProfCounter(
+  "jit.cprof.capture.callers.prologue_sites"
+);
+auto const s_entryCallerSites = ContProfCounter(
+  "jit.cprof.capture.callers.entry_sites"
+);
+auto const s_duplicateCallerSites = ContProfCounter(
+  "jit.cprof.capture.callers.duplicate_sites"
+);
+auto const s_unmappedCallers = ContProfCounter(
+  "jit.cprof.capture.callers.unmapped"
+);
+auto const s_nonProfileCallers = ContProfCounter(
+  "jit.cprof.capture.callers.non_profile"
+);
+auto const s_invalidCallers = ContProfCounter(
+  "jit.cprof.capture.callers.invalid"
+);
+auto const s_zeroCountCallers = ContProfCounter(
+  "jit.cprof.capture.callers.zero_count"
+);
+auto const s_retainedCallerSites = ContProfCounter(
+  "jit.cprof.capture.callers.retained_sites"
+);
+auto const s_callerEdges = ContProfCounter(
+  "jit.cprof.capture.callers.edges"
+);
 // Current process-local record count, updated under the record-map lock.
 auto const s_recordsCount = ContProfCounter(
   "jit.cprof.capture.records"
@@ -389,6 +417,15 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
     addCount(s_stackPostconditionRejections[i],
              stats.stackPostconditionRejections[i]);
   }
+  addCount(s_prologueCallerSites, stats.prologueCallerSites);
+  addCount(s_entryCallerSites, stats.entryCallerSites);
+  addCount(s_duplicateCallerSites, stats.duplicateCallerSites);
+  addCount(s_unmappedCallers, stats.unmappedCallers);
+  addCount(s_nonProfileCallers, stats.nonProfileCallers);
+  addCount(s_invalidCallers, stats.invalidCallers);
+  addCount(s_zeroCountCallers, stats.zeroCountCallers);
+  addCount(s_retainedCallerSites, stats.retainedCallerSites);
+  addCount(s_callerEdges, stats.callerEdges);
   for (auto const& rejection : s_rejections) {
     auto const count = stats.rejections[static_cast<size_t>(rejection.reason)];
     addCount(rejection.counter, count);
