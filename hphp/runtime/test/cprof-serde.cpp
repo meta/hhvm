@@ -241,6 +241,39 @@ TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
   }
 }
 
+TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
+  ContProfProfileRecord record{};
+  record.header = exampleRecordHeader();
+  record.translations = {{ContProfStartKind::FuncEntry, 0, 1, 7}};
+  auto const serialized = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(serialized);
+  for (size_t size = 0; size < sizeof(uint32_t); ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{serialized->data(), size}
+    ));
+  }
+  auto unknown = *serialized;
+  uint32_t const unknownVersion = std::numeric_limits<uint32_t>::max();
+  std::memcpy(unknown.data(), &unknownVersion, sizeof(unknownVersion));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{unknown.data(), unknown.size()}
+  ));
+  for (uint32_t const previousVersion : {1, 2}) {
+    auto previousLayout = *serialized;
+    std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{previousLayout.data(), previousLayout.size()}
+    ));
+  }
+
+  // Reconstruct the unversioned layout with the same function key and schema.
+  auto legacy = *serialized;
+  legacy.erase(legacy.begin(), legacy.begin() + sizeof(uint32_t));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{legacy.data(), legacy.size()}
+  ));
+}
+
 TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
   auto expected = exampleProfileRecord();
   expected.translations.front().asmSize = 4096;
@@ -258,7 +291,8 @@ TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
   EXPECT_EQ(exampleProfileRecord().functionExecutions(),
             deserialized->functionExecutions());
 
-  constexpr auto prologueSize = 2 * sizeof(uint32_t) + sizeof(uint64_t);
+  constexpr auto prologueSize =
+    2 * sizeof(uint32_t) + sizeof(uint64_t) + sizeof(size_t);
   auto const prologuesOffset =
     serialized->size() - expected.prologues.size() * prologueSize;
   for (size_t size = prologuesOffset; size < serialized->size();
@@ -267,6 +301,35 @@ TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
       folly::ByteRange{serialized->data(), size}
     ));
   }
+}
+
+TEST(ContProfSerde, PreservesPrologueTargetProfiles) {
+  auto record = exampleProfileRecord();
+  auto const profile = exampleDecRefTargetProfile(
+    kTargetProfilePrologueOffset, -1, 9, 4, 1, 2, 0, KindOfString
+  );
+  record.prologues = {{0, 7, 16, {profile}}, {1, 11, 32, {profile}}};
+  auto const serialized = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(serialized);
+  auto const decoded = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(record, *decoded);
+  for (size_t size = 0; size < serialized->size(); ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{serialized->data(), size}
+    ));
+  }
+  for (auto const offset : {
+    Offset{-4}, kTargetProfileFuncEntryOffset,
+    kTargetProfileNamedParamsFuncEntryOffset, Offset{0},
+  }) {
+    record.prologues[0].targetProfiles[0].bytecodeOffset = offset;
+    EXPECT_FALSE(serializeContProfProfileRecord(record));
+  }
+  record.prologues[0].targetProfiles = {profile, profile};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
 }
 
 TEST(ContProfSerde, RejectsInvalidPrologueMetadata) {
@@ -281,7 +344,8 @@ TEST(ContProfSerde, RejectsInvalidPrologueMetadata) {
   record.prologues = {{0, 0, 48}, {1, 2, 64}};
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
-  constexpr auto prologueSize = 2 * sizeof(uint32_t) + sizeof(uint64_t);
+  constexpr auto prologueSize =
+    2 * sizeof(uint32_t) + sizeof(uint64_t) + sizeof(size_t);
   auto const prologuesOffset = serialized->size() - 2 * prologueSize;
   auto invalid = *serialized;
   auto const tooMany = std::numeric_limits<size_t>::max();
@@ -416,7 +480,8 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(uint32_t{0}); // assembly size
   append(size_t{0}); // prologues
 
-  auto const translationsOffset = sizeof(size_t) + funcKey->size() +
+  auto const translationsOffset = sizeof(uint32_t) + sizeof(size_t) +
+    funcKey->size() +
     sizeof(uint64_t) + sizeof(size_t);
   ASSERT_EQ(translationsOffset + expected.size(), serialized->size());
   std::vector<uint8_t> const actual{
@@ -612,7 +677,7 @@ TEST(ContProfSerde, RejectsMalformedProfileRecord) {
 
   auto corruptFuncKey = *serialized;
   auto const funcKeyOffset =
-    sizeof(EncodedFuncKeySize) + sizeof(size_t);
+    sizeof(uint32_t) + sizeof(EncodedFuncKeySize) + sizeof(size_t);
   ASSERT_LT(funcKeyOffset, corruptFuncKey.size());
   corruptFuncKey[funcKeyOffset] ^= 1;
   EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -624,7 +689,7 @@ TEST(ContProfSerde, RejectsMalformedProfileRecord) {
 
   auto invalidTranslationCount = *serialized;
   auto const translationCountOffset =
-    sizeof(EncodedFuncKeySize) + funcKey->size() +
+    sizeof(uint32_t) + sizeof(EncodedFuncKeySize) + funcKey->size() +
     sizeof(EncodedCapturedAt);
   auto const translationCount = std::numeric_limits<size_t>::max();
   ASSERT_LE(
@@ -674,7 +739,7 @@ TEST(ContProfSerde, RejectsMalformedLocalTypeGuards) {
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
 
-  constexpr size_t encodedFuncKeyLengthSize = sizeof(size_t);
+  constexpr size_t encodedFuncKeyLengthSize = sizeof(uint32_t) + sizeof(size_t);
   constexpr size_t capturedAtMsSize = sizeof(uint64_t);
   constexpr size_t translationCountSize = sizeof(size_t);
   constexpr size_t guardCountOffset =
@@ -729,7 +794,7 @@ TEST(ContProfSerde, RejectsMalformedIncomingTopology) {
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
 
-  constexpr size_t encodedFuncKeyLengthSize = sizeof(size_t);
+  constexpr size_t encodedFuncKeyLengthSize = sizeof(uint32_t) + sizeof(size_t);
   constexpr size_t capturedAtMsSize = sizeof(uint64_t);
   constexpr size_t translationCountSize = sizeof(size_t);
   constexpr size_t guardCountOffset =
@@ -776,7 +841,7 @@ TEST(ContProfSerde, RejectsMalformedLocalPostConditions) {
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
 
-  constexpr size_t encodedFuncKeyLengthSize = sizeof(size_t);
+  constexpr size_t encodedFuncKeyLengthSize = sizeof(uint32_t) + sizeof(size_t);
   constexpr size_t capturedAtMsSize = sizeof(uint64_t);
   constexpr size_t translationCountSize = sizeof(size_t);
   constexpr size_t guardCountOffset =
@@ -840,7 +905,7 @@ TEST(ContProfSerde, RejectsMalformedTargetProfiles) {
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
 
-  constexpr size_t encodedFuncKeyLengthSize = sizeof(size_t);
+  constexpr size_t encodedFuncKeyLengthSize = sizeof(uint32_t) + sizeof(size_t);
   constexpr size_t capturedAtMsSize = sizeof(uint64_t);
   constexpr size_t translationCountSize = sizeof(size_t);
   constexpr size_t guardCountOffset =
@@ -942,7 +1007,7 @@ TEST(ContProfSerde, RejectsMalformedTranslationStart) {
   auto const serialized = serializeContProfProfileRecord(record);
   ASSERT_TRUE(serialized);
 
-  constexpr size_t encodedFuncKeyLengthSize = sizeof(size_t);
+  constexpr size_t encodedFuncKeyLengthSize = sizeof(uint32_t) + sizeof(size_t);
   constexpr size_t capturedAtMsSize = sizeof(uint64_t);
   constexpr size_t translationCountSize = sizeof(size_t);
   constexpr size_t startKindSize = sizeof(uint8_t);

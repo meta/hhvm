@@ -474,8 +474,10 @@ TEST_F(ContProfCaptureTest, CapturesObservedProloguesIncludingZeroCount) {
   std::vector<ContProfProfilePrologue> const prologues{
     {0, 0, 0}, {excessArgs, 9, 48},
   };
+  std::vector<TransID> expectedPrologueTransIds;
   for (auto const& prologue : prologues) {
     auto const transId = profData.allocTransID();
+    expectedPrologueTransIds.push_back(transId);
     profData.addTransProfPrologue(
       transId,
       SrcKey{function, prologue.numArgs, SrcKey::PrologueTag{}},
@@ -487,13 +489,15 @@ TEST_F(ContProfCaptureTest, CapturesObservedProloguesIncludingZeroCount) {
   }
 
   std::vector<TransID> sourceTransIds;
+  std::vector<TransID> sourcePrologueTransIds;
   auto const record = snapshotContProfProfileRecord(
-    profData, *function, &sourceTransIds
+    profData, *function, &sourceTransIds, nullptr, &sourcePrologueTransIds
   );
   ASSERT_TRUE(record);
   EXPECT_EQ(prologues, record->prologues);
   EXPECT_EQ(7, record->functionExecutions());
   EXPECT_EQ(record->translations.size(), sourceTransIds.size());
+  EXPECT_EQ(expectedPrologueTransIds, sourcePrologueTransIds);
   EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *function));
 }
 
@@ -1149,6 +1153,11 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
     13,
     SBInvOffset{0}
   );
+  auto const prologueTransId = profData.allocTransID();
+  profData.addTransProfPrologue(
+    prologueTransId, SrcKey{func(), 0, SrcKey::PrologueTag{}}, 0, 32
+  );
+  *profData.transCounterAddr(prologueTransId) = profData.counterDefault() - 7;
 
   auto const selectedDefaultValue =
     makeDecRefProfileValue(9, 6, 2, 3, 1, KindOfString);
@@ -1177,6 +1186,13 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
     0,
     decRefProfileKey(2'000'000),
     selectedNamedValue,
+  };
+  ScopedDecRefProfile selectedPrologue{
+    prologueTransId, kTargetProfilePrologueOffset, decRefProfileKey(-1),
+    selectedNamedValue,
+  };
+  ScopedDecRefProfile const wrongPrologueSite{
+    prologueTransId, 0, decRefProfileKey(-1), selectedNamedValue,
   };
   auto const selectedMidValue =
     makeDecRefProfileValue(11, 8, 2, 4, 0, kInvalidDataType);
@@ -1242,6 +1258,14 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
 
   EXPECT_EQ(7, stored->functionExecutions());
   ASSERT_EQ(2, stored->translations.size());
+  ASSERT_EQ(1, stored->prologues.size());
+  ASSERT_EQ(1, stored->prologues[0].targetProfiles.size());
+  EXPECT_EQ(
+    makeContProfDecRefTargetProfile(
+      kTargetProfilePrologueOffset, -1, selectedNamedValue
+    ),
+    stored->prologues[0].targetProfiles[0]
+  );
 
   auto const& entry = stored->translations[0];
   EXPECT_EQ(ContProfStartKind::FuncEntry, entry.startKind);
@@ -1275,6 +1299,9 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
 
   selectedDefault.set(
     makeDecRefProfileValue(31, 21, 6, 9, 2, KindOfVec)
+  );
+  selectedPrologue.set(
+    makeDecRefProfileValue(37, 23, 8, 9, 2, KindOfVec)
   );
 
   auto const requiredKey = makeContProfFuncKey(*requiredFunc());

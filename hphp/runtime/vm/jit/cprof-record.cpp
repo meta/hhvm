@@ -77,6 +77,15 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
         (i != 0 && record.prologues[i - 1].numArgs >= prologue.numArgs)) {
       return false;
     }
+    auto const& profiles = prologue.targetProfiles;
+    for (size_t j = 0; j < profiles.size(); ++j) {
+      auto const& profile = profiles[j];
+      if (profile.bytecodeOffset != kTargetProfilePrologueOffset ||
+          !isValidContProfTargetProfile(profile) ||
+          (j != 0 && !contProfTargetProfileKeyLess(profiles[j - 1], profile))) {
+        return false;
+      }
+    }
   }
 
   for (auto const& translation : record.translations) {

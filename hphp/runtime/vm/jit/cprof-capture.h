@@ -81,14 +81,16 @@ struct ContProfCaptureStats {
  * Snapshot the representable, positive-count translations for `func`,
  * retaining one preferred translation per start. Returns nullopt if no valid
  * portable record can be produced. If non-null, `sourceTransIds` receives the
- * original TransID for each retained translation.
+ * original TransID for each retained translation; `prologueSourceTransIds`
+ * similarly receives one ID for each captured prologue bucket.
  */
 std::optional<ContProfProfileRecord>
 snapshotContProfProfileRecord(
   const ProfData&,
   const Func&,
   std::vector<TransID>* sourceTransIds = nullptr,
-  ContProfCaptureStats* stats = nullptr
+  ContProfCaptureStats* stats = nullptr,
+  std::vector<TransID>* prologueSourceTransIds = nullptr
 );
 
 }

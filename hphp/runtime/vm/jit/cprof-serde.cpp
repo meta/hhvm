@@ -32,6 +32,10 @@ namespace HPHP::jit::cprof {
 
 namespace {
 
+// The repository schema may be overridden by a deployment. Reject layouts
+// independently, before interpreting any record contents.
+constexpr uint32_t kRecordLayoutVersion = 3;
+
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
 using EncodedRegionLength = uint32_t;
@@ -81,10 +85,11 @@ constexpr size_t kMinEncodedProfileTranslationSize =
   sizeof(EncodedPostConditionCount) +
   sizeof(EncodedTargetProfileCount) +
   sizeof(EncodedAsmSize);
-constexpr size_t kEncodedPrologueSize =
+constexpr size_t kMinEncodedPrologueSize =
   sizeof(EncodedPrologueArgs) +
   sizeof(EncodedExecutionCount) +
-  sizeof(EncodedAsmSize);
+  sizeof(EncodedAsmSize) +
+  sizeof(EncodedTargetProfileCount);
 using EncodedSHA1 = std::array<uint32_t, SHA1::kQNumWords>;
 static_assert(sizeof(EncodedSHA1) == SHA1::kStrLen / 2);
 
@@ -181,6 +186,53 @@ private:
   size_t m_remaining;
 };
 
+void writeTargetProfiles(
+  Writer& writer,
+  const std::vector<ContProfTargetProfile>& profiles
+) {
+  writer.writeValue(profiles.size());
+  for (auto const& profile : profiles) {
+    writer.writeByte(static_cast<EncodedTargetProfileKind>(profile.kind));
+    writer.writeValue(
+      std::bit_cast<EncodedTargetProfileOffset>(profile.bytecodeOffset)
+    );
+    writer.writeString(profile.name);
+    writer.writeValue(profile.payload.size());
+    writer.writeBytes(profile.payload.data(), profile.payload.size());
+  }
+}
+
+bool readTargetProfiles(
+  Reader& reader,
+  std::vector<ContProfTargetProfile>& profiles
+) {
+  EncodedTargetProfileCount count{};
+  if (!reader.readValue(count) ||
+      count > reader.remaining() / kMinEncodedTargetProfileSize) {
+    return false;
+  }
+  profiles.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    ContProfTargetProfile profile{};
+    EncodedTargetProfileKind kind{};
+    EncodedTargetProfileOffset offset{};
+    EncodedTargetProfilePayloadSize payloadSize{};
+    if (!reader.readByte(kind) || !reader.readValue(offset) ||
+        !reader.readString(profile.name) || !reader.readValue(payloadSize) ||
+        payloadSize > reader.remaining()) {
+      return false;
+    }
+    profile.bytecodeOffset = std::bit_cast<int32_t>(offset);
+    profile.kind = static_cast<ContProfTargetProfileKind>(kind);
+    profile.payload.resize(payloadSize);
+    if (!reader.readBytes(profile.payload.data(), profile.payload.size())) {
+      return false;
+    }
+    profiles.push_back(std::move(profile));
+  }
+  return true;
+}
+
 }
 
 std::optional<std::vector<uint8_t>>
@@ -244,6 +296,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
   if (!funcKey) return std::nullopt;
 
   Writer writer;
+  writer.writeValue(kRecordLayoutVersion);
   writer.writeValue(funcKey->size());
   writer.writeBytes(funcKey->data(), funcKey->size());
   writer.writeValue(record.header.capturedAtMs);
@@ -276,17 +329,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
       writer.writeBytes(&post.type, sizeof(post.type));
     }
 
-    writer.writeValue(translation.targetProfiles.size());
-
-    for (auto const& profile : translation.targetProfiles) {
-      writer.writeByte(static_cast<EncodedTargetProfileKind>(profile.kind));
-      writer.writeValue(
-        std::bit_cast<EncodedTargetProfileOffset>(profile.bytecodeOffset)
-      );
-      writer.writeString(profile.name);
-      writer.writeValue(profile.payload.size());
-      writer.writeBytes(profile.payload.data(), profile.payload.size());
-    }
+    writeTargetProfiles(writer, translation.targetProfiles);
     writer.writeValue(translation.asmSize);
   }
 
@@ -295,6 +338,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
     writer.writeValue(prologue.numArgs);
     writer.writeValue(prologue.executionCount);
     writer.writeValue(prologue.asmSize);
+    writeTargetProfiles(writer, prologue.targetProfiles);
   }
 
   return std::move(writer).takeBytes();
@@ -303,6 +347,12 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
 std::optional<ContProfProfileRecord>
 deserializeContProfProfileRecord(folly::ByteRange encoded) {
   Reader reader{encoded};
+
+  uint32_t layoutVersion{};
+  if (!reader.readValue(layoutVersion) ||
+      layoutVersion != kRecordLayoutVersion) {
+    return std::nullopt;
+  }
 
   size_t funcKeySize{};
   if (!reader.readValue(funcKeySize) || funcKeySize == 0 ||
@@ -339,7 +389,6 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
     EncodedGuardCount guardCount{};
     EncodedIncomingCount incomingCount{};
     EncodedPostConditionCount postConditionCount{};
-    EncodedTargetProfileCount targetProfileCount{};
 
     if (!reader.readValue(startKind) ||
         !reader.readValue(translation.offsetOrNumEntryArgs) ||
@@ -406,35 +455,8 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       });
     }
 
-    if (!reader.readValue(targetProfileCount) ||
-        targetProfileCount >
-            reader.remaining() / kMinEncodedTargetProfileSize) {
+    if (!readTargetProfiles(reader, translation.targetProfiles)) {
       return std::nullopt;
-    }
-
-    translation.targetProfiles.reserve(targetProfileCount);
-    for (size_t j = 0; j < targetProfileCount; ++j) {
-      ContProfTargetProfile profile{};
-      EncodedTargetProfileKind encodedKind{};
-      EncodedTargetProfileOffset encodedOffset{};
-      EncodedTargetProfilePayloadSize payloadSize{};
-
-      if (!reader.readByte(encodedKind) ||
-          !reader.readValue(encodedOffset) ||
-          !reader.readString(profile.name) || !reader.readValue(payloadSize) ||
-          payloadSize > reader.remaining()) {
-        return std::nullopt;
-      }
-
-      profile.bytecodeOffset = std::bit_cast<int32_t>(encodedOffset);
-      profile.kind = static_cast<ContProfTargetProfileKind>(encodedKind);
-
-      profile.payload.resize(payloadSize);
-      if (!reader.readBytes(profile.payload.data(), profile.payload.size())) {
-        return std::nullopt;
-      }
-
-      translation.targetProfiles.push_back(std::move(profile));
     }
 
     if (!reader.readValue(translation.asmSize)) return std::nullopt;
@@ -443,7 +465,7 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
 
   EncodedPrologueCount prologueCount{};
   if (!reader.readValue(prologueCount) ||
-      prologueCount > reader.remaining() / kEncodedPrologueSize) {
+      prologueCount > reader.remaining() / kMinEncodedPrologueSize) {
     return std::nullopt;
   }
   record.prologues.reserve(prologueCount);
@@ -451,10 +473,11 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
     ContProfProfilePrologue prologue{};
     if (!reader.readValue(prologue.numArgs) ||
         !reader.readValue(prologue.executionCount) ||
-        !reader.readValue(prologue.asmSize)) {
+        !reader.readValue(prologue.asmSize) ||
+        !readTargetProfiles(reader, prologue.targetProfiles)) {
       return std::nullopt;
     }
-    record.prologues.push_back(prologue);
+    record.prologues.push_back(std::move(prologue));
   }
 
   if (reader.remaining() != 0 || !isValidContProfProfileRecord(record)) {

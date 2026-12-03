@@ -68,6 +68,7 @@
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/target-profile-key.h"
+#include "hphp/runtime/vm/jit/target-profile.h"
 #include "hphp/runtime/vm/jit/tc-internal.h"
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-db.h"
@@ -413,6 +414,13 @@ TEST_F(ContProfConsumeTest, InstallsAllProfilesBeforeOptimization) {
   m_beta.translations.front().asmSize = 64;
   m_alpha.prologues = {{1, 7, 32}, {2, 0, 16}};
   m_beta.prologues = {{0, 13, 24}};
+  auto alphaPrologue = *alphaProfile;
+  auto betaPrologue = *betaProfile;
+  alphaPrologue.bytecodeOffset = kTargetProfilePrologueOffset;
+  betaPrologue.bytecodeOffset = kTargetProfilePrologueOffset;
+  m_alpha.prologues[0].targetProfiles = {alphaPrologue};
+  m_alpha.prologues[1].targetProfiles = {betaPrologue};
+  m_beta.prologues[0].targetProfiles = {betaPrologue};
   auto const prepared = prepareContProfStartupCandidates(
     {m_alpha, m_beta}, m_units, 2
   );
@@ -474,6 +482,16 @@ TEST_F(ContProfConsumeTest, InstallsAllProfilesBeforeOptimization) {
       EXPECT_TRUE(prologue->isProflogue());
       EXPECT_EQ(expected.asmSize, prologue->asmSize());
       EXPECT_TRUE(prologue->profCallers().empty());
+      EXPECT_NE(ids.front(), id);
+      TransIDSet profileIds;
+      profileIds.insert(id);
+      TargetProfile<DecRefProfile> const target{
+        profileIds, TransKind::OptPrologue, prologue->srcKey(), name
+      };
+      ASSERT_TRUE(target.optimizing());
+      auto const& value = candidate->func == m_alphaFunc && expected.numArgs == 1
+        ? alphaValue : betaValue;
+      EXPECT_EQ(value.toDynamic(), target.data().toDynamic());
     }
 
     auto const target = targetProfiles->get<DecRefProfile>(rds::Profile{

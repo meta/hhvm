@@ -51,9 +51,16 @@ struct ContProfStartupCandidate {
     uint32_t asmSize{0};
   };
 
+  struct Prologue {
+    uint32_t numArgs{0};
+    uint64_t executionCount{0};
+    uint32_t asmSize{0};
+    std::vector<ContProfPreparedTargetProfile> targetProfiles;
+  };
+
   Func* func{nullptr};
   std::vector<Translation> translations;
-  std::vector<ContProfProfilePrologue> prologues;
+  std::vector<Prologue> prologues;
 };
 
 struct ContProfStartupCandidates {

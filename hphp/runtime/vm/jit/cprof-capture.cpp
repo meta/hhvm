@@ -177,9 +177,11 @@ snapshotContProfProfileRecord(
   const ProfData& profData,
   const Func& func,
   std::vector<TransID>* sourceTransIds,
-  ContProfCaptureStats* stats
+  ContProfCaptureStats* stats,
+  std::vector<TransID>* prologueSourceTransIds
 ) {
   if (sourceTransIds) sourceTransIds->clear();
+  if (prologueSourceTransIds) prologueSourceTransIds->clear();
   if (stats) *stats = {};
 
   auto const reject = [&](ContProfCaptureRejection reason) {
@@ -381,6 +383,7 @@ snapshotContProfProfileRecord(
     func.numNonVariadicParams() + 1,
     static_cast<uint32_t>(func.numPrologues() - 1)
   );
+  std::vector<TransID> prologueTransIds;
   for (uint32_t numArgs = 0; numArgs <= maxArgs; ++numArgs) {
     auto const transId = profData.proflogueTransId(&func, numArgs);
     if (transId == kInvalidTransID) continue;
@@ -391,6 +394,7 @@ snapshotContProfProfileRecord(
     result.prologues.push_back({
       numArgs, static_cast<uint64_t>(count), prologue->asmSize()
     });
+    if (prologueSourceTransIds) prologueTransIds.push_back(transId);
   }
 
   auto const capturedAtMs =
@@ -410,6 +414,9 @@ snapshotContProfProfileRecord(
     for (auto const candidate : selectedCandidates) {
       sourceTransIds->push_back(candidate->transId);
     }
+  }
+  if (prologueSourceTransIds) {
+    *prologueSourceTransIds = std::move(prologueTransIds);
   }
 
   return result;

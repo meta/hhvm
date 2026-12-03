@@ -279,6 +279,13 @@ LoadedUnits loadStartupUnits(
         }
       }
     }
+    for (auto const& prologue : record.prologues) {
+      for (auto const& profile : prologue.targetProfiles) {
+        for (auto const& path : contProfTargetProfileUnitPaths(profile)) {
+          paths.emplace(path);
+        }
+      }
+    }
   }
   result.pathsRequested = paths.size();
   s_unitsRequested->addValue(paths.size());
@@ -351,8 +358,18 @@ ContProfStartupCandidate prepareCandidate(
 ) {
   ContProfStartupCandidate result{};
   result.func = &func;
-  result.prologues = record.prologues;
   result.translations.reserve(record.translations.size());
+  result.prologues.reserve(record.prologues.size());
+  for (auto const& prologue : record.prologues) {
+    ContProfStartupCandidate::Prologue prepared{
+      prologue.numArgs, prologue.executionCount, prologue.asmSize
+    };
+    for (auto const& profile : prologue.targetProfiles) {
+      auto target = prepareContProfTargetProfile(profile, units);
+      if (target) prepared.targetProfiles.push_back(std::move(*target));
+    }
+    result.prologues.push_back(std::move(prepared));
+  }
 
   // Rebuild each retained translation as a one-block profiling region.
   for (auto const& translation : record.translations) {
@@ -463,6 +480,9 @@ void installCandidateProfileData(
 
   for (auto const& prologue : candidate.prologues) {
     auto const transId = profData.allocTransID();
+    for (auto const& profile : prologue.targetProfiles) {
+      (void)installContProfTargetProfile(profile, transId, *targetProfiles);
+    }
     auto const start = SrcKey{
       candidate.func, prologue.numArgs, SrcKey::PrologueTag{}
     };

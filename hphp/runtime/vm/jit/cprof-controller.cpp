@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -35,6 +36,7 @@
 #include "hphp/runtime/vm/jit/cprof-counter.h"
 #include "hphp/runtime/vm/jit/cprof-key.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
+#include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/configs/jit.h"
@@ -162,19 +164,25 @@ RejectionCounter const s_rejections[] = {
 
 /*
  * A captured record plus what the target-profile sweep needs later.
- * `sourceTransIds` is cleared once the sweep has run, so empty means the
- * record is final. `bytecodeLength` is kept so the sweep does not need the
- * Func.
+ * Source IDs are cleared once the sweep has run. `bytecodeLength` is kept so
+ * the sweep does not need the Func.
  */
 struct CapturedRecord {
   ContProfProfileRecord record;
   std::vector<TransID> sourceTransIds;
   Offset bytecodeLength{0};
   bool retained{false};
+  std::vector<TransID> sourcePrologueTransIds;
+
+  bool hasPendingTargetProfiles() const {
+    return !sourceTransIds.empty() || !sourcePrologueTransIds.empty();
+  }
 };
 
 struct TargetProfileDestination {
-  ContProfProfileTranslation* translation;
+  std::vector<ContProfTargetProfile>* profiles;
+  // Absent for a prologue, whose only permitted site is -1.
+  std::optional<ContProfStartKind> start;
   Offset bytecodeLength;
 };
 
@@ -185,16 +193,20 @@ void snapshotTargetProfiles(std::vector<CapturedRecord>& records) {
   size_t numPendingTranslations = 0;
   for (auto const& captured : records) {
     numPendingTranslations += captured.sourceTransIds.size();
+    numPendingTranslations += captured.sourcePrologueTransIds.size();
   }
 
   hphp_fast_map<TransID, TargetProfileDestination> destinations;
   destinations.reserve(numPendingTranslations);
 
   for (auto& captured : records) {
-    if (captured.sourceTransIds.empty()) continue;
+    if (!captured.hasPendingTargetProfiles()) continue;
 
     assertx(
       captured.sourceTransIds.size() == captured.record.translations.size()
+    );
+    assertx(
+      captured.sourcePrologueTransIds.size() == captured.record.prologues.size()
     );
 
     for (size_t i = 0; i < captured.sourceTransIds.size(); ++i) {
@@ -202,7 +214,19 @@ void snapshotTargetProfiles(std::vector<CapturedRecord>& records) {
       translation.targetProfiles.clear();
       auto const DEBUG_ONLY inserted = destinations.emplace(
         captured.sourceTransIds[i],
-        TargetProfileDestination{&translation, captured.bytecodeLength}
+        TargetProfileDestination{
+          &translation.targetProfiles, translation.startKind,
+          captured.bytecodeLength
+        }
+      ).second;
+      assertx(inserted);
+    }
+    for (size_t i = 0; i < captured.sourcePrologueTransIds.size(); ++i) {
+      auto& prologue = captured.record.prologues[i];
+      prologue.targetProfiles.clear();
+      auto const DEBUG_ONLY inserted = destinations.emplace(
+        captured.sourcePrologueTransIds[i],
+        TargetProfileDestination{&prologue.targetProfiles, std::nullopt, 0}
       ).second;
       assertx(inserted);
     }
@@ -222,10 +246,11 @@ void snapshotTargetProfiles(std::vector<CapturedRecord>& records) {
     if (it == destinations.end()) return;
 
     auto const& destination = it->second;
-    if (profile->bcOff >= destination.bytecodeLength ||
-        !isValidContProfTargetProfileSite(
-          destination.translation->startKind, profile->bcOff
-        )) {
+    auto const validSite = destination.start
+      ? profile->bcOff < destination.bytecodeLength &&
+        isValidContProfTargetProfileSite(*destination.start, profile->bcOff)
+      : profile->bcOff == kTargetProfilePrologueOffset;
+    if (!validSite) {
       ++outOfBounds;
       return;
     }
@@ -237,17 +262,23 @@ void snapshotTargetProfiles(std::vector<CapturedRecord>& records) {
     );
     if (!snapshot) return;
 
-    destination.translation->targetProfiles.push_back(std::move(*snapshot));
+    destination.profiles->push_back(std::move(*snapshot));
   });
   if (outOfBounds) s_targetProfilesOutOfBounds->addValue(outOfBounds);
 
   for (auto& captured : records) {
-    if (captured.sourceTransIds.empty()) continue;
+    if (!captured.hasPendingTargetProfiles()) continue;
 
     for (auto& translation : captured.record.translations) {
       std::sort(
         translation.targetProfiles.begin(),
         translation.targetProfiles.end(),
+        contProfTargetProfileKeyLess
+      );
+    }
+    for (auto& prologue : captured.record.prologues) {
+      std::sort(
+        prologue.targetProfiles.begin(), prologue.targetProfiles.end(),
         contProfTargetProfileKeyLess
       );
     }
@@ -293,8 +324,9 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
   s_captureAttempts->increment();
   ContProfCaptureStats stats;
   std::vector<TransID> sourceTransIds;
+  std::vector<TransID> sourcePrologueTransIds;
   auto record = snapshotContProfProfileRecord(
-    profData, func, &sourceTransIds, &stats
+    profData, func, &sourceTransIds, &stats, &sourcePrologueTransIds
   );
   auto const addCount = [](const ContProfCounter& counter, size_t count) {
     if (count) counter->addValue(count);
@@ -320,7 +352,8 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
 
   auto key = record->header.funcKey;
   CapturedRecord captured{
-    std::move(*record), std::move(sourceTransIds), func.bclen()
+    std::move(*record), std::move(sourceTransIds), func.bclen(), false,
+    std::move(sourcePrologueTransIds)
   };
   auto records = s_records.wlock();
   auto const [it, inserted] = records->try_emplace(
@@ -373,18 +406,19 @@ std::vector<ContProfProfileRecord> snapshotContProfProfileRecords() {
     auto records = s_records.wlock();
 
     for (auto& captured : capturedRecords) {
-      if (captured.sourceTransIds.empty()) continue;
+      if (!captured.hasPendingTargetProfiles()) continue;
 
       // Only retained originals can be replaced; pending sweeps belong to
       // fresh captures. Another snapshot may have finalized this capture.
       auto& stored = records->at(captured.record.header.funcKey);
-      if (stored.sourceTransIds.empty()) {
+      if (!stored.hasPendingTargetProfiles()) {
         captured.record = stored.record;
         continue;
       }
 
       stored.record = captured.record;
       stored.sourceTransIds = {};
+      stored.sourcePrologueTransIds = {};
     }
   }
 

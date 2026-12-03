@@ -76,7 +76,7 @@ enum class ContProfTargetProfileKind : uint8_t {
   Meth = 12,
 };
 
-/* Serialized target-profile payload associated with a bytecode or entry site. */
+/* Serialized target-profile payload at a bytecode or synthetic site. */
 struct ContProfTargetProfile {
   ContProfTargetProfileKind kind{ContProfTargetProfileKind::DecRef};
   int32_t bytecodeOffset{0};
@@ -133,6 +133,8 @@ struct ContProfProfilePrologue {
   uint32_t numArgs{0};
   uint64_t executionCount{0};
   uint32_t asmSize{0};
+  // Strictly ordered by (kind, name), at the synthetic prologue site.
+  std::vector<ContProfTargetProfile> targetProfiles;
 
   bool operator==(const ContProfProfilePrologue&) const = default;
 };

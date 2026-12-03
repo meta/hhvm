@@ -232,6 +232,26 @@ TEST(ContProfCheckpoint, ExposesForeignSchemaButRejectsReplay) {
   EXPECT_FALSE(deserializeContProfCheckpoint(body));
 }
 
+TEST(ContProfCheckpoint, RejectsUnknownRecordLayoutWithMatchingSchema) {
+  auto encoded = serializeContProfCheckpoint({makeRecord("alpha", 1, 7)});
+  ASSERT_TRUE(encoded);
+  auto body = folly::ByteRange{encoded->data(), encoded->size()};
+  auto const header = deserializeContProfCheckpointHeader(body);
+  ASSERT_TRUE(header);
+  ASSERT_EQ(repoSchemaId().str(), header->metadata.repoSchema);
+  auto const recordOffset = encoded->size() - body.size() + 2 * sizeof(uint32_t);
+  ASSERT_LE(recordOffset + sizeof(uint32_t), encoded->size());
+  uint32_t const unknownVersion = 0;
+  std::memcpy(encoded->data() + recordOffset,
+              &unknownVersion, sizeof(unknownVersion));
+  body = folly::ByteRange{encoded->data(), encoded->size()};
+  // Header metadata still describes this build, but the body cannot be replayed.
+  ASSERT_TRUE(deserializeContProfCheckpointHeader(body));
+  EXPECT_FALSE(deserializeContProfCheckpoint(
+    folly::ByteRange{encoded->data(), encoded->size()}
+  ));
+}
+
 TEST(ContProfCheckpoint, CountsFileSchemaMismatches) {
   folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
   auto const path = (temp.path() / "jit.cprof").native();
