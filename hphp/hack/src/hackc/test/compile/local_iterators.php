@@ -1,6 +1,5 @@
 <?hh
-// RUN: %hackc -vHack.Lang.OptimizeLocalIterators=true --test-compile-with-decls %s | FileCheck %s
-// RUN: %hackc -vHack.Lang.OptimizeLocalIterators=true --test-compile-with-decls --use-serialized-decls %s | FileCheck %s
+// RUN: %hackc compile -v Hack.Lang.OptimizeLocalIterators=true %s | FileCheck %s
 
 function test() {
   foreach ($x as $k => $v) {
@@ -101,4 +100,3 @@ function test() {
     // CHECK: IterNext <BaseConst WithKeys> 0 {{_[0-9]+}} {{L[0-9]+}}
   }
 }
-

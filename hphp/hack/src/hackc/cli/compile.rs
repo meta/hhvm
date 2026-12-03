@@ -3,7 +3,6 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 
-use std::cell::RefCell;
 use std::fs::File;
 use std::io::Write;
 use std::io::stdout;
@@ -18,39 +17,18 @@ use clap::Parser;
 use compile::EnvFlags;
 use compile::NativeEnv;
 use compile::Profile;
-use decl_parser::DeclParser;
-use decl_parser::DeclParserOptions;
-use decl_provider::ConstDecl;
 use decl_provider::DeclProvider;
-use decl_provider::Error;
-use decl_provider::FunDecl;
-use decl_provider::ModuleDecl;
 use decl_provider::SelfProvider;
-use decl_provider::TypeDecl;
-use direct_decl_parser::Decls;
-use hackrs_test_utils::serde_store::StoreOpts;
-use hackrs_test_utils::store::make_shallow_decl_store;
 use hhvm_options::HhvmOptions;
 use multifile_rust as multifile;
-use naming_provider::SqliteNamingTable;
 use options::HhbcFlags;
 use options::Hhvm;
 use options::ParserOptions;
 use parking_lot::Mutex;
 use parser_core_types::source_text::SourceText;
-use pos::ConstName;
-use pos::FunName;
-use pos::RelativePathCtx;
-use pos::ToOxidized;
-use pos::TypeName;
 use rayon::prelude::*;
 use relative_path::Prefix;
 use relative_path::RelativePath;
-use shallow_decl_provider::LazyShallowDeclProvider;
-use shallow_decl_provider::ShallowDeclProvider;
-use tempfile::TempDir;
-use ty::reason::NReason;
-use ty::reason::Reason;
 
 use crate::FileOpts;
 use crate::util::SyncWrite;
@@ -230,40 +208,6 @@ pub(crate) fn daemon(hackc_opts: &mut crate::Opts) -> Result<()> {
     })
 }
 
-pub(crate) fn test_decl_compile(hackc_opts: &mut crate::Opts, w: &mut impl Write) -> Result<()> {
-    let files = hackc_opts.files.gather_input_files()?;
-    for path in files {
-        let source_text = std::fs::read(&path)?;
-
-        // Parse decls
-        let decl_opts = hackc_opts.decl_opts();
-        let filename = RelativePath::make(Prefix::Root, path.clone());
-        let parsed_file =
-            direct_decl_parser::parse_decls_for_bytecode(&decl_opts, filename, &source_text);
-        #[allow(clippy::arc_with_non_send_sync)]
-        let provider: Arc<SingleDeclProvider<NReason>> =
-            Arc::new(SingleDeclProvider::make(parsed_file.decls, hackc_opts)?);
-        let env = hackc_opts.native_env(path)?;
-        let hhas = compile_impl(env, source_text, Some(provider.clone()))?;
-        if hackc_opts.log_decls_requested {
-            for a in provider.type_requests.borrow().iter() {
-                println!("type/{}: {}, {}", a.depth, a.symbol, a.found);
-            }
-            println!();
-        } else {
-            w.write_all(&hhas)?;
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn test_decl_compile_daemon(hackc_opts: &mut crate::Opts) -> Result<()> {
-    crate::daemon_loop(|path, w| {
-        hackc_opts.files.filenames = vec![path];
-        test_decl_compile(hackc_opts, w)
-    })
-}
-
 // TODO (T118266805): get these from nearest .hhconfig enclosing each file.
 pub(crate) fn auto_namespace_map() -> impl Iterator<Item = (String, String)> {
     [
@@ -285,183 +229,4 @@ pub(crate) fn auto_namespace_map() -> impl Iterator<Item = (String, String)> {
     ]
     .into_iter()
     .map(|(k, v)| (k.into(), v.into()))
-}
-
-#[derive(Debug)]
-enum DeclsHolder {
-    ByRef(Decls),
-    Ser(Vec<u8>),
-}
-
-#[derive(Debug)]
-struct Access {
-    symbol: String,
-    depth: u64,
-    found: bool,
-}
-
-#[derive(Debug)]
-struct SingleDeclProvider<R: Reason> {
-    decls: DeclsHolder,
-    shallow_decl_provider: Option<Arc<dyn ShallowDeclProvider<R>>>,
-    type_requests: RefCell<Vec<Access>>,
-    func_requests: RefCell<Vec<Access>>,
-    const_requests: RefCell<Vec<Access>>,
-    module_requests: RefCell<Vec<Access>>,
-}
-
-impl<R: Reason> DeclProvider for SingleDeclProvider<R> {
-    fn type_decl(&self, symbol: &str, depth: u64) -> Result<TypeDecl, Error> {
-        let decl = {
-            let decl = self.find_decl(|decls| decl_provider::find_type_decl(decls, symbol));
-            match (&decl, self.shallow_decl_provider.as_ref()) {
-                (Ok(_), _) => decl,
-                (Err(Error::NotFound), Some(shallow_decl_provider)) => {
-                    if let Ok(Some(type_decl)) =
-                        shallow_decl_provider.get_type(TypeName::new(symbol))
-                    {
-                        match type_decl {
-                            shallow_decl_provider::TypeDecl::Class(c) => {
-                                Ok(decl_provider::TypeDecl::Class((*c).clone().to_oxidized()))
-                            }
-                            shallow_decl_provider::TypeDecl::Typedef(ty) => Ok(
-                                decl_provider::TypeDecl::Typedef((*ty).clone().to_oxidized()),
-                            ),
-                        }
-                    } else {
-                        decl
-                    }
-                }
-                (_, _) => decl,
-            }
-        };
-        Self::record_access(&self.type_requests, symbol, depth, decl.is_ok());
-        decl
-    }
-
-    fn func_decl(&self, symbol: &str) -> Result<FunDecl, Error> {
-        let decl = {
-            let decl = self.find_decl(|decls| decl_provider::find_func_decl(decls, symbol));
-            match (&decl, self.shallow_decl_provider.as_ref()) {
-                (Ok(_), _) => decl,
-                (Err(Error::NotFound), Some(shallow_decl_provider)) => {
-                    if let Ok(Some(fun_decl)) = shallow_decl_provider.get_fun(FunName::new(symbol))
-                    {
-                        Ok((*fun_decl).clone().to_oxidized())
-                    } else {
-                        decl
-                    }
-                }
-                (_, _) => decl,
-            }
-        };
-        Self::record_access(&self.func_requests, symbol, 0, decl.is_ok());
-        decl
-    }
-
-    fn const_decl(&self, symbol: &str) -> Result<ConstDecl, Error> {
-        let decl = {
-            let decl = self.find_decl(|decls| decl_provider::find_const_decl(decls, symbol));
-            match (&decl, self.shallow_decl_provider.as_ref()) {
-                (Ok(_), _) => decl,
-                (Err(Error::NotFound), Some(shallow_decl_provider)) => {
-                    if let Ok(Some(const_decl)) =
-                        shallow_decl_provider.get_const(ConstName::new(symbol))
-                    {
-                        Ok((*const_decl).clone().to_oxidized())
-                    } else {
-                        decl
-                    }
-                }
-                (_, _) => decl,
-            }
-        };
-        Self::record_access(&self.const_requests, symbol, 0, decl.is_ok());
-        decl
-    }
-
-    fn module_decl(&self, symbol: &str) -> Result<ModuleDecl, Error> {
-        let decl = self.find_decl(|decls| decl_provider::find_module_decl(decls, symbol));
-        // TODO: ShallowDeclProvider doesn't have a get_module equivalent
-        Self::record_access(&self.module_requests, symbol, 0, decl.is_ok());
-        decl
-    }
-}
-
-fn make_naming_table_powered_shallow_decl_provider<R: Reason>(
-    hackc_opts: &crate::Opts,
-) -> Result<impl ShallowDeclProvider<R> + use<R>> {
-    let hhi_root = TempDir::with_prefix("rupro_decl_repo_hhi.")?;
-    hhi::write_hhi_files(hhi_root.path()).unwrap();
-
-    let root = hackc_opts
-        .naming_table_root
-        .as_ref()
-        .ok_or_else(|| anyhow::Error::msg("Did not find naming table root path"))?
-        .clone();
-
-    let ctx = Arc::new(RelativePathCtx {
-        root,
-        hhi: hhi_root.path().into(),
-        dummy: PathBuf::new(),
-        tmp: PathBuf::new(),
-    });
-
-    let file_provider: Arc<dyn file_provider::FileProvider> = Arc::new(
-        file_provider::DiskProvider::new(Arc::clone(&ctx), Some(hhi_root)),
-    );
-    let parser = DeclParser::new(file_provider, DeclParserOptions::default());
-
-    let shallow_decl_store = make_shallow_decl_store::<R>(StoreOpts::Unserialized);
-
-    let naming_table_path = hackc_opts
-        .naming_table
-        .as_ref()
-        .ok_or_else(|| anyhow::Error::msg("Did not find naming table"))?
-        .clone();
-
-    Ok(LazyShallowDeclProvider::new(
-        Arc::new(shallow_decl_store),
-        Arc::new(SqliteNamingTable::new(naming_table_path).unwrap()),
-        parser,
-    ))
-}
-
-impl<R: Reason> SingleDeclProvider<R> {
-    fn make(decls: Decls, hackc_opts: &crate::Opts) -> Result<Self> {
-        Ok(SingleDeclProvider {
-            decls: match hackc_opts.use_serialized_decls {
-                false => DeclsHolder::ByRef(decls),
-                true => DeclsHolder::Ser(decl_provider::serialize_decls(&decls)?),
-            },
-            shallow_decl_provider: if hackc_opts.naming_table.is_some()
-                && hackc_opts.naming_table_root.is_some()
-            {
-                Some(Arc::new(make_naming_table_powered_shallow_decl_provider(
-                    hackc_opts,
-                )?))
-            } else {
-                None
-            },
-            type_requests: Default::default(),
-            func_requests: Default::default(),
-            const_requests: Default::default(),
-            module_requests: Default::default(),
-        })
-    }
-
-    fn find_decl<T>(&self, mut find: impl FnMut(&Decls) -> Result<T, Error>) -> Result<T, Error> {
-        match &self.decls {
-            DeclsHolder::ByRef(decls) => find(decls),
-            DeclsHolder::Ser(data) => find(&decl_provider::deserialize_decls(data)?),
-        }
-    }
-
-    fn record_access(log: &RefCell<Vec<Access>>, symbol: &str, depth: u64, found: bool) {
-        log.borrow_mut().push(Access {
-            symbol: symbol.into(),
-            depth,
-            found,
-        });
-    }
 }

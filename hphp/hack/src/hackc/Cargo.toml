@@ -22,19 +22,15 @@ bytecode_printer = { path = "bytecode_printer" }
 clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 cmp = { path = "utils/cmp" }
 compile = { path = "compile/cargo/compile" }
-decl_parser = { path = "../hackrs/decl_parser/cargo/decl_parser" }
 decl_provider = { path = "decl_provider" }
 direct_decl_parser = { path = "../parser/api/cargo/direct_decl_parser" }
 elab = { path = "../elab" }
 env_logger = { version = "0.11.11", features = ["color"] }
 facts = { path = "facts/cargo/facts_rust" }
 ffi = { path = "ffi/ffi" }
-file_provider = { path = "../hackrs/file_provider/cargo/file_provider" }
-hackrs_test_utils = { path = "../hackrs/hackrs_test_utils/cargo/hackrs_test_utils" }
 hash = { path = "../utils/hash" }
 hdrhistogram = "7.6.0"
 hhbc = { path = "hhbc/cargo/hhbc" }
-hhi = { path = "../hhi/rust" }
 hhvm_config = { path = "hhvm_config/cargo/options" }
 hhvm_options = { path = "../utils/hhvm_options" }
 ir = { path = "ir" }
@@ -43,13 +39,11 @@ itertools = "0.15.0"
 jwalk = "0.9.0"
 log = { version = "0.4.35", features = ["kv_unstable", "kv_unstable_std"] }
 multifile_rust = { path = "../utils/multifile" }
-naming_provider = { path = "../hackrs/naming_provider/cargo/naming_provider" }
 options = { path = "compile/cargo/options" }
 oxidized = { path = "../oxidized" }
 panic-message = "0.3"
 parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde"] }
 parser_core_types = { path = "../parser/cargo/core_types" }
-pos = { path = "../hackrs/pos/cargo/pos" }
 positioned_by_ref_parser = { path = "../parser/api/cargo/positioned_by_ref_parser" }
 positioned_full_trivia_parser = { path = "../parser/api/cargo/positioned_full_trivia_parser" }
 positioned_parser = { path = "../parser/api/cargo/positioned_parser" }
@@ -59,9 +53,6 @@ regex = "1.13.1"
 relative_path = { path = "../utils/rust/relative_path" }
 sem_diff = { path = "sem_diff" }
 serde_json = { version = "1.0.154", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
-shallow_decl_provider = { path = "../hackrs/shallow_decl_provider/cargo/shallow_decl_provider" }
 strum = { version = "0.28.0", features = ["derive"] }
-tempfile = "3.27.0"
 textual = { path = "ir/conversions/textual/cargo/textual" }
 thiserror = "2.0.21"
-ty = { path = "../hackrs/ty/cargo/ty" }

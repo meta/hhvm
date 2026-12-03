@@ -66,26 +66,6 @@ struct Opts {
     /// Stack size to use for parallel worker threads. Supports unit suffixes like KB, MiB, etc.
     #[clap(long, default_value("32 MiB"))]
     stack_size: Byte,
-
-    /// Instead of printing the unit, print a list of the decls requested during compilation.
-    /// (only used by --test-compile-with-decls)
-    #[clap(long)]
-    pub(crate) log_decls_requested: bool,
-
-    /// Use serialized decl instead of decl pointer as the decl provider API
-    /// (only used by --test-compile-with-decls)
-    #[clap(long)]
-    pub(crate) use_serialized_decls: bool,
-
-    #[clap(long)]
-    pub(crate) naming_table: Option<PathBuf>,
-
-    #[clap(long)]
-    pub(crate) naming_table_root: Option<PathBuf>,
-
-    /// [Experimental] Enable Type-Directed Bytecode Compilation
-    #[clap(long)]
-    type_directed: bool,
 }
 
 /// Hack Compiler
@@ -110,9 +90,6 @@ enum Command {
 
     /// Assemble IR assembly file(s) into Unit and print it.
     AssembleIr(asm_ir::Opts),
-
-    /// Compute bincode-serialized decls for a set of Hack source files.
-    BinaryDecls(decls::Opts),
 
     /// Compile one Hack source file or a list of files to HHAS
     Compile(compile::Opts),
@@ -152,10 +129,6 @@ struct FlagCommands {
     /// in JSON format.
     #[clap(long)]
     extract_facts_from_decls: bool,
-
-    /// Compile file with decls from the same file available during compilation.
-    #[clap(long)]
-    test_compile_with_decls: bool,
 }
 
 impl FileOpts {
@@ -268,7 +241,6 @@ fn hackc_main(mut opts: Opts) -> Result<()> {
     match opts.command.take() {
         Some(Command::Assemble(opts)) => asm::run(opts),
         Some(Command::AssembleIr(opts)) => asm_ir::run(opts),
-        Some(Command::BinaryDecls(decls_opts)) => decls::binary_decls(opts, decls_opts),
         Some(Command::JsonDecls(decls_opts)) => decls::json_decls(opts, decls_opts),
         Some(Command::CompileInfer(opts)) => infer::run(opts),
         Some(Command::Crc(opts)) => crc::run(opts),
@@ -288,14 +260,6 @@ fn hackc_main(mut opts: Opts) -> Result<()> {
         }
         None if opts.flag_commands.extract_facts_from_decls => {
             facts::run_flag(&mut opts, &mut std::io::stdout())
-        }
-
-        // Test Decls-in-Compilation
-        None if opts.daemon && opts.flag_commands.test_compile_with_decls => {
-            compile::test_decl_compile_daemon(&mut opts)
-        }
-        None if opts.flag_commands.test_compile_with_decls => {
-            compile::test_decl_compile(&mut opts, &mut std::io::stdout())
         }
 
         // Compile to hhas

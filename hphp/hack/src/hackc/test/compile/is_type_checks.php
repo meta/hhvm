@@ -1,6 +1,5 @@
 <?hh
-// RUN: %hackc -vHack.Lang.OptimizeIsTypeChecks=true --test-compile-with-decls %s | FileCheck %s
-// RUN: %hackc -vHack.Lang.OptimizeIsTypeChecks=true --test-compile-with-decls --use-serialized-decls %s | FileCheck %s
+// RUN: %hackc compile -v Hack.Lang.OptimizeIsTypeChecks=true %s | FileCheck %s
 
 function test() {
   $int is int;
@@ -35,4 +34,3 @@ function test() {
   // CHECK: CGetL $str
   // CHECK: IsTypeC Str
 }
-
