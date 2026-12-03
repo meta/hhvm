@@ -174,6 +174,27 @@ class AgentHelpLifecycleTest(unittest.TestCase):
                 self.assertFalse(requested.exists())
                 self.assertEqual(recorded, injected.read_bytes())
 
+    def test_named_caller_leaves_help_for_direct_call(self) -> None:
+        """Named callers skip injection so a later direct call gets the help once."""
+        session_id = str(uuid.uuid4())
+        check = ["--autostart-server", "false"]
+        caller = ["--from", "test-tool"]
+        # Exercise normal dispatch and early exits after the caller was parsed.
+        for arguments in (
+            [*caller, *check],
+            ["start", *caller, "--help"],
+            [*caller, "--unknown-agent-help-test-option"],
+        ):
+            with self.subTest(arguments=arguments):
+                result = self._run(arguments, session_id=session_id)
+                self.assertNotIn(self.help_text, result.stdout + result.stderr)
+                self.assertFalse((self.hh_tmp / "agent_sessions").exists())
+
+        direct = self._run(check, session_id=session_id)
+        self._assert_injected(direct, session_id, at_end=False)
+        repeated = self._run(check, session_id=session_id)
+        self.assertNotIn(self.help_text, repeated.stderr)
+
     def test_general_and_subcommand_help_inject(self) -> None:
         """Help exits before configuration still append agent guidance to stderr."""
         # These exercise Args' own help branch and the subcommand Arg.Help handler.
@@ -193,7 +214,9 @@ class AgentHelpLifecycleTest(unittest.TestCase):
         session_id = str(uuid.uuid4())
         # Explicit requests are recorded independently of the injection setting.
         disabled_explicit = self._run(
-            ["--agent-help"], session_id=session_id, enabled=False
+            ["--from", "test-tool", "--agent-help"],
+            session_id=session_id,
+            enabled=False,
         )
         self.assertEqual(0, disabled_explicit.returncode, disabled_explicit.stderr)
         self.assertEqual(self.help_text, disabled_explicit.stdout)

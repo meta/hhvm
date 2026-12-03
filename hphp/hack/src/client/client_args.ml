@@ -222,9 +222,10 @@ let load_early_config (() : unit) : Server_local_config.t =
     an early injection. Preserve existing HELP/CLIENT_BAD_ARGS logger context.
     Config or logger failures must not prevent the original help/error exit. *)
 let maybe_inject_early_agent_help (() : unit) : unit =
-  match Agent_session_id.get () with
-  | None -> ()
-  | Some _ ->
+  if
+    Option.is_some (Agent_session_id.get ())
+    && is_interactive (get_early_from ())
+  then
     let run_best_effort (f : unit -> unit) : unit =
       try f () with
       | Exit_status.Exit_with _ as interrupt -> raise interrupt

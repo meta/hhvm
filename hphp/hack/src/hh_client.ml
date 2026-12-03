@@ -183,7 +183,10 @@ let exec_command_with_config
     Exit.add_hook_upon_clean_exit (fun { Exit_status.exit_status; _ } ->
         Art_cli_lite.exit_status (Exit_status.show exit_status));
   init_event_logger root command ~init_id ~from config local_config;
-  if local_config.Server_local_config.inject_agent_help then
+  if
+    local_config.Server_local_config.inject_agent_help
+    && Client_args.is_interactive command
+  then
     Client_agent_help.inject_if_needed ();
   List.iter !qe_fetches ~f:log_qe_fetch;
 
