@@ -453,7 +453,7 @@ class TestBSERNesting(unittest.TestCase):
 
     def test_decoder_raises_rather_than_overflowing(self):
         self.assertRaises(
-            RecursionError, bser.loads, self.nested_document(depth=100000)
+            RecursionError, bser.loads, self.nested_document(depth=1000000)
         )
 
     def test_codec_reports_a_watchman_error(self):
@@ -468,7 +468,7 @@ class TestBSERNesting(unittest.TestCase):
                 return chunk
 
         codec = BserCodec(
-            ChunkedTransport(self.nested_document(depth=100000)), None, None
+            ChunkedTransport(self.nested_document(depth=1000000)), None, None
         )
         self.assertRaises(WatchmanError, codec.receive)
 
