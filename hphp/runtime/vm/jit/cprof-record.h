@@ -163,11 +163,22 @@ struct ContProfProfilePrologue {
   bool operator==(const ContProfProfilePrologue&) const = default;
 };
 
+struct ContProfCaller {
+  ContProfFuncKey funcKey{};
+  // Sum of translation executions per caller occurrence, frozen at callee
+  // capture. This is an estimated call count.
+  uint64_t count{0};
+
+  bool operator==(const ContProfCaller&) const = default;
+};
+
 struct ContProfProfileRecord {
   ContProfRecordHeader header{};
   std::vector<ContProfProfileTranslation> translations;
   // Strictly ordered by numArgs; absent buckets use on-demand prologues.
   std::vector<ContProfProfilePrologue> prologues;
+  // Strictly ordered by caller FuncKey; the callee is header.funcKey.
+  std::vector<ContProfCaller> callers;
 
   // Sum entry counts only; mid-function counts can include loop iterations.
   uint64_t functionExecutions() const;

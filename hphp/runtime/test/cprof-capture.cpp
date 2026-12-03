@@ -22,6 +22,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -512,6 +513,97 @@ TEST_F(ContProfCaptureTest, CapturesObservedProloguesIncludingZeroCount) {
   EXPECT_EQ(record->translations.size(), sourceTransIds.size());
   EXPECT_EQ(expectedPrologueTransIds, sourcePrologueTransIds);
   EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *function));
+}
+
+TEST_F(ContProfCaptureTest, AggregatesCallerOccurrencesAcrossPrologues) {
+  ProfData profData;
+  profData.resetCounters(100);
+  addProfileTranslation(
+    profData, SrcKey{requiredFunc(), 1, false, SrcKey::FuncEntryTag{}}, 1, 7
+  );
+  auto const caller = addProfileTranslation(
+    profData, SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}}, 1, 5
+  );
+  auto const secondTranslation = addProfileTranslation(profData, mid(), 1, 2);
+  auto const zero = addProfileTranslation(profData, emptyMid(), 1, 0);
+  auto const otherCaller = addProfileTranslation(
+    profData, SrcKey{refreshFunc(), 0, false, SrcKey::FuncEntryTag{}}, 1, 3
+  );
+  auto const missingRecord = profData.allocTransID();
+
+  std::array<TransID, 2> prologues;
+  for (uint32_t numArgs = 0; numArgs < prologues.size(); ++numArgs) {
+    auto const id = profData.allocTransID();
+    profData.addTransProfPrologue(
+      id, SrcKey{requiredFunc(), numArgs, SrcKey::PrologueTag{}}, numArgs, 32
+    );
+    prologues[numArgs] = id;
+  }
+  std::array<uint8_t, 2> callsites{};
+  profData.setJmpTransID(&callsites[0], secondTranslation);
+  {
+    auto const prologue = profData.transRec(prologues[0]);
+    auto lock = prologue->lockCallerList();
+    for (auto const id : {caller, caller, zero, missingRecord,
+                          kInvalidTransID, prologues[1]}) {
+      prologue->profCallers().push_back(id);
+    }
+    prologue->addMainCaller(&callsites[0]);
+    prologue->addMainCaller(&callsites[1]);
+  }
+  {
+    auto const prologue = profData.transRec(prologues[1]);
+    auto lock = prologue->lockCallerList();
+    for (auto const id : {caller, secondTranslation, otherCaller}) {
+      prologue->profCallers().push_back(id);
+    }
+  }
+
+  auto const key = makeContProfFuncKey(*func());
+  auto const otherKey = makeContProfFuncKey(*refreshFunc());
+  ASSERT_TRUE(key);
+  ASSERT_TRUE(otherKey);
+  std::vector<ContProfCaller> expected{{*key, 19}, {*otherKey, 3}};
+  std::sort(expected.begin(), expected.end(), [](auto const& a, auto const& b) {
+    return a.funcKey < b.funcKey;
+  });
+  auto const record = snapshotContProfProfileRecord(profData, *requiredFunc());
+  ASSERT_TRUE(record);
+  EXPECT_EQ(expected, record->callers);
+
+  *profData.transCounterAddr(caller) = profData.counterDefault() - 99;
+  auto const newer = snapshotContProfProfileRecord(profData, *requiredFunc());
+  ASSERT_TRUE(newer);
+  EXPECT_EQ(expected, record->callers);
+  for (auto& value : expected) {
+    if (value.funcKey == *key) value.count = 301;
+  }
+  EXPECT_EQ(expected, newer->callers);
+}
+
+TEST_F(ContProfCaptureTest, SaturatesCallerWeights) {
+  ProfData profData;
+  profData.resetCounters(std::numeric_limits<int64_t>::max());
+  addProfileTranslation(
+    profData, SrcKey{requiredFunc(), 1, false, SrcKey::FuncEntryTag{}}, 1, 7
+  );
+  auto const caller = addProfileTranslation(
+    profData, SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}}, 1,
+    std::numeric_limits<int64_t>::max()
+  );
+  auto const prologueId = profData.allocTransID();
+  profData.addTransProfPrologue(
+    prologueId, SrcKey{requiredFunc(), 1, SrcKey::PrologueTag{}}, 1, 32
+  );
+  {
+    auto const prologue = profData.transRec(prologueId);
+    auto lock = prologue->lockCallerList();
+    for (int i = 0; i < 3; ++i) prologue->profCallers().push_back(caller);
+  }
+  auto const record = snapshotContProfProfileRecord(profData, *requiredFunc());
+  ASSERT_TRUE(record);
+  ASSERT_EQ(1, record->callers.size());
+  EXPECT_EQ(std::numeric_limits<uint64_t>::max(), record->callers[0].count);
 }
 
 TEST_F(ContProfCaptureTest, SelectsBestBytecodeDuplicate) {

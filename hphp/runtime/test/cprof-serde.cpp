@@ -316,7 +316,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2, 3}) {
+  for (uint32_t const previousVersion : {1, 2, 3, 4}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -327,7 +327,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   // Reconstruct the unversioned layout: no version or per-translation stack
   // fields, with the exact same serialized function key and repository schema.
   auto legacy = *serialized;
-  auto const tail = legacy.end() - sizeof(size_t); // prologues
+  auto const tail = legacy.end() - 2 * sizeof(size_t); // prologues and callers
   legacy.erase(tail - sizeof(uint32_t) - 2 * sizeof(size_t), tail);
   legacy.erase(legacy.begin(), legacy.begin() + sizeof(uint32_t));
   EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -355,7 +355,7 @@ TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
   constexpr auto prologueSize =
     2 * sizeof(uint32_t) + sizeof(uint64_t) + sizeof(size_t);
   auto const prologuesOffset =
-    serialized->size() - expected.prologues.size() * prologueSize;
+    serialized->size() - sizeof(size_t) - expected.prologues.size() * prologueSize;
   for (size_t size = prologuesOffset; size < serialized->size();
        ++size) {
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -407,7 +407,8 @@ TEST(ContProfSerde, RejectsInvalidPrologueMetadata) {
   ASSERT_TRUE(serialized);
   constexpr auto prologueSize =
     2 * sizeof(uint32_t) + sizeof(uint64_t) + sizeof(size_t);
-  auto const prologuesOffset = serialized->size() - 2 * prologueSize;
+  auto const prologuesOffset =
+    serialized->size() - sizeof(size_t) - 2 * prologueSize;
   auto invalid = *serialized;
   auto const tooMany = std::numeric_limits<size_t>::max();
   std::memcpy(invalid.data() + prologuesOffset - sizeof(size_t),
@@ -428,6 +429,71 @@ TEST(ContProfSerde, RejectsInvalidPrologueMetadata) {
   auto const overflow = uint64_t{1} << 63;
   std::memcpy(invalid.data() + prologuesOffset + sizeof(uint32_t),
               &overflow, sizeof(overflow));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+}
+
+TEST(ContProfSerde, PreservesCallerWeights) {
+  auto expected = exampleProfileRecord();
+  auto callerKey = exampleKey();
+  callerKey.functionName = "caller";
+  expected.callers = {{callerKey, std::numeric_limits<uint64_t>::max()}};
+  auto const serialized = serializeContProfProfileRecord(expected);
+  ASSERT_TRUE(serialized);
+  auto const deserialized = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(deserialized);
+  EXPECT_EQ(expected, *deserialized);
+}
+
+TEST(ContProfSerde, RejectsInvalidCallerWeights) {
+  auto record = exampleProfileRecord();
+  auto key = exampleKey();
+  record.callers = {{key, 0}};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  record.callers = {{key, 1}, {key, 2}};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  record.callers.back().funcKey.functionName = "earlier";
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  record.callers = {{key, 1}};
+  record.callers[0].funcKey.functionName.clear();
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+
+  record.callers = {{key, 7}};
+  auto const serialized = serializeContProfProfileRecord(record);
+  auto const encodedKey = serializeContProfFuncKey(key);
+  ASSERT_TRUE(serialized);
+  ASSERT_TRUE(encodedKey);
+  auto const countOffset = serialized->size() - sizeof(uint64_t);
+  auto const keyOffset = countOffset - encodedKey->size();
+  auto const callersOffset = keyOffset - 2 * sizeof(size_t);
+  for (size_t size = callersOffset; size < serialized->size(); ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{serialized->data(), size}
+    ));
+  }
+  auto invalid = *serialized;
+  uint64_t const zero = 0;
+  std::memcpy(invalid.data() + countOffset, &zero, sizeof(zero));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+  invalid = *serialized;
+  auto const tooMany = std::numeric_limits<size_t>::max();
+  std::memcpy(invalid.data() + callersOffset, &tooMany, sizeof(tooMany));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+  invalid = *serialized;
+  std::memcpy(invalid.data() + callersOffset + sizeof(size_t),
+              &tooMany, sizeof(tooMany));
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{invalid.data(), invalid.size()}
+  ));
+  invalid = *serialized;
+  invalid[keyOffset + sizeof(size_t)] ^= 1;
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{invalid.data(), invalid.size()}
   ));
@@ -552,6 +618,7 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(size_t{0}); // stack guards
   append(size_t{0}); // stack postconditions
   append(size_t{0}); // prologues
+  append(size_t{0}); // callers
 
   auto const translationsOffset = sizeof(uint32_t) + sizeof(size_t) +
     funcKey->size() +

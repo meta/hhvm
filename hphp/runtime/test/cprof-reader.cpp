@@ -421,6 +421,23 @@ TEST(ContProfReader, ChecksFunctionKey) {
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
 }
 
+TEST(ContProfReader, AcceptsUnresolvedCallerHint) {
+  auto const unit = makeTestUnit();
+  ASSERT_NE(nullptr, unit);
+  auto const func = unit->funcs()[0];
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+  auto callerKey = *key;
+  callerKey.resolutionUnitPath = "src/not-loaded.php";
+  callerKey.functionName = "unresolved_caller";
+
+  ContProfProfileRecord record{};
+  record.header = {*key, 100};
+  record.translations = {{ContProfStartKind::FuncEntry, 0, 1, 7}};
+  record.callers = {{std::move(callerKey), 9}};
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func));
+}
+
 TEST(ContProfReader, ValidatesPrologueBucketsAgainstCurrentFunction) {
   auto const unit = makeTestUnit();
   ASSERT_NE(nullptr, unit);

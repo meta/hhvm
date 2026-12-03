@@ -106,6 +106,14 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
     }
   }
 
+  for (size_t i = 0; i < record.callers.size(); ++i) {
+    auto const& caller = record.callers[i];
+    if (!isValidContProfFuncKey(caller.funcKey) || caller.count == 0 ||
+        (i != 0 && !(record.callers[i - 1].funcKey < caller.funcKey))) {
+      return false;
+    }
+  }
+
   for (auto const& translation : record.translations) {
     switch (translation.startKind) {
       case ContProfStartKind::FuncEntry:

@@ -34,7 +34,7 @@ namespace {
 
 // The repository schema may be overridden by a deployment. Reject layouts
 // independently, before interpreting any record contents.
-constexpr uint32_t kRecordLayoutVersion = 4;
+constexpr uint32_t kRecordLayoutVersion = 5;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
@@ -94,6 +94,7 @@ constexpr size_t kMinEncodedPrologueSize =
   sizeof(EncodedExecutionCount) +
   sizeof(EncodedAsmSize) +
   sizeof(EncodedTargetProfileCount);
+constexpr size_t kMinEncodedCallerSize = sizeof(size_t) + sizeof(uint64_t);
 using EncodedSHA1 = std::array<uint32_t, SHA1::kQNumWords>;
 static_assert(sizeof(EncodedSHA1) == SHA1::kStrLen / 2);
 
@@ -358,6 +359,15 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
     writeTargetProfiles(writer, prologue.targetProfiles);
   }
 
+  writer.writeValue(record.callers.size());
+  for (auto const& caller : record.callers) {
+    auto const key = serializeContProfFuncKey(caller.funcKey);
+    if (!key) return std::nullopt;
+    writer.writeValue(key->size());
+    writer.writeBytes(key->data(), key->size());
+    writer.writeValue(caller.count);
+  }
+
   return std::move(writer).takeBytes();
 }
 
@@ -532,6 +542,28 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       return std::nullopt;
     }
     record.prologues.push_back(std::move(prologue));
+  }
+
+  size_t callerCount{};
+  if (!reader.readValue(callerCount) ||
+      callerCount > reader.remaining() / kMinEncodedCallerSize) {
+    return std::nullopt;
+  }
+  record.callers.reserve(callerCount);
+  for (size_t i = 0; i < callerCount; ++i) {
+    size_t keySize{};
+    if (!reader.readValue(keySize) || keySize == 0 ||
+        keySize > reader.remaining()) {
+      return std::nullopt;
+    }
+    std::vector<uint8_t> keyBytes(keySize);
+    if (!reader.readBytes(keyBytes.data(), keyBytes.size())) return std::nullopt;
+    auto key = deserializeContProfFuncKey(
+      folly::ByteRange{keyBytes.data(), keyBytes.size()}
+    );
+    uint64_t count{};
+    if (!key || !reader.readValue(count)) return std::nullopt;
+    record.callers.push_back({std::move(*key), count});
   }
 
   if (reader.remaining() != 0 || !isValidContProfProfileRecord(record)) {

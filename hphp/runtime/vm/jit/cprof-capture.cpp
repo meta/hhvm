@@ -20,6 +20,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <optional>
 #include <tuple>
@@ -508,6 +509,7 @@ snapshotContProfProfileRecord(
     func.numNonVariadicParams() + 1,
     static_cast<uint32_t>(func.numPrologues() - 1)
   );
+  std::vector<TransID> callerTransIds;
   std::vector<TransID> prologueTransIds;
   for (uint32_t numArgs = 0; numArgs <= maxArgs; ++numArgs) {
     auto const transId = profData.proflogueTransId(&func, numArgs);
@@ -520,6 +522,35 @@ snapshotContProfProfileRecord(
       numArgs, static_cast<uint64_t>(count), prologue->asmSize()
     });
     if (prologueSourceTransIds) prologueTransIds.push_back(transId);
+
+    auto lock = prologue->lockCallerList();
+    auto const& callers = prologue->profCallers();
+    callerTransIds.insert(callerTransIds.end(), callers.begin(), callers.end());
+    for (auto const call : prologue->mainCallers()) {
+      callerTransIds.push_back(profData.jmpTransID(call));
+    }
+  }
+
+  std::map<ContProfFuncKey, uint64_t> callerCounts;
+  for (auto const transId : callerTransIds) {
+    if (transId == kInvalidTransID) continue;
+    auto const callerRecord = profData.transRec(transId);
+    if (!callerRecord || !callerRecord->isProfile()) continue;
+    auto const funcId = callerRecord->funcId();
+    if (!Func::isFuncIdValid(funcId)) continue;
+    auto const caller = Func::fromFuncId(funcId);
+    if (caller != callerRecord->func()) continue;
+    auto key = makeContProfFuncKey(*caller);
+    if (!key) continue;
+    auto const count = profData.transCounter(transId);
+    if (count <= 0) continue;
+    auto& total = callerCounts[std::move(*key)];
+    total += std::min(
+      static_cast<uint64_t>(count), std::numeric_limits<uint64_t>::max() - total
+    );
+  }
+  for (auto const& [key, count] : callerCounts) {
+    result.callers.push_back({key, count});
   }
 
   auto const capturedAtMs =
