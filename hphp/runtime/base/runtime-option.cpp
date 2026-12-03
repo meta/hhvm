@@ -702,34 +702,6 @@ const std::string& RuntimeOption::GetServerPrimaryIPv6() {
    return serverPrimaryIPv6;
 }
 
-static inline std::string regionSelectorDefault() {
-  return "tracelet";
-}
-
-static inline bool pgoDefault() {
-#ifdef HHVM_NO_DEFAULT_PGO
-  return false;
-#else
-  return true;
-#endif
-}
-
-static inline uint64_t pgoThresholdDefault() {
-  return debug ? 2 : 2000;
-}
-
-static inline bool hugePagesSoundNice() {
-  return Cfg::Server::Mode;
-}
-
-static inline uint32_t hotTextHugePagesDefault() {
-  if (!hugePagesSoundNice()) return 0;
-  return ARCH_MATCH(
-    [](arch::X64) { return 8; },
-    [](arch::ARM) { return 12; }
-  );
-}
-
 namespace {
 
 PropReordering reorderPropsDefault() {
