@@ -13,7 +13,6 @@ path = "../../env.rs"
 [dependencies]
 ast_scope = { path = "../ast_scope" }
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
-decl_provider = { path = "../../../decl_provider" }
 global_state = { path = "../global_state" }
 hhbc = { path = "../../../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../../../utils/cargo/hhbc_string_utils" }

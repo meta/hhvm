@@ -12,7 +12,6 @@ use std::sync::Arc;
 use anyhow::Result;
 use clap::Args;
 use compile::Profile;
-use decl_provider::SelfProvider;
 use parking_lot::Mutex;
 use parser_core_types::source_text::SourceText;
 use rayon::prelude::*;
@@ -152,15 +151,9 @@ fn build_ir<'a>(path: &'a Path, content: &[u8], opts: &'a Opts) -> Result<ir::Un
 
     env.hhvm.parser_options.allow_unstable_features = true;
 
-    let decl_provider = SelfProvider::wrap_existing_provider(
-        None,
-        env.to_decl_parser_options(),
-        source_text.clone(),
-    );
     let unit = compile::unit_from_text_with_opts(
         source_text,
         &env,
-        decl_provider,
         &mut profile,
         &elab::CodegenOpts {
             textual_remove_memoize: !opts.keep_memo,

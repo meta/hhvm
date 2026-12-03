@@ -97,7 +97,6 @@ fn desugar_and_replace_et_literals(flags: &EnvFlags, program: ast::Program, src:
 /// print the source code as if the user manually wrote the desugared
 /// syntax.
 pub fn desugar_and_print(filepath: RelativePath, flags: &EnvFlags) {
-    let type_directed = false;
     let mut opts = Options::default();
     opts.hhvm.parser_options.allow_unstable_features = true;
     let content = fs::read(filepath.path()).unwrap(); // consider: also show prefix?
@@ -114,7 +113,6 @@ pub fn desugar_and_print(filepath: RelativePath, flags: &EnvFlags) {
         ns,
         flags.is_systemlib,
         false, // for_debugger_eval
-        type_directed,
         &mut Profile::default(),
     ) {
         Err(ParseError(_, msg, _)) => panic!("Parsing failed: {}", msg),

@@ -36,12 +36,10 @@ pub fn parse_decls_for_typechecking(
     )
 }
 
-/// Parse decls for bytecode compilation.
-/// - Returns decls without reference to the source text to avoid the need to
-///   keep the source text in memory when caching decls.
-/// - Expects the keep_user_attributes option to be set as it is necessary for
-///   producing facts. (This means that you'll get decl_hash answers that differ
-///   from parse_decls).
+/// Parse decls for facts extraction, autoload indexing, and `ext_decl`.
+/// - Elaborates XHP namespaces for facts.
+/// - Expects `keep_user_attributes` to be set when producing facts.
+///   Keeping user attributes can affect decl hashes.
 pub fn parse_decls_for_bytecode(
     opts: &DeclParserOptions,
     filename: RelativePath,

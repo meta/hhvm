@@ -13,7 +13,6 @@ use std::time::Duration;
 use anyhow::ensure;
 use clap::Args;
 use clap::Parser;
-use decl_provider::SelfProvider;
 use hash::HashMap;
 use hhbc::SrcLoc;
 use itertools::Itertools;
@@ -409,18 +408,12 @@ fn compile_php_file<'a>(
     let source_text = SourceText::make(Arc::new(filepath.clone()), &content);
     let mut env = crate::compile::native_env(filepath, single_file_opts)
         .map_err(|err| VerifyError::CompileError(err.to_string()))?;
-    let decl_provider = SelfProvider::wrap_existing_provider(
-        None,
-        env.to_decl_parser_options(),
-        source_text.clone(),
-    );
-
     if for_ir {
         // This optimization should have no affect on program behavior.
         env.hhbc_flags.optimize_local_iterators = false;
     }
 
-    let unit = compile::unit_from_text(source_text, &env, decl_provider, profile)
+    let unit = compile::unit_from_text(source_text, &env, profile)
         .map_err(|err| VerifyError::CompileError(err.to_string()))?;
     Ok((env, unit))
 }

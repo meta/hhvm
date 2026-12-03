@@ -21,7 +21,6 @@ use anyhow::Result;
 use anyhow::anyhow;
 use bstr::ByteSlice;
 use bytecode_printer::Context;
-use decl_provider::DeclProvider;
 use env::emitter::Emitter;
 use error::Error;
 use error::ErrorKind;
@@ -33,7 +32,6 @@ use options::Hhvm;
 use options::Options;
 use options::ParserOptions;
 use oxidized::ast;
-use oxidized::decl_parser_options::DeclParserOptions;
 use oxidized::experimental_features::FeatureName;
 use oxidized::namespace_env::Env as NamespaceEnv;
 use oxidized::namespace_env::Mode;
@@ -100,24 +98,6 @@ impl NativeEnv {
                 ..self.hhvm.clone()
             },
             hhbc: self.hhbc_flags.clone(),
-            ..Default::default()
-        }
-    }
-
-    pub fn to_decl_parser_options(&self) -> DeclParserOptions {
-        let auto_namespace_map = self.hhvm.aliased_namespaces_cloned().collect();
-        // Keep in sync with RepoOptionsFlags::initDeclConfig() in runtime-option.cpp
-        let lang_flags = &self.hhvm.parser_options;
-        DeclParserOptions {
-            auto_namespace_map,
-            disable_xhp_element_mangling: lang_flags.disable_xhp_element_mangling,
-            interpret_soft_types_as_like_types: true,
-            enable_xhp_class_modifier: lang_flags.enable_xhp_class_modifier,
-            php5_compat_mode: true,
-            hhvm_compat_mode: true,
-            keep_user_attributes: true,
-            disallow_non_annotated_memoize: lang_flags.disallow_non_annotated_memoize,
-            treat_non_annotated_memoize_as_kbic: lang_flags.treat_non_annotated_memoize_as_kbic,
             ..Default::default()
         }
     }
@@ -188,10 +168,9 @@ pub fn from_text(
     writer: &mut dyn std::io::Write,
     source_text: SourceText<'_>,
     native_env: &NativeEnv,
-    decl_provider: Option<Arc<dyn DeclProvider>>,
     profile: &mut Profile,
 ) -> Result<()> {
-    let mut emitter = create_emitter(native_env, decl_provider);
+    let mut emitter = create_emitter(native_env);
     let mut unit = emit_unit_from_text(
         &mut emitter,
         &native_env.flags,
@@ -247,24 +226,22 @@ fn rewrite_and_emit<'p, 'd>(
 pub fn unit_from_text(
     source_text: SourceText<'_>,
     native_env: &NativeEnv,
-    decl_provider: Option<Arc<dyn DeclProvider>>,
     profile: &mut Profile,
 ) -> Result<Unit> {
     let opts = &elab::CodegenOpts {
         emit_checked_unsafe_cast: native_env.hhbc_flags.emit_checked_unsafe_cast,
         ..Default::default()
     };
-    unit_from_text_with_opts(source_text, native_env, decl_provider, profile, opts)
+    unit_from_text_with_opts(source_text, native_env, profile, opts)
 }
 
 pub fn unit_from_text_with_opts(
     source_text: SourceText<'_>,
     native_env: &NativeEnv,
-    decl_provider: Option<Arc<dyn DeclProvider>>,
     profile: &mut Profile,
     opts: &elab::CodegenOpts,
 ) -> Result<Unit> {
-    let mut emitter = create_emitter(native_env, decl_provider);
+    let mut emitter = create_emitter(native_env);
     emit_unit_from_text(&mut emitter, &native_env.flags, source_text, profile, opts)
 }
 
@@ -318,7 +295,6 @@ fn emit_unit_from_text(
     opts: &elab::CodegenOpts,
 ) -> Result<Unit> {
     profile.log_enabled = emitter.options().log_extern_compiler_perf();
-    let type_directed = emitter.decl_provider.is_some();
 
     let namespace_env = Arc::new(create_namespace_env(emitter));
     let path = source_text.file_path_rc();
@@ -330,7 +306,6 @@ fn emit_unit_from_text(
         Arc::clone(&namespace_env),
         flags.is_systemlib,
         emitter.for_debugger_eval,
-        type_directed,
         profile,
     );
 
@@ -394,20 +369,19 @@ fn emit_fatal(fatal_op: FatalOp, pos: Pos, msg: impl Into<String>) -> Result<Uni
     emit_unit::emit_fatal_unit(fatal_op, pos, msg)
 }
 
-fn create_emitter(native_env: &NativeEnv, decl_provider: Option<Arc<dyn DeclProvider>>) -> Emitter {
+fn create_emitter(native_env: &NativeEnv) -> Emitter {
     Emitter::new(
         NativeEnv::to_options(native_env),
         native_env.flags.is_systemlib,
         native_env.flags.for_debugger_eval,
-        decl_provider,
         native_env.filepath.clone(),
     )
 }
 
-fn create_parser_options(opts: &Options, type_directed: bool) -> ParserOptions {
+fn create_parser_options(opts: &Options) -> ParserOptions {
     ParserOptions {
         codegen: true,
-        no_parser_readonly_check: type_directed,
+        no_parser_readonly_check: false,
         ..opts.hhvm.parser_options.clone()
     }
 }
@@ -423,7 +397,6 @@ fn parse_file(
     namespace_env: Arc<NamespaceEnv>,
     is_systemlib: bool,
     for_debugger_eval: bool,
-    type_directed: bool,
     profile: &mut Profile,
 ) -> Result<(ast::Program, HashSet<FeatureName>), ParseError> {
     let aast_env = AastEnv {
@@ -432,7 +405,7 @@ fn parse_file(
         is_systemlib,
         for_debugger_eval,
         elaborate_namespaces,
-        parser_options: create_parser_options(opts, type_directed),
+        parser_options: create_parser_options(opts),
         ..AastEnv::default()
     };
 
@@ -515,10 +488,36 @@ pub fn expr_to_string_lossy(flags: &EnvFlags, expr: &ast::Expr) -> String {
         opts,
         flags.is_systemlib,
         flags.for_debugger_eval,
-        None,
         RelativePath::make(Prefix::Dummy, Default::default()),
     );
     let ctx = Context::new(&emitter);
 
     print_expr::expr_to_string_lossy(ctx, expr)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codegen_keeps_readonly_check_enabled() {
+        for no_parser_readonly_check in [false, true] {
+            let opts = Options {
+                hhvm: Hhvm {
+                    parser_options: ParserOptions {
+                        no_parser_readonly_check,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let parser_options = create_parser_options(&opts);
+            assert!(parser_options.codegen);
+            assert!(
+                !parser_options.no_parser_readonly_check,
+                "readonly checking must remain enabled during codegen"
+            );
+        }
+    }
 }

@@ -582,14 +582,8 @@ fn compile_from_text(env: &ffi::NativeEnv, source_text: &[u8]) -> Result<Vec<u8>
     );
 
     let mut output = Vec::new();
-    compile::from_text(
-        &mut output,
-        text,
-        &native_env,
-        None,
-        &mut Default::default(),
-    )
-    .map_err(|e| e.to_string())?;
+    compile::from_text(&mut output, text, &native_env, &mut Default::default())
+        .map_err(|e| e.to_string())?;
     Ok(output)
 }
 
@@ -653,7 +647,7 @@ fn compile_unit_from_text(
         source_text,
     );
 
-    compile::unit_from_text(text, &native_env, None, &mut Default::default())
+    compile::unit_from_text(text, &native_env, &mut Default::default())
         .map(|unit| Box::new(UnitWrapper(unit)))
         .map_err(|e| e.to_string())
 }

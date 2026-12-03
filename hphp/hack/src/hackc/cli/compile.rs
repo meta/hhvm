@@ -17,8 +17,6 @@ use clap::Parser;
 use compile::EnvFlags;
 use compile::NativeEnv;
 use compile::Profile;
-use decl_provider::DeclProvider;
-use decl_provider::SelfProvider;
 use hhvm_options::HhvmOptions;
 use multifile_rust as multifile;
 use options::HhbcFlags;
@@ -157,12 +155,7 @@ pub(crate) fn process_single_file(
     let source_text = SourceText::make(Arc::new(filepath.clone()), &content);
     let env = native_env(filepath, opts)?;
     let mut output = Vec::new();
-    let decl_provider = SelfProvider::wrap_existing_provider(
-        None,
-        env.to_decl_parser_options(),
-        source_text.clone(),
-    );
-    compile::from_text(&mut output, source_text, &env, decl_provider, profile)?;
+    compile::from_text(&mut output, source_text, &env, profile)?;
     if opts.verbosity >= 1 {
         eprintln!("{}: {:#?}", env.filepath.path().display(), profile);
     }
@@ -175,27 +168,19 @@ pub(crate) fn compile_from_text(hackc_opts: &mut crate::Opts, w: &mut impl Write
         let source_text = std::fs::read(&path)
             .with_context(|| format!("Unable to read file '{}'", path.display()))?;
         let env = hackc_opts.native_env(path)?;
-        let text = SourceText::make(Arc::new(env.filepath.clone()), &source_text);
-        let decl_provider =
-            SelfProvider::wrap_existing_provider(None, env.to_decl_parser_options(), text);
-        let hhas = compile_impl(env, source_text, decl_provider)?;
+        let hhas = compile_impl(env, source_text)?;
         w.write_all(&hhas)?;
     }
     Ok(())
 }
 
-fn compile_impl(
-    env: NativeEnv,
-    source_text: Vec<u8>,
-    decl_provider: Option<Arc<dyn DeclProvider>>,
-) -> Result<Vec<u8>> {
+fn compile_impl(env: NativeEnv, source_text: Vec<u8>) -> Result<Vec<u8>> {
     let text = SourceText::make(Arc::new(env.filepath.clone()), &source_text);
     let mut hhas = Vec::new();
     compile::from_text(
         &mut hhas,
         text,
         &env,
-        decl_provider,
         &mut Default::default(), // profile
     )?;
     Ok(hhas)

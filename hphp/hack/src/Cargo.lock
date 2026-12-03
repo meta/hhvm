@@ -724,7 +724,6 @@ dependencies = [
  "bstr",
  "bytecode_printer",
  "clap",
- "decl_provider",
  "elab",
  "emit_unit",
  "env",
@@ -1078,19 +1077,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "decl_provider"
-version = "0.0.0"
-dependencies = [
- "bincode",
- "direct_decl_parser",
- "hash",
- "oxidized",
- "parser_core_types",
- "sha1",
- "thiserror",
-]
-
-[[package]]
 name = "decl_provider_rust"
 version = "0.0.0"
 dependencies = [
@@ -1432,7 +1418,6 @@ version = "0.0.0"
 dependencies = [
  "ast_scope",
  "bitflags",
- "decl_provider",
  "global_state",
  "hhbc",
  "hhbc_string_utils",
@@ -1834,7 +1819,6 @@ dependencies = [
  "clap",
  "cmp",
  "compile",
- "decl_provider",
  "direct_decl_parser",
  "elab",
  "env_logger",

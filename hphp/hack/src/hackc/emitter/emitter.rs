@@ -8,11 +8,8 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::sync::Arc;
 
 use ast_scope::Scope;
-use decl_provider::DeclProvider;
-use decl_provider::MemoProvider;
 use global_state::GlobalState;
 use hhbc::AdataState;
 use hhbc::ClassName;
@@ -60,30 +57,19 @@ pub struct Emitter {
 
     /// State is also frozen and set after closure conversion
     pub global_state_: Option<GlobalState>,
-
-    /// Controls whether we call the decl provider for testing purposes.
-    /// Some(provider) => use the given DeclProvider, which may return NotFound.
-    /// None => do not look up any decls. For now this is the same as as a
-    /// DeclProvider that always returns NotFound, but this behavior may later
-    /// diverge from None provider behavior.
-    pub decl_provider: Option<Arc<dyn DeclProvider>>,
 }
 
 impl Emitter {
-    #[allow(clippy::arc_with_non_send_sync)]
     pub fn new(
         opts: Options,
         systemlib: bool,
         for_debugger_eval: bool,
-        decl_provider: Option<Arc<dyn DeclProvider>>,
         filepath: RelativePath,
     ) -> Emitter {
         Emitter {
             opts,
             systemlib,
             for_debugger_eval,
-            decl_provider: decl_provider
-                .map(|p| Arc::new(MemoProvider::new(p)) as Arc<dyn DeclProvider>),
 
             label_gen: LabelGen::new(),
             local_gen: LocalGen::new(),

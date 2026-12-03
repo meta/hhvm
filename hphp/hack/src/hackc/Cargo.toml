@@ -22,7 +22,6 @@ bytecode_printer = { path = "bytecode_printer" }
 clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 cmp = { path = "utils/cmp" }
 compile = { path = "compile/cargo/compile" }
-decl_provider = { path = "decl_provider" }
 direct_decl_parser = { path = "../parser/api/cargo/direct_decl_parser" }
 elab = { path = "../elab" }
 env_logger = { version = "0.11.11", features = ["color"] }
