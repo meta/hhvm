@@ -29,7 +29,6 @@
 #include "hphp/runtime/base/zend-printf.h"
 #include "hphp/util/conv-10.h"
 
-#include <usdt/usdt_upstream.h>
 #include <usdt/usdt.h>
 
 #include <stdio.h>

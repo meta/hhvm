@@ -22,7 +22,6 @@
 #include <limits>
 #include <algorithm>
 
-#include <usdt/usdt_upstream.h>
 #include <fmt/format.h>
 #include <usdt/usdt.h>
 
