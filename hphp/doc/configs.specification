@@ -639,7 +639,7 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   batch may complete inline. Disabled keeps every read on the external-event
   path without prefetching a message batch.
 
-- std::string Eval.InterpTailCallDispatch = "false", UNKNOWN, private|postprocess
+- std::string Eval.InterpTailCallDispatch = "true", UNKNOWN, private|postprocess
 
   Selects the bytecode interpreter when the compiler supports guaranteed tail
   calls (Clang's [[clang::musttail]] or GCC 15's [[gnu::musttail]]):
