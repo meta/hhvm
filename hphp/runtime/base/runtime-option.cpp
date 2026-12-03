@@ -730,11 +730,21 @@ static inline uint32_t hotTextHugePagesDefault() {
   );
 }
 
-static inline std::string reorderPropsDefault() {
+namespace {
+
+PropReordering reorderPropsDefault() {
   if (isJitDeserializing()) {
-    return "countedness-hotness";
+    return PropReordering::CountednessHotness;
   }
-  return debug ? "alphabetical" : "countedness";
+  return debug ? PropReordering::Alphabetical : PropReordering::Countedness;
+}
+
+PropReordering s_propReordering = reorderPropsDefault();
+
+}
+
+PropReordering getPropReordering() {
+  return s_propReordering;
 }
 
 Optional<std::filesystem::path> RuntimeOption::GetHomePath(
@@ -1421,6 +1431,9 @@ void RuntimeOption::Load(
 
     Config::Bind(EvalSBSerdesFile, ini, config,
                  "Eval.SBSerdesFile", EvalSBSerdesFile);
+
+    // Keep the property layout policy even if serdes is subsequently disabled.
+    s_propReordering = reorderPropsDefault();
 
 #define F(type, name, defaultVal) \
     Config::Bind(Eval ## name, ini, config, "Eval."#name, defaultVal);

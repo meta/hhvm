@@ -3172,41 +3172,33 @@ void Class::sortOwnProps(const PropMap::Builder& curPropMap,
   }
   // We don't change the order of the properties for closures.
   if (c_Closure::initialized() && parent() != c_Closure::classof()) {
-    if (RuntimeOption::EvalReorderProps == "hotness") {
-      /* Sort the properties in decreasing order of their profile counts,
-       * according to the serialized JIT profile data.  In case of ties, we
-       * preserve the logical order among the properties.  Note that, in the
-       * absence of profile data (e.g. if jumpstart failed to deserialize the
-       * JIT profile data), then the physical layout of the properties in memory
-       * will match their logical order. */
-      sortByKey(order, [&](uint32_t index) {
-        auto const& prop = curPropMap[index];
-        int64_t count = PropertyProfile::getCount(prop.cls->name(), prop.name);
-        return std::make_tuple(-count, index);
-      });
-    } else if (RuntimeOption::EvalReorderProps == "alphabetical") {
-      std::sort(order.begin(), order.end(),
-                [&] (uint32_t a, uint32_t b) {
-                  auto const& propa = curPropMap[a];
-                  auto const& propb = curPropMap[b];
-                  return strcmp(propa.name->data(), propb.name->data()) < 0;
-                });
-    } else if (RuntimeOption::EvalReorderProps == "countedness") {
-      // Countable properties come earlier. Break ties by logical order.
-      sortByKey(order, [&](uint32_t index) {
-        auto const& prop = curPropMap[index];
-        int64_t countable = jit::irgen::propertyMayBeCountable(prop);
-        return std::make_tuple(-countable, index);
-      });
-    } else if (RuntimeOption::EvalReorderProps == "countedness-hotness") {
-      // Countable properties come earlier. Break ties by profile counts
-      // (assuming that we have them from jumpstart), then by logical order.
-      sortByKey(order, [&](uint32_t index) {
-        auto const& prop = curPropMap[index];
-        int64_t count = PropertyProfile::getCount(prop.cls->name(), prop.name);
-        int64_t countable = jit::irgen::propertyMayBeCountable(prop);
-        return std::make_tuple(-countable, -count, index);
-      });
+    switch (getPropReordering()) {
+      case PropReordering::Alphabetical:
+        std::sort(order.begin(), order.end(),
+                  [&] (uint32_t a, uint32_t b) {
+                    auto const& propa = curPropMap[a];
+                    auto const& propb = curPropMap[b];
+                    return strcmp(propa.name->data(), propb.name->data()) < 0;
+                  });
+        break;
+      case PropReordering::Countedness:
+        // Countable properties come earlier. Break ties by logical order.
+        sortByKey(order, [&](uint32_t index) {
+          auto const& prop = curPropMap[index];
+          int64_t countable = jit::irgen::propertyMayBeCountable(prop);
+          return std::make_tuple(-countable, index);
+        });
+        break;
+      case PropReordering::CountednessHotness:
+        // Countable properties come earlier. Break ties by profile counts
+        // (assuming that we have them from jumpstart), then by logical order.
+        sortByKey(order, [&](uint32_t index) {
+          auto const& prop = curPropMap[index];
+          int64_t count = PropertyProfile::getCount(prop.cls->name(), prop.name);
+          int64_t countable = jit::irgen::propertyMayBeCountable(prop);
+          return std::make_tuple(-countable, -count, index);
+        });
+        break;
     }
   }
   assertx(slotIndex.size() == past);

@@ -61,6 +61,14 @@ struct IniSettingMap;
 
 using StringToIntMap = std::unordered_map<std::string, int>;
 
+enum class PropReordering {
+  Alphabetical,
+  Countedness,
+  CountednessHotness,
+};
+
+PropReordering getPropReordering();
+
 enum class JitSerdesMode {
   // NB: if changing the encoding here, make sure to update isJitSerializing()
   // and isJitDeserializing() as needed.
@@ -371,7 +379,6 @@ struct RuntimeOption {
 
 #define EVALFLAGS()                                                     \
   /* F(type, name, defaultVal) */                                       \
-  F(string, ReorderProps,              reorderPropsDefault())           \
   /*                                                                    \
    * Map from coeffect name to enforcement level                        \
    * e.g. {'pure' => 2, 'rx' => 1}                                      \
@@ -380,8 +387,6 @@ struct RuntimeOption {
   /* */
 
 private:
-  using string = std::string;
-
   // Custom settings. This should be accessed via the GetServerCustomSetting
   // APIs.
   static std::map<std::string, std::string> CustomSettings;
