@@ -1,0 +1,58 @@
+error: Typing[4110] Invalid return type [1]
+-> Expected `shape('x' => int, 'y' => string)` [2]
+-> But got `dynamic` [1]
+
+like_spread_bad.php:8:10
+ 5 | function spread_retains_dynamic(
+ 6 |   ~shape('x' => int) $s,
+ 7 | ): shape('x' => int, 'y' => string) {
+   |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+ 8 |   return shape(...$s, 'y' => 'value');
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+ 9 | }
+10 | 
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `string` [2]
+-> But got `int` [3]
+
+like_spread_bad.php:14:10
+10 | 
+11 | function spread_retains_field_type(
+12 |   ~shape('x' => int) $s,
+   |                 ^^^ [3]
+13 | ): ~shape('x' => string, 'y' => string) {
+   |                  ^^^^^^ [2]
+14 |   return shape(...$s, 'y' => 'value');
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+15 | }
+16 | 
+
+error: Typing[4138] Invalid return type [1]
+-> This shape type allows unknown fields, and so it may contain fields other than those explicitly declared in its declaration. [1]
+-> It is incompatible with a shape that does not allow unknown fields. [2]
+
+like_spread_bad.php:21:10
+18 | function dynamic_spread_keeps_open_row(
+19 |   dynamic $s,
+20 | ): shape('x' => int, 'y' => string) {
+   |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+21 |   return shape(...$s, 'x' => 1, 'y' => 'value');
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+22 | }
+23 | 
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `dynamic` [2]
+-> Type `shape('x' => ~(int | NonSdtShapeField), dynamic...)` is not a subtype of `dynamic` under dynamic-aware subtyping [1]
+
+like_spread_bad.php:28:10
+25 | class NonSdtShapeField {}
+26 | 
+27 | function spread_may_retain_non_sdt_field(~shape('x' => int) $s): dynamic {
+   |                                                                  ^^^^^^^ [2]
+28 |   return shape('x' => new NonSdtShapeField(), ...$s);
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+29 | }
+
+4 errors found

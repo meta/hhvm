@@ -5092,8 +5092,47 @@ end = struct
             in
             elems @ [trailing]
         in
-        let (env, _, result_ty) =
-          Typing_shape_normalize.splat ~on_error:None ~reason:r type_elems env
+        let (env, result_ty) =
+          let splat env elems =
+            let (env, _, ty) =
+              Typing_shape_normalize.splat ~on_error:None ~reason:r elems env
+            in
+            (env, ty)
+          in
+          (* A like operand makes the whole result like when the merge can
+             safely return dynamic. Merge the static rows separately so the
+             dynamic alternative cannot widen their fields. *)
+          let ((static_env, has_like_splat), static_elems) =
+            List.map_env
+              (env, false)
+              type_elems
+              ~f:(fun (env, has_like_splat) ty ->
+                let (env, ty_opt) =
+                  Typing_dynamic_utils.try_strip_dynamic
+                    ~do_not_solve_likes:true
+                    env
+                    ty
+                in
+                match ty_opt with
+                | Some static_ty when not (Typing_defs.is_nothing static_ty) ->
+                  ((env, true), static_ty)
+                | _ -> ((env, has_like_splat), ty))
+          in
+          (* Every value copied into the dynamic result must support dynamic.
+             Checking the original rows covers values that can survive at
+             runtime even if the static merge overwrites them. *)
+          if
+            has_like_splat
+            && List.for_all type_elems ~f:(fun ty ->
+                   SubType.is_dynamic_aware_sub_type env ty (MakeType.dynamic r))
+          then
+            let (static_env, ty) = splat static_env static_elems in
+            if Typing_utils.is_nothing static_env ty then
+              splat env type_elems
+            else
+              (static_env, MakeType.locl_like r ty)
+          else
+            splat env type_elems
         in
         (* Validate the literal field keys, which the fold above skipped. The
            non-splat branch below does the same; without this, key errors (e.g.
