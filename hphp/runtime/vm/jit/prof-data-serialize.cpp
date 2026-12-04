@@ -268,7 +268,9 @@ void write_units_preload(ProfDataSerializer& ser) {
     always_assert(func);
     add_unit(func->unit());
   });
+  auto const profiledUnits = safe_cast<uint32_t>(units.size());
   for (auto const u : loadedUnitsRepoAuth()) add_unit(u);
+  write_raw(ser, profiledUnits);
   write_container(ser, units, write_unit_preload);
 }
 
@@ -2363,6 +2365,7 @@ std::string deserializeProfData(const std::string& filename,
       return "";
     }
 
+    read_raw<uint32_t>(ser); // Number of profiled units.
     auto preloader = read_units_preload(ser, "");
     SCOPE_EXIT {
       // Ensure the preloading work is finished properly before we proceed, even
