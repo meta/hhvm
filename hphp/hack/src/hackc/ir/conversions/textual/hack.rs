@@ -191,6 +191,8 @@ pub(crate) enum Hhbc {
     IsTypeStructC,
     #[decl(fn hhbc_is_type_vec(*HackMixed) -> *HackMixed)]
     IsTypeVec,
+    #[decl(fn hhbc_is_unset_l(local: **HackMixed) -> *HackBool)]
+    IsUnsetL,
     #[decl(fn hhbc_iter_base(*HackMixed) -> *HackMixed)]
     IterBase,
     #[decl(fn hhbc_iter_free(it: *Iterator) -> void)]

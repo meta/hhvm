@@ -658,6 +658,13 @@ fn write_instr(state: &mut FuncState<'_, '_, '_>, iid: InstrId) -> Result {
             | Hhbc::CUGetL(lid, _)
             | Hhbc::ConsumeL(lid, _),
         ) => write_load_var(state, iid, lid)?,
+        Instr::Hhbc(Hhbc::IsUnsetL(lid, _)) => {
+            let result = state.call_builtin(
+                hack::Builtin::Hhbc(hack::Hhbc::IsUnsetL),
+                [Expr::deref(lid)],
+            )?;
+            state.set_iid(iid, result);
+        }
         Instr::Hhbc(Hhbc::CGetS([field, class], _, _)) => {
             let class_id = lookup_constant_string(state.func, class).map(ClassName::from_bytes);
             let field_str = lookup_constant_string(state.func, field);
