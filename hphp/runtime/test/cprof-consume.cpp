@@ -1799,6 +1799,18 @@ void optimizeStartupFunctions(int numWorkers,
   auto const attempts = counter("jit.cprof.startup.optimize_attempts");
   ASSERT_TRUE(contProfStartupActive());
   consumeContProfAtStartup();
+  for (auto const key : {
+    "jit.cprof_startup.time",
+    "jit.cprof_read.time",
+    "jit.cprof_resolve.time",
+    "jit.cprof_load_units.time",
+    "jit.cprof_merge_units.time",
+    "jit.cprof_prepare.time",
+    "jit.cprof_install.time",
+    "jit.cprof_optimize.time",
+  }) {
+    EXPECT_TRUE(ServiceData::exportCounterByKey(key).has_value()) << key;
+  }
   auto const published = 5;
   EXPECT_EQ(errors, counter("jit.cprof.startup.errors"));
   EXPECT_EQ(captures, counter("jit.cprof.capture.opportunities"));

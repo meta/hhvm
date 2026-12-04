@@ -295,7 +295,7 @@ LoadedUnits loadStartupUnits(
   auto const threads = Cfg::Jit::MaxUnitLoaderThreads;
   std::vector<Unit*> units(paths.size());
   {
-    BootStats::Block timer{"cont_prof_load_units", Cfg::Server::Mode, true};
+    BootStats::Block timer{"cprof_load_units", Cfg::Server::Mode, true};
     UnitPreloader preloader{threads};
     size_t index{};
     for (auto const& path : paths) {
@@ -311,7 +311,7 @@ LoadedUnits loadStartupUnits(
 
   // Merge all units before resolving functions so class lookups are available.
   {
-    BootStats::Block timer{"cont_prof_merge_units", Cfg::Server::Mode, true};
+    BootStats::Block timer{"cprof_merge_units", Cfg::Server::Mode, true};
     mergeUnits(units, threads);
   }
   size_t index{};
@@ -679,10 +679,10 @@ ContProfStartupCandidates prepareContProfStartupCandidates(
     return prepareContProfStartupCandidates(records, {}, maxFunctions);
   }
   auto const loaded = [&] {
-    BootStats::Block timer{"cont_prof_resolve", Cfg::Server::Mode, true};
+    BootStats::Block timer{"cprof_resolve", Cfg::Server::Mode, true};
     return loadStartupUnits(records, unitPaths);
   }();
-  BootStats::Block timer{"cont_prof_prepare", Cfg::Server::Mode, true};
+  BootStats::Block timer{"cprof_prepare", Cfg::Server::Mode, true};
   auto result = prepareContProfStartupCandidates(
     records, loaded.units, maxFunctions
   );
@@ -839,7 +839,7 @@ void consumeContProfAtStartup() noexcept {
   s_startupAttempts->increment();
 
   try {
-    BootStats::Block timer{"cont_prof_startup", Cfg::Server::Mode, true};
+    BootStats::Block timer{"cprof_startup", Cfg::Server::Mode, true};
     VMWorker([&] {
       ProfileNonVMThread nonVM;
       HphpSession session{Treadmill::SessionKind::TranslateWorker};
@@ -849,7 +849,7 @@ void consumeContProfAtStartup() noexcept {
       SCOPE_SUCCESS { replay.complete(); };
 
       auto const input = [&] {
-        BootStats::Block timer{"cont_prof_read", Cfg::Server::Mode, true};
+        BootStats::Block timer{"cprof_read", Cfg::Server::Mode, true};
         return readContProfCheckpointDirectory(
           Cfg::Jit::ContProfCheckpointDirectory
         );
@@ -873,7 +873,7 @@ void consumeContProfAtStartup() noexcept {
 
       // Make every imported callee's profiles available before compiling callers.
       auto const installed = [&] {
-        BootStats::Block timer{"cont_prof_install", Cfg::Server::Mode, true};
+        BootStats::Block timer{"cprof_install", Cfg::Server::Mode, true};
         return installContProfStartupCandidates(
           *profData, prepared.candidates, input->records
         );
@@ -881,7 +881,7 @@ void consumeContProfAtStartup() noexcept {
 
       auto const published = [&] {
         BootStats::Block timer{
-          "cont_prof_optimize", Cfg::Server::Mode, true
+          "cprof_optimize", Cfg::Server::Mode, true
         };
         return optimizeCandidates(*profData, installed);
       }();
