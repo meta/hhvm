@@ -458,7 +458,7 @@ struct UnitIndex final {
   Map modules;
 };
 
-// Given the result of running `hackc::decls_to_symbols()`, create a
+// Given the result of running `hackc::parse_symbols()`, create a
 // `Package::IndexMeta` containing the toplevel symbol names.
 Package::IndexMeta summary_of_symbols(const hackc::FileSymbols&);
 

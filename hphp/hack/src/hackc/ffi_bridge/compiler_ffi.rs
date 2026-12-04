@@ -420,8 +420,12 @@ mod ffi {
         /// Return true if this type (class or alias) is in the given Decls.
         fn type_exists(decls: &DeclsHolder, symbol: &str) -> bool;
 
-        /// Extract toplevel symbols from Decls
-        fn decls_to_symbols(decls: &DeclsHolder) -> FileSymbols;
+        /// Parse top-level symbol names without transferring the declarations to C++.
+        fn parse_symbols(
+            config: &DeclParserConfig,
+            filename: &CxxString,
+            text: &[u8],
+        ) -> Result<FileSymbols>;
 
         /// Extract hackc::Facts encoded as a binary blob from Decls,
         /// including the source text SHA1 hash.
@@ -652,8 +656,13 @@ fn compile_unit_from_text(
         .map_err(|e| e.to_string())
 }
 
-fn decls_to_symbols(holder: &DeclsHolder) -> ffi::FileSymbols {
-    facts::Facts::from_decls(&holder.parsed_file).into()
+fn parse_symbols(
+    config: &ffi::DeclParserConfig,
+    filename: &CxxString,
+    text: &[u8],
+) -> Result<ffi::FileSymbols, DeclsError> {
+    let decls = parse_decls(config, filename, text)?;
+    Ok(facts::Facts::from_decls(&decls.parsed_file).into())
 }
 
 fn decls_to_facts_binary(decls: &DeclsHolder, sha1sum: &CxxString) -> Result<Vec<u8>> {

@@ -1220,9 +1220,9 @@ Variadic<std::string> IndexJob::run(
   hackc::DeclParserConfig decl_config;
   repoOptions.initDeclConfig(decl_config);
   std::string declError;
-  auto const decls = [&] () -> Optional<rust::Box<hackc::DeclsHolder>> {
+  auto const symbols = [&] () -> Optional<hackc::FileSymbols> {
     try {
-      return hackc::parse_decls(
+      return hackc::parse_symbols(
         decl_config,
         fileName,
         {(const uint8_t*)content.data(), content.size()}
@@ -1232,10 +1232,9 @@ Variadic<std::string> IndexJob::run(
       return std::nullopt;
     }
   }();
-  if (!decls) return bail(declError.c_str());
+  if (!symbols) return bail(declError.c_str());
 
-  auto const symbols = hackc::decls_to_symbols(**decls);
-  s_indexMetas.emplace_back(summary_of_symbols(symbols));
+  s_indexMetas.emplace_back(summary_of_symbols(*symbols));
   return {};
 }
 
