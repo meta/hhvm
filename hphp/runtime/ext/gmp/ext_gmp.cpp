@@ -1035,7 +1035,7 @@ static Variant HHVM_FUNCTION(gmp_root,
   }
 
   mpz_init(gmpReturn);
-  mpz_root(gmpReturn, gmpData, (uint32_t)root);
+  mpz_root(gmpReturn, gmpData, static_cast<unsigned long>(root));
 
   Variant ret = mpzToGMPObject(gmpReturn);
 
@@ -1068,7 +1068,7 @@ static Variant HHVM_FUNCTION(gmp_rootrem,
   mpz_init(gmpReturn0);
   mpz_init(gmpReturn1);
 
-  mpz_rootrem(gmpReturn0, gmpReturn1, gmpData, (uint32_t)root);
+  mpz_rootrem(gmpReturn0, gmpReturn1, gmpData, static_cast<unsigned long>(root));
 
   VecInit returnArray(2);
   returnArray.append(mpzToGMPObject(gmpReturn0));
