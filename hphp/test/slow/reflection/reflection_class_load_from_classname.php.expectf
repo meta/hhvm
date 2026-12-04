@@ -1,0 +1,19 @@
+C
+C
+C
+C
+I (interface)
+T (trait)
+E (enum)
+
+Fatal error: Uncaught exception 'InvalidArgumentException' with message 'Failed to load class from string NoSuchClass for classname_to_class.' in %s:%d
+Stack trace:
+#0 %s(%d): ReflectionClass::loadFromClassname()
+#1 (): main_reflection_class_load_from_classname()
+#2 {main}
+
+Next exception 'ReflectionException' with message 'Class NoSuchClass does not exist' in %s:%d
+Stack trace:
+#0 %s(%d): ReflectionClass::loadFromClassname()
+#1 (): main_reflection_class_load_from_classname()
+#2 {main}

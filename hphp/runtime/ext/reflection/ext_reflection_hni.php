@@ -1162,6 +1162,24 @@ class ReflectionClass implements Reflector {
   <<__Native("NoRecording")>>
   private function __maybeNoticeNonClassArg(string $name)[]: void;
 
+  public static function loadFromClassname(
+    class_or_classname<mixed> $class_or_classname,
+  )[]: ReflectionClass {
+    if (HH\is_class($class_or_classname)) {
+      return new ReflectionClass($class_or_classname);
+    }
+    try {
+      $class = HH\classname_to_class($class_or_classname);
+    } catch (InvalidArgumentException $e) {
+      throw new ReflectionException(
+        "Class $class_or_classname does not exist",
+        0,
+        $e,
+      );
+    }
+    return new ReflectionClass($class);
+  }
+
   /**
    * ( excerpt from http://php.net/manual/en/reflectionclass.tostring.php )
    *
