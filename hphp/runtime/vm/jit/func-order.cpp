@@ -39,6 +39,7 @@
 #include <folly/container/F14Map.h>
 #include <tbb/concurrent_hash_map.h>
 
+#include <cinttypes>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -112,152 +113,138 @@ uint32_t getFuncSize(FuncId funcId) {
   return s_funcSizes.find(acc, funcId.toInt()) ? acc->second : 1; // avoid div by 0
 }
 
-hfsort::TargetGraph
-createCallGraphFromProfCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
+struct CallGraphBuilder {
+  size_t addFunction(const FunctionProfile& profile) {
+    incoming.push_back(0);
+    return graph.addTarget(profile.size, profile.samples);
+  }
+
+  void addCall(size_t caller, size_t callee, uint64_t count) {
+    always_assert(caller < graph.targets.size() && callee < graph.targets.size());
+    if (!count) return;
+    graph.incArcWeight(caller, callee, count);
+    incoming[callee] += count;
+  }
+
+  hfsort::TargetGraph finish() {
+    for (size_t i = 0; i < incoming.size(); ++i) {
+      graph.setSamples(i, std::max(graph.getSamples(i), incoming[i]));
+    }
+    graph.normalizeArcWeights();
+    return std::move(graph);
+  }
+
+private:
+  hfsort::TargetGraph graph;
+  std::vector<uint64_t> incoming;
+};
+
+hfsort::TargetGraph collectProfCode(std::vector<FuncId>& funcIds) {
   ProfData::Session pds;
-
-  using hfsort::TargetId;
-
-  hfsort::TargetGraph cg;
-  jit::hash_map<FuncId, TargetId> targetID;
   auto const pd = profData();
   assertx(pd);
 
-  // Create one node (aka target) for each function that was profiled.
+  CallGraphBuilder builder;
+  jit::hash_map<FuncId, size_t> indices;
   FTRACE(1, "createCallGraph\n");
-  pd->forEachProfilingFunc([&](auto const& func) {
+  pd->forEachProfilingFunc([&] (const Func* func) {
     always_assert(func);
     auto const fid = func->getFuncId();
-    auto const profile = profileFunction(*pd, func);
-    const auto targetId = cg.addTarget(profile.size, profile.samples);
-    targetID[fid] = targetId;
-    funcID[targetId] = fid;
+    auto const targetId = builder.addFunction(profileFunction(*pd, func));
+    indices[fid] = targetId;
+    funcIds.push_back(fid);
     FTRACE(1, "  - adding node FuncId = {} => TargetId = {}\n", fid, targetId);
   });
 
-  // Add arcs with weights
-
-  auto addCallerCount = [&] (TCA callAddr,
-                             TargetId calleeTargetId,
-                             TransID callerTransId,
-                             uint64_t& totalCalls) {
-    assertx(callerTransId != kInvalidTransID);
-    auto const callerFuncId = pd->transRec(callerTransId)->funcId();
+  auto const addCaller = [&] (TCA callAddr, size_t callee, TransID transId) {
+    assertx(transId != kInvalidTransID);
+    auto const callerFuncId = pd->transRec(transId)->funcId();
     if (!Func::isFuncIdValid(callerFuncId)) return;
-    auto const callerTargetId = targetID[callerFuncId];
-    auto const callCount = pd->transCounter(callerTransId);
-    // Don't create arcs with zero weight
-    if (callCount) {
-      cg.incArcWeight(callerTargetId, calleeTargetId, callCount);
-      totalCalls += callCount;
+    auto const caller = indices[callerFuncId];
+    auto const count = pd->transCounter(transId);
+    if (count) {
+      builder.addCall(caller, callee, count);
       FTRACE(1, "  - adding arc @ {} : {} => {} [weight = {}] \n",
-             callAddr, callerTargetId, calleeTargetId, callCount);
+             callAddr, caller, callee, count);
     }
   };
 
-  auto addCallersCount = [&] (TargetId calleeTargetId,
-                              const auto& callerAddrs,
-                              uint64_t& totalCalls) {
-    for (auto callAddr : callerAddrs) {
-      auto const callerTransId = pd->jmpTransID(callAddr);
-      if (callerTransId != kInvalidTransID) {
-        addCallerCount(callAddr, calleeTargetId, callerTransId, totalCalls);
-      }
-    }
-  };
-
-  jit::hash_map<TargetId, uint64_t> totalSampleCounts;
-  pd->forEachProfilingPrologue([&] (auto const& func, auto const _nargs, auto const& transId) {
+  pd->forEachProfilingPrologue([&] (const Func* func, auto, TransID transId) {
     always_assert(func);
-    auto const fid = func->getFuncId();
-    auto const calleeTargetId = targetID[fid];
-
-    uint64_t totalCalls = 0;
+    auto const callee = indices[func->getFuncId()];
     FTRACE(1, "  - processing ProfPrologue w/ transId = {}\n", transId);
-    const auto trec = pd->transRec(transId);
-    assertx(trec->kind() == TransKind::ProfPrologue);
-    {
-      auto lock = trec->lockCallerList();
-      for (auto const callerTransId : trec->profCallers()) {
-        addCallerCount(nullptr, calleeTargetId, callerTransId, totalCalls);
-      }
-      addCallersCount(calleeTargetId, trec->mainCallers(),  totalCalls);
+    auto const rec = pd->transRec(transId);
+    assertx(rec->kind() == TransKind::ProfPrologue);
+    auto lock = rec->lockCallerList();
+    for (auto const caller : rec->profCallers()) {
+      addCaller(nullptr, callee, caller);
     }
-    totalSampleCounts[calleeTargetId] += totalCalls;
+    for (auto const call : rec->mainCallers()) {
+      auto const caller = pd->jmpTransID(call);
+      if (caller != kInvalidTransID) addCaller(call, callee, caller);
+    }
   });
-
-  for (auto const& it : totalSampleCounts) {
-    auto samples = cg.getSamples(it.first);
-    cg.setSamples(it.first, std::max(it.second, samples));
-  }
-
-  cg.normalizeArcWeights();
-  return cg;
+  return builder.finish();
 }
 
-hfsort::TargetGraph
-createCallGraphFromOptCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID,
-                           const CallCounters& callCounters) {
-  using hfsort::TargetId;
-
-  hfsort::TargetGraph cg;
-  jit::hash_map<FuncId, TargetId> targetID;
-
-  auto getTargetID = [&] (FuncId fid) {
-    auto it = targetID.find(fid);
-    if (it != targetID.end()) return it->second;
-    auto const funcSize = getFuncSize(fid);
-    auto tid = cg.addTarget(funcSize);
-    targetID[fid] = tid;
-    funcID[tid] = fid;
-    return tid;
+hfsort::TargetGraph collectOptCode(const CallCounters& callCounters,
+                                  std::vector<FuncId>& funcIds) {
+  CallGraphBuilder builder;
+  jit::hash_map<FuncId, size_t> indices;
+  auto const index = [&] (FuncId fid) {
+    auto const [it, inserted] = indices.emplace(fid, funcIds.size());
+    if (inserted) {
+      builder.addFunction({getFuncSize(fid), 0});
+      funcIds.push_back(fid);
+    }
+    return it->second;
   };
-
-  // Set Arc weights, adding nodes to the call graph on demand.
   FTRACE(1, "createCallGraphFromOptCode:\n");
-  for (auto const& it : callCounters) {
-    FTRACE(1, "  - weight({} -> {}) = {}\n",
-           it.first.first, it.first.second, it.second);
-    auto const weight = it.second;
-    if (weight == 0) continue; // don't create arcs with zero weight
-    auto const callerFid = FuncId::fromInt(it.first.first);
-    auto const calleeFid = FuncId::fromInt(it.first.second);
-    auto const callerTid = getTargetID(callerFid);
-    auto const calleeTid = getTargetID(calleeFid);
-    cg.incArcWeight(callerTid, calleeTid, weight);
-    cg.addSamples(calleeTid, weight);
+  for (auto const& [pair, count] : callCounters) {
+    FTRACE(1, "  - weight({} -> {}) = {}\n", pair.first, pair.second, count);
+    if (!count) continue;
+    auto const caller = index(FuncId::fromInt(pair.first));
+    auto const callee = index(FuncId::fromInt(pair.second));
+    builder.addCall(caller, callee, count);
   }
-
-  cg.normalizeArcWeights();
-  return cg;
+  return builder.finish();
 }
 
-hfsort::TargetGraph
-createCallGraph(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
-  BootStats::Block timer("RTA_create_callgraph",
-                         Cfg::Server::Mode);
-
+hfsort::TargetGraph collectInput(std::vector<FuncId>& funcIds) {
   // If we have the call counters collected from optimized code use them to
   // build the call graph; otherwise, use the estimates based on profile code.
   auto const callCounters = mergeCallCounters();
-  return callCounters.empty()
-    ? createCallGraphFromProfCode(funcID)
-    : createCallGraphFromOptCode(funcID, callCounters);
+  if (!callCounters.empty()) {
+    return collectOptCode(callCounters, funcIds);
+  }
+  return collectProfCode(funcIds);
+}
+
+hfsort::TargetGraph createCallGraph(const std::vector<FunctionProfile>& functions,
+                                   const std::vector<CallEdge>& edges) {
+  CallGraphBuilder builder;
+  for (auto const& function : functions) {
+    builder.addFunction(function);
+  }
+  for (auto const& edge : edges) {
+    builder.addCall(edge.caller, edge.callee, edge.count);
+  }
+  return builder.finish();
 }
 
 void print(const char* fileName,
            const std::vector<hfsort::Cluster>& clusters,
-           jit::hash_map<hfsort::TargetId, FuncId>& target2FuncId) {
+           const std::vector<FuncId>& funcIds) {
   FILE* outfile = fopen(fileName, "wt");
   if (!outfile) return;
 
   for (auto const& cluster : clusters) {
     fprintf(outfile,
-            "-------- density = %.3lf (%u / %u) --------\n",
+            "-------- density = %.3lf (%" PRIu64 " / %u) --------\n",
             (double) cluster.samples / cluster.size,
             cluster.samples, cluster.size);
     for (auto const targetId : cluster.targets) {
-      auto funcId = target2FuncId[targetId];
+      auto funcId = funcIds[targetId];
       if (!Func::isFuncIdValid(funcId)) continue;
       fprintf(outfile, "%s\n", Func::fromFuncId(funcId)->fullName()->data());
     }
@@ -265,20 +252,19 @@ void print(const char* fileName,
   fclose(outfile);
 }
 
-OrderResult hfsortFuncs(
-    const hfsort::TargetGraph& cg,
-    jit::hash_map<hfsort::TargetId, FuncId>& target2FuncId) {
+OrderResult hfsortFuncs(const hfsort::TargetGraph& cg,
+                        const std::vector<FuncId>* funcIds) {
   OrderResult ret;
   ret.targetCounts.resize(cg.targets.size());
 
   const bool serverMode = Cfg::Server::Mode;
   for (auto const& arc: cg.arcs) ++ret.targetCounts[arc.dst];
 
-  if (Cfg::Jit::PGODumpCallGraph) {
+  if (funcIds && Cfg::Jit::PGODumpCallGraph) {
     Treadmill::Session ts(Treadmill::SessionKind::Retranslate);
     cg.printDot("/tmp/cg-pgo.dot",
                 [&](hfsort::TargetId targetId) -> const char* {
-                  const auto fid = target2FuncId[targetId];
+                  const auto fid = (*funcIds)[targetId];
                   if (!Func::isFuncIdValid(fid)) return "<invalid>";
                   const auto func = Func::fromFuncId(fid);
                   return func->fullName()->data();
@@ -299,10 +285,10 @@ OrderResult hfsortFuncs(
     Logger::Info("retranslateAll: finished clusterizing the functions");
   }
 
-  if (Cfg::Jit::PGODumpCallGraph) {
+  if (funcIds && Cfg::Jit::PGODumpCallGraph) {
     Treadmill::Session ts(Treadmill::SessionKind::Retranslate);
 
-    print("/tmp/hotfuncs-pgo.txt", clusters, target2FuncId);
+    print("/tmp/hotfuncs-pgo.txt", clusters, *funcIds);
     if (serverMode) {
       Logger::Info("retranslateAll: saved sorted list of hot functions at "
                    "/tmp/hotfuncs-pgo.txt");
@@ -355,18 +341,21 @@ const jit::hash_map<FuncId, uint32_t>& getTargetCounts() {
 }
 
 uint64_t compute() {
-  jit::hash_map<hfsort::TargetId, FuncId> target2FuncId;
-  auto const cg = createCallGraph(target2FuncId);
-  auto const ret = hfsortFuncs(cg, target2FuncId);
+  std::vector<FuncId> funcIds;
+  auto const cg = [&] {
+    BootStats::Block timer("RTA_create_callgraph", Cfg::Server::Mode);
+    return collectInput(funcIds);
+  }();
+  auto const ret = hfsortFuncs(cg, &funcIds);
   for (size_t i = 0; i < ret.targetCounts.size(); ++i) {
     if (ret.targetCounts[i]) {
-      s_funcTargetCounts[target2FuncId[i]] += ret.targetCounts[i];
+      s_funcTargetCounts[funcIds[i]] += ret.targetCounts[i];
     }
   }
   std::vector<FuncId> sorted;
   sorted.reserve(ret.order.size());
   for (auto const index : ret.order) {
-    auto const fid = target2FuncId[index];
+    auto const fid = funcIds[index];
     if (Func::isFuncIdValid(fid)) sorted.push_back(fid);
   }
   // Append any functions previously in s_funcOrder that are missing in the
@@ -396,6 +385,11 @@ FunctionProfile profileFunction(const ProfData& pd, const Func* func) {
   // NB: avoid division by 0
   result.samples = result.samples ? result.samples : 1;
   return result;
+}
+
+OrderResult compute(const std::vector<FunctionProfile>& functions,
+                    const std::vector<CallEdge>& edges) {
+  return hfsortFuncs(createCallGraph(functions, edges), nullptr);
 }
 
 void serialize(ProfDataSerializer& ser) {

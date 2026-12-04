@@ -27,6 +27,7 @@
 #include "hphp/tools/hfsort/hfutil.h"
 
 #include <assert.h>
+#include <cinttypes>
 #include <ctype.h>
 
 namespace HPHP { namespace hfsort {
@@ -136,7 +137,8 @@ static void print(CallGraph& cg, Group2BaseMap& f2b,
   HFTRACE(1, "============== page 0 ==============\n");
   for (auto& cluster : clusters) {
     if (!cluster.samples) continue;
-    HFTRACE(1, "------------ density = %.3lf (%u / %u) -----------\n",
+    HFTRACE(1,
+            "------------ density = %.3lf (%" PRIu64 " / %u) -----------\n",
             (double) cluster.samples / cluster.size,
             cluster.samples, cluster.size);
     for (auto const gid : cluster.targets) {

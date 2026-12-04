@@ -91,7 +91,7 @@ struct Cluster {
   double density() const;
 
   std::vector<TargetId> targets;
-  uint32_t samples;
+  uint64_t samples;
   uint32_t size;
   bool frozen; // not a candidate for merging
 };

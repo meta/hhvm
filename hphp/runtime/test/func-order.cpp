@@ -16,9 +16,12 @@
 
 #include "hphp/runtime/vm/jit/func-order.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -31,6 +34,7 @@
 #include "hphp/runtime/vm/named-entity.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
+#include "hphp/util/configs/jit.h"
 #include "hphp/util/sha1.h"
 
 namespace HPHP::jit {
@@ -171,6 +175,120 @@ TEST_F(FunctionProfileTest, Preserves32BitAccumulationAndZeroFloor) {
   EXPECT_EQ(15, nonzero.size);
   EXPECT_EQ(5, nonzero.samples);
 }
+
+struct FunctionOrderTest : testing::TestWithParam<bool> {
+  void SetUp() override {
+    oldHFSortPlus = std::exchange(Cfg::Jit::PGOHFSortPlus, GetParam());
+  }
+
+  void TearDown() override {
+    Cfg::Jit::PGOHFSortPlus = oldHFSortPlus;
+  }
+
+  bool oldHFSortPlus;
+};
+
+TEST_P(FunctionOrderTest, UsesCodeDensity) {
+  std::vector<FuncOrder::FunctionProfile> const functions{{2000, 80}, {10, 20}};
+  auto const result = FuncOrder::compute(functions, {});
+
+  // HFSortPlus leaves functions without call edges in input order.
+  auto const expected = GetParam() ? std::vector<size_t>{0, 1}
+                                   : std::vector<size_t>{1, 0};
+  EXPECT_EQ(expected, result.order);
+  EXPECT_EQ(50, result.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 0}), result.targetCounts);
+}
+
+TEST_P(FunctionOrderTest, PreservesWideIncomingCounts) {
+  constexpr uint32_t size = 1 << 20;
+  constexpr uint64_t count = uint64_t{1} << 32;
+  auto const result = FuncOrder::compute(
+    {{size, 1}, {size, 1}}, {{0, 1, count}}
+  );
+
+  // Classic HFSort cannot merge these functions: each fills a whole cluster.
+  if (!GetParam()) {
+    EXPECT_EQ((std::vector<size_t>{1, 0}), result.order);
+  }
+  EXPECT_EQ(count / 2, result.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 1}), result.targetCounts);
+}
+
+TEST_P(FunctionOrderTest, PreservesWideMergedCounts) {
+  constexpr uint32_t count = uint32_t{1} << 31;
+  auto const result = FuncOrder::compute(
+    {{1, count}, {1, count}, {1, 100}}, {{0, 1, count}}
+  );
+
+  if (!GetParam()) {
+    EXPECT_EQ((std::vector<size_t>{0, 1, 2}), result.order);
+  }
+  EXPECT_EQ((uint64_t{count} * 2 + 100) / 3, result.baseProfCount);
+}
+
+TEST_P(FunctionOrderTest, AggregatesRepeatedCalls) {
+  std::vector<FuncOrder::FunctionProfile> const functions{{100, 7}, {100, 2}};
+  auto const result = FuncOrder::compute(
+    functions, {{0, 1, 7}, {0, 1, 7}, {0, 1, 7}, {0, 1, 3}}
+  );
+
+  EXPECT_EQ(15, result.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 1}), result.targetCounts);
+  EXPECT_EQ(FuncOrder::compute(functions, {{0, 1, 24}}).order, result.order);
+}
+
+TEST_P(FunctionOrderTest, PreservesZeroSampleCallers) {
+  std::vector<FuncOrder::FunctionProfile> const functions{
+    {100, 0}, {10, 12}, {20, 0}
+  };
+  auto const result = FuncOrder::compute(functions, {{0, 1, 12}});
+
+  auto sorted = result.order;
+  std::sort(sorted.begin(), sorted.end());
+  EXPECT_EQ((std::vector<size_t>{0, 1, 2}), sorted);
+  ASSERT_EQ(3, result.order.size());
+  EXPECT_EQ(2, result.order.back());
+  if (!GetParam()) {
+    EXPECT_EQ((std::vector<size_t>{1, 0, 2}), result.order);
+  }
+  EXPECT_EQ(4, result.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 1, 0}), result.targetCounts);
+
+  auto const cold = FuncOrder::compute({{1, 0}, {1, 0}}, {});
+  EXPECT_EQ((std::vector<size_t>{0, 1}), cold.order);
+  EXPECT_EQ(0, cold.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 0}), cold.targetCounts);
+}
+
+TEST_P(FunctionOrderTest, KeepsNativeCachesUnchanged) {
+  auto const cachedOrder = FuncOrder::get();
+  auto const cachedCounts = FuncOrder::getTargetCounts();
+  std::vector<FuncOrder::FunctionProfile> const functions{{100, 10}, {100, 90}};
+  std::vector<FuncOrder::CallEdge> const edges{
+    {0, 1, 10}, {1, 0, 90}
+  };
+  auto const first = FuncOrder::compute(functions, edges);
+  auto const repeated = FuncOrder::compute(functions, edges);
+
+  EXPECT_EQ(first.order, repeated.order);
+  EXPECT_EQ(90, first.baseProfCount);
+  EXPECT_EQ(first.baseProfCount, repeated.baseProfCount);
+  EXPECT_EQ((std::vector<uint32_t>{1, 1}), first.targetCounts);
+  EXPECT_EQ(first.targetCounts, repeated.targetCounts);
+
+  auto const empty = FuncOrder::compute({}, {});
+  EXPECT_TRUE(empty.order.empty());
+  EXPECT_EQ(0, empty.baseProfCount);
+  EXPECT_TRUE(empty.targetCounts.empty());
+  EXPECT_EQ(cachedOrder, FuncOrder::get());
+  EXPECT_EQ(cachedCounts, FuncOrder::getTargetCounts());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  Algorithms, FunctionOrderTest, testing::Values(false, true)
+);
+
 
 } // namespace
 } // namespace HPHP::jit

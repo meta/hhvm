@@ -38,11 +38,26 @@ struct FunctionProfile {
   bool operator==(const FunctionProfile&) const = default;
 };
 
+struct CallEdge {
+  size_t caller;
+  size_t callee;
+  uint64_t count;
+};
+
 struct OrderResult {
   std::vector<size_t> order;
   uint64_t baseProfCount{0};
   std::vector<uint32_t> targetCounts;
 };
+
+/*
+ * Function indices identify nodes in edges, the returned order and targetCounts.
+ * Samples are a lower bound, raised to the total incoming call count if needed.
+ * Edge indices must be valid and sizes/counts must fit HFSort's existing limits.
+ * No live Funcs are required, and the cached native order/counts are not changed.
+ */
+OrderResult compute(const std::vector<FunctionProfile>&,
+                    const std::vector<CallEdge>&);
 
 /*
  * Sum profiling body sizes and nontrivial entry counts, with native profiling's

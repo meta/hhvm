@@ -199,8 +199,8 @@ std::vector<Cluster> clusterize(const TargetGraph& cg) {
       auto& func1 = cg.targets[f1];
       auto& func2 = cg.targets[f2];
       return
-        (uint64_t)func1.samples * func2.size >
-        (uint64_t)func2.samples * func1.size;
+        static_cast<unsigned __int128>(func1.samples) * func2.size >
+        static_cast<unsigned __int128>(func2.samples) * func1.size;
     }
   );
 

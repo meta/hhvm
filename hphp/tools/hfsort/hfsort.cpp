@@ -16,6 +16,7 @@
 
 #include "hphp/tools/hfsort/hfutil.h"
 
+#include <cinttypes>
 #include <ctype.h>
 #include <cxxabi.h>
 #include <stdio.h>
@@ -209,7 +210,7 @@ void print(CallGraph& cg, const char* filename,
   HFTRACE(1, "============== page 0 ==============\n");
   for (auto& cluster : clusters) {
     HFTRACE(1,
-            "-------- density = %.3lf (%u / %u) --------\n",
+            "-------- density = %.3lf (%" PRIu64 " / %u) --------\n",
             (double) cluster.samples / cluster.size,
             cluster.samples, cluster.size);
     for (auto fid : cluster.targets) {
