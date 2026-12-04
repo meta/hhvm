@@ -128,6 +128,10 @@ char* StringBuffer::appendCursor(int size) {
   if (!m_str) {
     makeValid(size);
   } else if (m_cap - m_len < size) {
+    auto const newLen = uint64_t{m_len} + static_cast<uint32_t>(size);
+    if (UNLIKELY(newLen > StringData::MaxSize)) {
+      raiseStringLengthExceededError(newLen);
+    }
     m_str->setSize(m_len);
     auto const tmp = m_str->reserve(m_len + size);
     if (UNLIKELY(tmp != m_str)) {

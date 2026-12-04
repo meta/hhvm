@@ -276,6 +276,7 @@ Variant HHVM_FUNCTION(dns_get_record, const OptString& hostname, int64_t type,
                       Variant& authnsRef,
                       Variant& addtlRef) {
   IOStatusHelper io("dns_get_record", hostname.data(), type);
+  throw_if_contains_null_bytes(hostname, "dns_get_record", 1, "hostname");
   if (type < 0) type = PHP_DNS_ALL;
   if (type & ~PHP_DNS_ALL && type != PHP_DNS_ANY) {
     raise_warning("Type '%d' not supported", type);
@@ -416,6 +417,7 @@ bool HHVM_FUNCTION(getmxrr, const OptString& hostname,
                             Variant& mxhostsRef,
                             Variant& weightsRef) {
   IOStatusHelper io("dns_get_mx", hostname.data());
+  throw_if_contains_null_bytes(hostname, "getmxrr", 1, "hostname");
   Array mxhosts;
   Array weights;
   SCOPE_EXIT {

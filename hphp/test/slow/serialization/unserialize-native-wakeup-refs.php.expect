@@ -1,0 +1,8 @@
+streaming=0 ref=r
+bool(true)
+streaming=0 ref=R
+bool(true)
+streaming=1 ref=r
+bool(true)
+streaming=1 ref=R
+bool(true)

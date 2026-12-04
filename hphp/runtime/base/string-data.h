@@ -215,7 +215,8 @@ struct StringData final : MaybeCountable,
 
   /*
    * Reserve space for a string of length `maxLen' (not counting null
-   * terminator).
+   * terminator). Capacity is capped at MaxSize, so the result may hold
+   * less than `maxLen'; callers must check capacity() before writing.
    *
    * May not be called for strings created with MakeShared or
    * MakeStatic.

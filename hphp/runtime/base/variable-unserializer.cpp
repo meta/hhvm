@@ -349,11 +349,21 @@ char VariableUnserializerImpl<Source>::readChar() {
 template <class Source>
 void VariableUnserializerImpl<Source>::add(tv_lval v, UnserializeMode mode) {
   switch (mode) {
-    case UnserializeMode::Value:  m_refs.emplace_back(v); break;
+    case UnserializeMode::Value:
+      // Conversion can free metadata slots. Keep their IDs, but no pointers.
+      m_refs.emplace_back(m_readingReifiedMetadata ? tv_rval{nullptr}
+                                                  : tv_rval{v});
+      break;
     // We don't support refs to collection keys; use nullptr as a sentinel.
     case UnserializeMode::ColKey: m_refs.emplace_back(nullptr); break;
     case UnserializeMode::Key:    break;
   }
+}
+
+template <class Source>
+Variant& VariableUnserializerImpl<Source>::newTemporary() {
+  m_temporaries.emplace_back(init_null());
+  return m_temporaries.back();
 }
 
 template <class Source>
@@ -380,6 +390,8 @@ TypedValue VariableUnserializerImpl<Source>::getByVal(int64_t id) {
   if (id <= 0 || static_cast<uint64_t>(id) > m_refs.size()) {
     throwOutOfRange(id);
   }
+  // Metadata conversion changes arrays. Reject references to earlier values.
+  if (m_readingReifiedMetadata) throwColRKey();
   auto const result = m_refs[id - 1];
   if (!result) throwColRKey();
   return result.tv();
@@ -639,12 +651,19 @@ void VariableUnserializerImpl<Source>::unserializeProp(ObjectData* obj,
 
 
 template <class Source>
+void VariableUnserializerImpl<Source>::unserializeNativeData(
+    Variant*& data, int remainingProps) {
+  // Decoding records the value's address, so choose its lasting home first.
+  if (!data) data = &newTemporary();
+  unserializePropertyValue(data->asTypedValue(), remainingProps);
+}
+
+template <class Source>
 NEVER_INLINE
 void VariableUnserializerImpl<Source>::unserializeRemainingProps(
   Object& obj,
   int remainingProps,
-  Variant& serializedNativeData,
-  bool& hasSerializedNativeData) {
+  Variant*& serializedNativeData) {
   obj->unlockObject();
   SCOPE_EXIT { obj->lockObject(); };
   while (remainingProps > 0) {
@@ -660,9 +679,7 @@ void VariableUnserializerImpl<Source>::unserializeRemainingProps(
     const char *kdata = key.data();
     int subLen = 0;
     if (key == s_serializedNativeDataKey) {
-      unserializePropertyValue(serializedNativeData.asTypedValue(),
-                               remainingProps--);
-      hasSerializedNativeData = true;
+      unserializeNativeData(serializedNativeData, remainingProps--);
     } else if (kdata[0] == '\0') {
       if (UNLIKELY(!ksize)) {
         raise_error("Cannot access empty property");
@@ -982,6 +999,8 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
     return; // array has '}' terminating
   case 'T': // BespokeTypeStructure
     {
+      // Only the internal serializer writes this tag.
+      if (m_type != Type::Internal) throwUnknownType(type);
       // Check stack depth to avoid overflow.
       check_recursion_throw();
       auto a = unserializeBespokeTypeStructure();
@@ -1009,6 +1028,10 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
 
       expectChar(':');
       const int64_t size = readInt();
+      // The property and collection paths narrow this count to 31 bits.
+      if (UNLIKELY(size < 0 || size > std::numeric_limits<int32_t>::max())) {
+        throwArraySizeOutOfBounds();
+      }
       expectChar(':');
       expectChar('{');
 
@@ -1091,9 +1114,15 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
                 throwInvalidOFormat(clsName);
               }
             }
-            TypedValue tv = make_tv<KindOfNull>();
-            auto const t = tv_lval{&tv};
+            Variant reifiedTypes = init_null();
+            auto const t = tv_lval{reifiedTypes.asTypedValue()};
+            // serialize() never emits references in type metadata.
+            // Save the outer mode for nested objects. A throw aborts this
+            // decoder, so only a normal return needs to restore the mode.
+            auto const previous = m_readingReifiedMetadata;
+            m_readingReifiedMetadata = true;
             unserializePropertyValue(t, remainingProps--);
+            m_readingReifiedMetadata = previous;
             if (!TypeStructure::coerceToTypeStructureList_SERDE_ONLY(t)) {
               throwInvalidOFormat(clsName);
             }
@@ -1122,8 +1151,7 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
             throwInvalidOFormat(clsName);
           }
 
-          Variant serializedNativeData = init_null();
-          bool hasSerializedNativeData = false;
+          Variant* serializedNativeData = nullptr;
           bool checkRepoAuthType = Cfg::Repo::Authoritative;
           Class* objCls = obj->getVMClass();
           // Try fast case.
@@ -1165,9 +1193,7 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
                 unserializeVariant(v.asTypedValue(), UnserializeMode::Key);
                 OptString key = v.toString();
                 if (key == s_serializedNativeDataKey) {
-                  unserializePropertyValue(serializedNativeData.asTypedValue(),
-                                           remainingProps--);
-                  hasSerializedNativeData = true;
+                  unserializeNativeData(serializedNativeData, remainingProps--);
                 } else {
                   auto kdata = key.data();
                   if (kdata[0] == '\0') {
@@ -1194,8 +1220,7 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
           if (remainingProps > 0) {
             INC_TPC(unser_prop_slow);
             unserializeRemainingProps(obj, remainingProps,
-                                      serializedNativeData,
-                                      hasSerializedNativeData);
+                                      serializedNativeData);
             remainingProps = 0;
           } else {
             INC_TPC(unser_prop_fast);
@@ -1213,8 +1238,9 @@ void VariableUnserializerImpl<Source>::unserializeVariant(
           // within the serialized content.
           if (obj->hasNativeData() &&
               obj->getVMClass()->getNativeDataInfo()->isSerializable()) {
-            Native::nativeDataWakeup(obj.get(), serializedNativeData);
-          } else if (hasSerializedNativeData) {
+            Native::nativeDataWakeup(obj.get(), serializedNativeData
+              ? *serializedNativeData : init_null_variant);
+          } else if (serializedNativeData) {
             raise_warning("%s does not expect any serialized native data.",
                           clsName.data());
           }
@@ -1795,24 +1821,15 @@ void VariableUnserializerImpl<Source>::unserializeMap(ObjectData* obj, int64_t s
     if (k.isInteger()) {
       auto h = k.toInt64();
       tv = map->findForUnserialize(h);
-      // Be robust against manually crafted inputs with conflicting elements
-      if (UNLIKELY(!tv)) {
-        tv = k.asTypedValue();
-        goto do_unserialize;
-      }
     } else if (k.isString()) {
       auto key = k.getStringData();
       tv = map->findForUnserialize(key);
-      // Be robust against manually crafted inputs with conflicting elements
-      if (UNLIKELY(!tv)) {
-        tv = k.asTypedValue();
-        goto do_unserialize;
-      }
     } else {
       throwInvalidKey();
     }
+    // Even a skipped duplicate value can be referenced later.
+    if (UNLIKELY(!tv)) tv = newTemporary().asTypedValue();
     tv->m_type = KindOfNull;
-do_unserialize:
     unserializeVariant(tv);
   }
 }

@@ -86,7 +86,7 @@ inline static void appendstring(StringBuffer *buffer, const char *add,
     npad = 0;
   }
 
-  req_size = buffer->size() + (min_width > copy_len ? min_width : copy_len);
+  req_size = (min_width > copy_len ? min_width : copy_len);
 
   buffer->appendCursor(req_size);
   if (alignment == ALIGN_RIGHT) {

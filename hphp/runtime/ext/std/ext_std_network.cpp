@@ -17,6 +17,8 @@
 #include "hphp/runtime/ext/std/ext_std_network.h"
 #include "hphp/runtime/ext/std/ext_std_network-internal.h"
 
+#include <fmt/format.h>
+
 #include <folly/IPAddress.h>
 #include <folly/ScopeGuard.h>
 #include <folly/portability/Sockets.h>
@@ -29,6 +31,7 @@
 #include "hphp/runtime/ext/string/ext_string.h"
 #include "hphp/runtime/server/server-stats.h"
 #include "hphp/runtime/server/http-protocol.h"
+#include "hphp/system/systemlib.h"
 #include "hphp/util/lock.h"
 #include "hphp/util/network.h"
 #include "hphp/util/rds-local.h"
@@ -38,6 +41,15 @@ namespace HPHP {
 // DNS
 
 static Mutex NetworkMutex;
+
+void throw_if_contains_null_bytes(const OptString& str, const char* func,
+                                  int param_pos, const char* param_name) {
+  if (str.find('\0') != OptString::npos) {
+    SystemLib::throwInvalidArgumentExceptionObject(fmt::format(
+      "{}(): Argument #{} (${}) must not contain any null bytes",
+      func, param_pos, param_name));
+  }
+}
 
 TypedValue HHVM_FUNCTION(gethostname) {
   static StringData* hostname = nullptr;
@@ -57,6 +69,7 @@ TypedValue HHVM_FUNCTION(gethostname) {
 
 Variant HHVM_FUNCTION(gethostbyaddr, const OptString& ip_address) {
   IOStatusHelper io("gethostbyaddr", ip_address.data());
+  throw_if_contains_null_bytes(ip_address, "gethostbyaddr", 1, "ip_address");
   struct addrinfo hints, *res, *res0;
   char h_name[NI_MAXHOST];
   int error;
@@ -82,6 +95,7 @@ Variant HHVM_FUNCTION(gethostbyaddr, const OptString& ip_address) {
 
 OptString HHVM_FUNCTION(gethostbyname, const OptString& hostname) {
   IOStatusHelper io("gethostbyname", hostname.data());
+  throw_if_contains_null_bytes(hostname, "gethostbyname", 1, "hostname");
 
   HostEnt result;
   if (!safe_gethostbyname(hostname.data(), result)) {
@@ -99,6 +113,7 @@ OptString HHVM_FUNCTION(gethostbyname, const OptString& hostname) {
 
 Variant HHVM_FUNCTION(gethostbynamel, const OptString& hostname) {
   IOStatusHelper io("gethostbynamel", hostname.data());
+  throw_if_contains_null_bytes(hostname, "gethostbynamel", 1, "hostname");
   HostEnt result;
   if (!safe_gethostbyname(hostname.data(), result)) {
     return false;
@@ -117,6 +132,7 @@ Variant HHVM_FUNCTION(gethostbynamel, const OptString& hostname) {
 }
 
 Variant HHVM_FUNCTION(getprotobyname, const OptString& name) {
+  throw_if_contains_null_bytes(name, "getprotobyname", 1, "name");
   Lock lock(NetworkMutex);
 
   struct protoent *ent = getprotobyname(name.data());
@@ -138,6 +154,8 @@ Variant HHVM_FUNCTION(getprotobynumber, int64_t number) {
 
 Variant HHVM_FUNCTION(getservbyname, const OptString& service,
                                      const OptString& protocol) {
+  throw_if_contains_null_bytes(service, "getservbyname", 1, "service");
+  throw_if_contains_null_bytes(protocol, "getservbyname", 2, "protocol");
   Lock lock(NetworkMutex);
 
   struct servent *serv = getservbyname(service.data(), protocol.data());
@@ -148,6 +166,7 @@ Variant HHVM_FUNCTION(getservbyname, const OptString& service,
 }
 
 Variant HHVM_FUNCTION(getservbyport, int64_t port, const OptString& protocol) {
+  throw_if_contains_null_bytes(protocol, "getservbyport", 2, "protocol");
   Lock lock(NetworkMutex);
 
   struct servent *serv = getservbyport(htons(port), protocol.data());
@@ -205,6 +224,7 @@ OptString HHVM_FUNCTION(inet_ntop_nullable, const OptString& in_addr) {
 }
 
 Variant HHVM_FUNCTION(inet_pton, const OptString& address) {
+  throw_if_contains_null_bytes(address, "inet_pton", 1, "address");
   int af = AF_INET;
   if (address.find(':') != OptString::npos) {
     af = AF_INET6;
@@ -225,6 +245,7 @@ Variant HHVM_FUNCTION(inet_pton, const OptString& address) {
 }
 
 Variant HHVM_FUNCTION(ip2long, const OptString& ip_address) {
+  throw_if_contains_null_bytes(ip_address, "ip2long", 1, "ip_address");
   struct in_addr ip;
   if (ip_address.empty() ||
       inet_pton(AF_INET, ip_address.data(), &ip) != 1) {
@@ -471,6 +492,7 @@ bool HHVM_FUNCTION(syslog, int64_t priority, const OptString& message) {
 bool validate_dns_arguments(const OptString& host, const OptString& type,
                             int& ntype) {
   IOStatusHelper io("dns_check_record", host.data());
+  throw_if_contains_null_bytes(host, "checkdnsrr", 1, "host");
   const char *stype;
   if (type.empty()) {
     stype = "MX";

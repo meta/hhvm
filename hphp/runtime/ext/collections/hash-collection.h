@@ -355,6 +355,13 @@ struct HashCollection : c_Collection {
         findForInsert(e.ikey, h);
       if (UNLIKELY(VanillaDict::isValidPos(*p))) {
         batchInsertAbort(begin);
+        // The hash table still refers to elements [begin, i), which are gone.
+        auto const table = arrayData()->initHash(scale());
+        auto const mask = tableMask();
+        for (uint32_t j = 0; j < begin; ++j) {
+          if (isTombstone(j)) continue;
+          *findForNewInsert(table, mask, data()[j].probe()) = j;
+        }
         return false;
       }
       *p = i;
