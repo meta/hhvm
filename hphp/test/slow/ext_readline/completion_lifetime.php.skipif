@@ -1,0 +1,7 @@
+<?hh
+<<__EntryPoint>>
+function main(): void {
+  if (READLINE_LIB === 'libedit') {
+    exit('skip: libedit does not complete piped stdin');
+  }
+}

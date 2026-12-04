@@ -7,4 +7,4 @@
 STDOUT: HERP
 STDERR: DERP
 --- Check the pid is not a zombie after the pcntl_waitpid call
-STDOUT:     PID TTY      STAT   TIME COMMAND
+Process reaped
