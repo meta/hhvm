@@ -561,7 +561,9 @@ void emitAddNewElemC(IRGS& env) {
   }
   auto const val = popC(env, DataTypeGeneric);
   auto const arr = popC(env);
-  auto const op = arr->isA(TVec) ? AddNewElemVec : AddNewElemKeyset;
+  auto const op = allowBespokeArrayLikes() && !arrType.arrSpec().vanilla()
+    ? BespokeAppend
+    : arr->isA(TVec) ? AddNewElemVec : AddNewElemKeyset;
   push(env, gen(env, op, arr, val));
 }
 

@@ -965,18 +965,6 @@ void emitBespokeAddElemC(IRGS& env) {
   emitSet(env, arr, key, value, arrLoc, finish);
 }
 
-void emitBespokeAddNewElemC(IRGS& env) {
-  auto const arrType = topC(env, BCSPRelOffset{1})->type();
-  if (!arrType.subtypeOfAny(TKeyset, TVec)) {
-    PUNT(AddNewElemC-Bespoke-WrongType);
-  }
-
-  auto const value = popC(env, DataTypeGeneric);
-  auto const arr = popC(env);
-  auto const newArr = emitAppend(env, arr, value);
-  push(env, newArr);
-}
-
 void emitBespokeColFromArray(IRGS& env,
                              CollectionType type) {
   assertx(type != CollectionType::Pair);
@@ -1249,6 +1237,7 @@ void emitBespoke(IRGS& env, const NormalizedInstruction& ni,
     case Op::IterInit:
     case Op::IterNext:
     case Op::UnsetM:
+    case Op::AddNewElemC:
       // Standard implementation of these bytecodes handles all situations,
       // but benefits from specialized array typing.
       emit(env);
@@ -1280,9 +1269,6 @@ void emitBespoke(IRGS& env, const NormalizedInstruction& ni,
       return;
     case Op::AddElemC:
       emitBespokeAddElemC(env);
-      return;
-    case Op::AddNewElemC:
-      emitBespokeAddNewElemC(env);
       return;
     case Op::ColFromArray:
       emitBespokeColFromArray(env, (CollectionType) ni.imm[0].u_OA);
