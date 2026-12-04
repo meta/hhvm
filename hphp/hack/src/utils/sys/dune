@@ -21,7 +21,6 @@
    gc_profiling
    getrusage
    priorities
-   processor_info
    realpath
    sysinfo))
  (preprocess

@@ -525,20 +525,6 @@ let name_of_signal = function
   | s when s = Sys.sigxfsz -> "SIGXFSZ (File size limit exceeded)"
   | other -> string_of_int other
 
-type cpu_info = {
-  cpu_user: float;
-  cpu_nice_user: float;
-  cpu_system: float;
-  cpu_idle: float;
-}
-
-type processor_info = {
-  proc_totals: cpu_info;
-  proc_per_cpu: cpu_info array;
-}
-
-external processor_info : unit -> processor_info = "hh_processor_info"
-
 let string_of_fd (fd : Unix.file_descr) : string =
   string_of_int (Core_unix.File_descr.to_int fd)
 
