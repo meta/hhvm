@@ -1,0 +1,20 @@
+streaming=0 classes=0
+type structure: bool(true)
+unknown kind: bool(true)
+mistyped field: bool(true)
+nested: bool(true)
+streaming=0 classes=1
+type structure: bool(true)
+unknown kind: bool(true)
+mistyped field: bool(true)
+nested: bool(true)
+streaming=1 classes=0
+type structure: bool(true)
+unknown kind: bool(true)
+mistyped field: bool(true)
+nested: bool(true)
+streaming=1 classes=1
+type structure: bool(true)
+unknown kind: bool(true)
+mistyped field: bool(true)
+nested: bool(true)

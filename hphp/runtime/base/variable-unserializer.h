@@ -17,6 +17,7 @@
 #pragma once
 
 #include "hphp/runtime/base/contiguous-source.h"
+#include "hphp/runtime/base/req-list.h"
 #include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/base/variable-serializer.h"
 #include "hphp/util/compact-tagged-ptrs.h"
@@ -104,6 +105,11 @@ struct VariableUnserializerImpl : VariableUnserializerBase {
    */
   Array m_overwrittenList = Array::CreateVec();
 
+  // Later references remember where each value lives. Keep these values alive
+  // at the same address until decoding and wakeups finish.
+  req::list<Variant> m_temporaries;
+  Variant& newTemporary();
+
   bool readOnly() const { return m_readOnly; }
 
   /*
@@ -179,6 +185,8 @@ private:
   bool m_forceDArrays;
   bool m_markLegacyArrays;
   bool m_pure{false};            // should we call the pure callbacks?
+  // Metadata keeps its reference numbers, but cannot use or supply references.
+  bool m_readingReifiedMetadata{false};
   /* unitFilename should be set when we are deserializing
    * an adata from the repo--it is needed to *re*construct the
    * correct provenance tag */
@@ -207,9 +215,9 @@ private:
   bool tryUnserializeStrIntMap(struct BaseMap* map, int64_t sz);
   void unserializeProp(ObjectData* obj, const OptString& key, Class* ctx,
                        const OptString& realKey, int nProp);
+  void unserializeNativeData(Variant*& data, int remainingProps);
   void unserializeRemainingProps(Object& obj, int remainingProps,
-                                 Variant& serializedNativeData,
-                                 bool& hasSerializedNativeData);
+                                 Variant*& serializedNativeData);
 };
 
 // Default path: a contiguous in-memory buffer, no decompression overhead.

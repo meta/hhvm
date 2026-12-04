@@ -14,8 +14,11 @@
    +----------------------------------------------------------------------+
 */
 
+#include <limits>
+
 #include <gtest/gtest.h>
 
+#include "hphp/runtime/base/string-buffer.h"
 #include "hphp/runtime/base/type-string.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/ext/string/ext_string.h"
@@ -108,6 +111,12 @@ TEST(StringData, DebugFormatPrintsContents) {
             debugFormat("{} {} [{:>5}] {} {}", sd, mutableSd, sd, ptr, nullSd));
   EXPECT_EQ("test test", debugFormat("{} {}", OptString("test"),
                                      StaticString("test")));
+}
+
+TEST(StringBuffer, AppendCursorPastMaxSizeRaises) {
+  StringBuffer sb;
+  EXPECT_THROW(sb.appendCursor(std::numeric_limits<int>::max()),
+               FatalErrorException);
 }
 
 }

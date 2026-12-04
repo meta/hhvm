@@ -224,10 +224,15 @@ Variant HHVM_FUNCTION(bzdecompress, const OptString& source, int64_t small /* = 
 
   while ((error = BZ2_bzDecompress(&bzs)) == BZ_OK && bzs.avail_in > 0) {
     /* compression is better then 2:1, need to allocate more memory */
-    bzs.avail_out = source_len;
     size = (bzs.total_out_hi32 * (unsigned int) -1) + bzs.total_out_lo32;
     ret.setSize(size); // needs to be null-terminated before the reserve call
-    bzs.next_out = ret.reserve(size + bzs.avail_out).data() + size;
+    auto const buf = ret.reserve(size + source_len);
+    if (buf.size() <= size) {
+      error = BZ_OUTBUFF_FULL;
+      break;
+    }
+    bzs.next_out = buf.data() + size;
+    bzs.avail_out = buf.size() - size;
   }
 
   if (error == BZ_STREAM_END || error == BZ_OK) {

@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <algorithm>
+
 #include "hphp/runtime/base/exceptions.h"
 #include "hphp/runtime/base/type-string.h"
 #include "hphp/runtime/base/req-root.h"
@@ -64,7 +66,9 @@ struct StringBuffer {
    * Pre: size() < maxBytes
    */
   void setOutputLimit(int maxBytes) {
-    m_maxBytes = maxBytes > 0 ? maxBytes : kDefaultOutputLimit;
+    m_maxBytes = maxBytes > 0
+      ? std::min(static_cast<uint32_t>(maxBytes), kDefaultOutputLimit)
+      : kDefaultOutputLimit;
   }
 
   /*

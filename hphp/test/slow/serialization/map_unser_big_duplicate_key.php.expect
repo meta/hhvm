@@ -1,0 +1,14 @@
+no repeat: 2 [a=1 b=2]
+no repeat, a removed: 1 [b=2]
+last repeats first: 2 [a=1 b=2]
+last repeats first, a removed: 1 [b=2]
+adjacent: 1 [a=1]
+adjacent, a removed: 0 []
+all the same: 1 [a=1]
+all the same, a removed: 0 []
+string values: 2 [a=x b=y]
+string values, a removed: 1 [b=y]
+many repeats: 3 [UUUUUUUUUUUUUUUU=0 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT=4096 x=TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT]
+many repeats, T removed: 2 [UUUUUUUUUUUUUUUU=0 x=TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT]
+last of 65538 repeats first: count=65537 first=0 sum=2147516416
+done

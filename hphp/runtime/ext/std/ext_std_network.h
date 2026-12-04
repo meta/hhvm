@@ -42,4 +42,12 @@ bool HHVM_FUNCTION(headers_sent);
 
 bool validate_dns_arguments(const OptString& host, const OptString& type,
                             int& ntype);
+
+/*
+ * Throw an InvalidArgumentException if `str` contains a NUL byte. Used for
+ * arguments that are passed on to C APIs which would otherwise silently
+ * truncate them at the first NUL.
+ */
+void throw_if_contains_null_bytes(const OptString& str, const char* func,
+                                  int param_pos, const char* param_name);
 }

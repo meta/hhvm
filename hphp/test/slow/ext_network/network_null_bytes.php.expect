@@ -1,0 +1,16 @@
+gethostbyaddr(): Argument #1 ($ip_address) must not contain any null bytes
+gethostbyname(): Argument #1 ($hostname) must not contain any null bytes
+gethostbynamel(): Argument #1 ($hostname) must not contain any null bytes
+inet_pton(): Argument #1 ($address) must not contain any null bytes
+ip2long(): Argument #1 ($ip_address) must not contain any null bytes
+getservbyname(): Argument #1 ($service) must not contain any null bytes
+getservbyname(): Argument #2 ($protocol) must not contain any null bytes
+getservbyport(): Argument #2 ($protocol) must not contain any null bytes
+getprotobyname(): Argument #1 ($name) must not contain any null bytes
+checkdnsrr(): Argument #1 ($host) must not contain any null bytes
+checkdnsrr(): Argument #1 ($host) must not contain any null bytes
+dns_get_record(): Argument #1 ($hostname) must not contain any null bytes
+getmxrr(): Argument #1 ($hostname) must not contain any null bytes
+getmxrr(): Argument #1 ($hostname) must not contain any null bytes
+int(2130706433)
+string(8) "7f000001"
