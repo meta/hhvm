@@ -48,6 +48,9 @@ GETDEPS_MANIFEST_OVERRIDE_DIR="$SCRATCH_DIR/manifest-overrides"
 GETDEPS_RELEASE_TRAIN_SRC_DIR="$SCRATCH_DIR/release-train-src"
 GETDEPS_GNU_URL_ROOT="https://ftpmirror.gnu.org/gnu"
 GETDEPS_GNU_MIRROR_URL_ROOT="https://mirrors.kernel.org/gnu"
+SYSTEMD_OSS_VERSION="262.2"
+SYSTEMD_OSS_URL="https://github.com/systemd/systemd/archive/refs/tags/v${SYSTEMD_OSS_VERSION}.tar.gz"
+SYSTEMD_OSS_SHA256="116432ee9dce9bfef4c7da7963c6de41899ab44197f2876ee99545707a5c7c1f"
 FORCE_REBUILD=false
 MAKE_ONLY=false
 DOWNLOAD_ONLY=false
@@ -911,7 +914,7 @@ PY
 }
 
 prepare_getdeps_download_manifest_override() {
-  local name="$1" url="$2" sha256="$3"
+  local name="$1" url="$2" sha256="$3" linux_subdir="${4:-}"
   local base_manifest="$GETDEPS_REAL_ROOT/manifests/$name"
   local override_manifest="$GETDEPS_MANIFEST_OVERRIDE_DIR/$name"
 
@@ -921,23 +924,30 @@ prepare_getdeps_download_manifest_override() {
   fi
 
   mkdir -p "$GETDEPS_MANIFEST_OVERRIDE_DIR"
-  python3 - "$base_manifest" "$override_manifest" "$url" "$sha256" <<'PY'
+  python3 - "$base_manifest" "$override_manifest" "$url" "$sha256" "$linux_subdir" "${@:5}" <<'PY' || return
 from pathlib import Path
 import sys
 
 base_manifest = Path(sys.argv[1])
 override_manifest = Path(sys.argv[2])
-url = sys.argv[3]
-sha256 = sys.argv[4]
+url, sha256, linux_subdir, *meson_setup_args = sys.argv[3:]
 
 lines = base_manifest.read_text().splitlines()
 output = []
 in_download = False
+in_linux_build = False
 url_done = False
 sha_done = False
+subdir_done = False
 
 for line in lines:
     stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        in_linux_build = stripped == "[build.os=linux]"
+    if in_linux_build and linux_subdir and stripped.startswith("subdir ="):
+        output.append(f"subdir = {linux_subdir}")
+        subdir_done = True
+        continue
     if in_download and stripped.startswith("[") and stripped.endswith("]"):
         if not url_done:
             output.append(f"url = {url}")
@@ -968,6 +978,15 @@ if in_download:
         output.append(f"url = {url}")
     if not sha_done:
         output.append(f"sha256 = {sha256}")
+
+if linux_subdir and not subdir_done:
+    sys.exit(f"{base_manifest}: missing subdir in [build.os=linux]")
+
+if meson_setup_args:
+    if "[meson.setup_args]" not in output:
+        output.extend(["", "[meson.setup_args]"])
+    start = output.index("[meson.setup_args]") + 1
+    output[start:start] = meson_setup_args
 
 override_manifest.write_text("\n".join(output) + "\n")
 PY
@@ -1509,12 +1528,21 @@ fi
 # Phase 3: Build Meta dependencies with getdeps
 # ---------------------------------------------------------------------------
 choose_cmake_compilers
+systemd_oss_upgrade=false
+if [ "$(os_release_field ID):$(os_release_field VERSION_ID)" = ubuntu:26.04 ]; then
+  systemd_oss_upgrade=true
+  GETDEPS_SOURCE_MODE_BASE+="-systemd-$SYSTEMD_OSS_VERSION"
+fi
 set_getdeps_source_mode
 ensure_public_getdeps_source_mode
 rm -rf "$GETDEPS_MANIFEST_OVERRIDE_DIR"
 prepare_release_train
 prepare_local_getdeps_sources
 prepare_getdeps_download_manifest_override magic_enum "$MAGIC_ENUM_DOWNLOAD_URL" "$MAGIC_ENUM_DOWNLOAD_SHA256" >/dev/null
+if [ "$systemd_oss_upgrade" = true ]; then
+  prepare_getdeps_download_manifest_override systemd "$SYSTEMD_OSS_URL" "$SYSTEMD_OSS_SHA256" \
+    "systemd-$SYSTEMD_OSS_VERSION" -Dtests=false >/dev/null
+fi
 prepare_getdeps_gnu_mirror_overrides
 prepare_getdeps_runner_root
 MCROUTER_INSTALL="$(find_mcrouter_install_prefix || true)"
