@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -34,7 +35,7 @@ namespace {
 
 // The repository schema may be overridden by a deployment. Reject layouts
 // independently, before interpreting any record contents.
-constexpr uint32_t kRecordLayoutVersion = 5;
+constexpr uint32_t kRecordLayoutVersion = 6;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
@@ -305,6 +306,8 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
   writer.writeValue(funcKey->size());
   writer.writeBytes(funcKey->data(), funcKey->size());
   writer.writeValue(record.header.capturedAtMs);
+  writer.writeValue(uint64_t{record.ordering.size});
+  writer.writeValue(uint64_t{record.ordering.samples});
   writer.writeValue(record.translations.size());
 
   for (auto const& translation : record.translations) {
@@ -400,14 +403,23 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
   ContProfProfileRecord record{};
   record.header.funcKey = std::move(*funcKey);
 
+  uint64_t orderingSize{};
+  uint64_t orderingSamples{};
   size_t translationCount{};
   if (!reader.readValue(record.header.capturedAtMs) ||
+      !reader.readValue(orderingSize) ||
+      !reader.readValue(orderingSamples) ||
+      orderingSize > std::numeric_limits<uint32_t>::max() ||
+      orderingSamples > std::numeric_limits<uint32_t>::max() ||
       !reader.readValue(translationCount) || translationCount == 0 ||
       translationCount >
           reader.remaining() / kMinEncodedProfileTranslationSize) {
     return std::nullopt;
   }
 
+  record.ordering = {
+    static_cast<uint32_t>(orderingSize), static_cast<uint32_t>(orderingSamples)
+  };
   record.translations.reserve(translationCount);
 
   for (size_t i = 0; i < translationCount; ++i) {

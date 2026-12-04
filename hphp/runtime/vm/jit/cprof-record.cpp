@@ -83,6 +83,7 @@ bool ContProfProfileRecord::hasCanonicalTranslationOrder() const {
 bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
   if (!isValidContProfFuncKey(record.header.funcKey) ||
       record.header.capturedAtMs == 0 || record.translations.empty() ||
+      record.ordering.size == 0 || record.ordering.samples == 0 ||
       !record.hasCanonicalTranslationOrder()) {
     return false;
   }

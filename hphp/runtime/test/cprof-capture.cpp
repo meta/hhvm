@@ -45,6 +45,7 @@
 #include "hphp/runtime/vm/jit/cprof-reader.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
 #include "hphp/runtime/vm/jit/decref-profile.h"
+#include "hphp/runtime/vm/jit/func-order.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/target-profile-key.h"
@@ -492,6 +493,43 @@ TEST_F(ContProfCaptureTest, SelectsBestDuplicate) {
   expected.front().asmSize = 32;
   EXPECT_EQ(7, record->functionExecutions());
   EXPECT_EQ(expected, record->translations);
+}
+
+TEST_F(ContProfCaptureTest, CapturesFullFunctionOrderingBeforeFiltering) {
+  ProfData profData;
+  profData.resetCounters(100);
+  auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
+  auto const duplicate = addProfileTranslation(profData, main, 2, 5);
+  auto const selected = addProfileTranslation(profData, main, 2, 7);
+  auto const rejected = addProfileTranslation(
+    profData, main, 2, 11, SBInvOffset{1}
+  );
+  auto const continuation = addProfileTranslation(profData, emptyMid(), 1, 13);
+  profData.transRec(duplicate)->setAsmSize(100);
+  profData.transRec(selected)->setAsmSize(20);
+  profData.transRec(rejected)->setAsmSize(40);
+  profData.transRec(continuation)->setAsmSize(80);
+  auto const prologue = profData.allocTransID();
+  profData.addTransProfPrologue(
+    prologue, SrcKey{func(), 0, SrcKey::PrologueTag{}}, 0, 500
+  );
+  *profData.transCounterAddr(prologue) = profData.counterDefault() - 95;
+
+  ContProfCaptureStats stats{};
+  auto const record = snapshotContProfProfileRecord(
+    profData, *func(), nullptr, &stats
+  );
+  ASSERT_TRUE(record);
+  EXPECT_EQ((FuncOrder::FunctionProfile{241, 23}), record->ordering);
+  EXPECT_EQ(7, record->functionExecutions());
+  ASSERT_EQ(2, record->translations.size());
+  EXPECT_EQ(20, record->translations[0].asmSize);
+  EXPECT_EQ(80, record->translations[1].asmSize);
+  EXPECT_EQ(4, stats.translationsExamined);
+  EXPECT_EQ(3, stats.translationsEligible);
+  EXPECT_EQ(2, stats.translationsRetained);
+  EXPECT_EQ(1, stats.translationsStartDeduplicated);
+  expectRejections(stats, {{Rejection::UnexpectedBlock, 1}});
 }
 
 TEST_F(ContProfCaptureTest, CapturesObservedProloguesIncludingZeroCount) {
@@ -1237,16 +1275,15 @@ TEST_F(ContProfCaptureTest, SkipsEntryGuardOutsideEntryInputs) {
   EXPECT_FALSE(snapshotContProfProfileRecord(profData, *func()));
 }
 
-TEST_F(ContProfCaptureTest, SkipsGuardedEntryBelowRequiredArguments) {
+TEST_F(ContProfCaptureTest, CapturesGuardedRequiredArgumentEntry) {
   ProfData profData;
   profData.resetCounters(100);
 
-  auto const entry = SrcKey{requiredFunc(), 0, false, SrcKey::FuncEntryTag{}};
+  auto const entry = SrcKey{requiredFunc(), 1, false, SrcKey::FuncEntryTag{}};
   GuardedLocations const preconditions{
     {Location::Local{0}, TInt, DataTypeSpecific},
   };
 
-  addProfileTranslation(profData, entry, 1, 5);
   addProfileTranslation(
     profData,
     entry,
@@ -1261,10 +1298,10 @@ TEST_F(ContProfCaptureTest, SkipsGuardedEntryBelowRequiredArguments) {
     profData, *requiredFunc(), nullptr, &stats
   );
   ASSERT_TRUE(record);
-  expectRejections(stats, {{Rejection::InvalidEntryTypeGuards, 1}});
+  expectRejections(stats, {});
 
   std::vector<ContProfProfileTranslation> const expected{
-    {ContProfStartKind::FuncEntry, 0, 1, 5},
+    {ContProfStartKind::FuncEntry, 1, 1, 7, {{0, Type::kInt}}},
   };
   EXPECT_EQ(expected, record->translations);
 }

@@ -24,6 +24,7 @@
 
 #include "hphp/runtime/base/datatype.h"
 #include "hphp/runtime/vm/jit/cprof-key.h"
+#include "hphp/runtime/vm/jit/func-order.h"
 #include "hphp/runtime/vm/jit/type.h"
 
 namespace HPHP::jit::cprof {
@@ -179,6 +180,8 @@ struct ContProfProfileRecord {
   std::vector<ContProfProfilePrologue> prologues;
   // Strictly ordered by caller FuncKey; the callee is header.funcKey.
   std::vector<ContProfCaller> callers;
+  // Includes profiling translations omitted from replay.
+  FuncOrder::FunctionProfile ordering{1, 1};
 
   // Sum entry counts only; mid-function counts can include loop iterations.
   uint64_t functionExecutions() const;

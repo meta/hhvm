@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/jit/func-order.h"
 #include "hphp/runtime/vm/jit/guard-constraint.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
@@ -274,6 +275,7 @@ snapshotContProfProfileRecord(
     reject(ContProfCaptureRejection::NoProfileTranslations);
     return std::nullopt;
   }
+  auto const ordering = FuncOrder::profileFunction(profData, &func);
 
   std::vector<TranslationCandidate> candidates;
   bool rejectedContinuation = false;
@@ -453,6 +455,7 @@ snapshotContProfProfileRecord(
 
   ContProfProfileRecord result{};
   result.header.funcKey = std::move(*funcKey);
+  result.ordering = ordering;
 
   std::vector<const TranslationCandidate*> selectedCandidates;
   selectedCandidates.reserve(candidates.size());
