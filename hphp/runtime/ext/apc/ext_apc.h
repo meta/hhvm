@@ -31,7 +31,6 @@ struct apcExtension final : Extension {
 
   static bool Enable;
   static bool EnableApcSerialize;
-  static bool AllowObj;
   static int PurgeInterval;
   static int TTLLimit;
   static int64_t TTLMaxFinite;

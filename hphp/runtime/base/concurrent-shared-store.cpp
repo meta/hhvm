@@ -609,8 +609,7 @@ bool ConcurrentTableSharedStore::get(const OptString& keyStr, Variant& value, bo
     sval = &acc->second;
     svar = sval->data();
     APCKind kind = sval->getKind();
-    if (apcExtension::AllowObj &&
-        (kind == APCKind::SerializedObject ||
+    if ((kind == APCKind::SerializedObject ||
          kind == APCKind::CopiedObject ||
          kind == APCKind::CopiedCollection) &&
         !svar->objAttempted()) {
