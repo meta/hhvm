@@ -87,7 +87,6 @@ void apcExtension::moduleLoad(const IniSetting::Map& ini, Hdf config) {
   Config::Bind(Enable, ini, config, "Server.APC.EnableApc", true);
   Config::Bind(EnableApcSerialize, ini, config, "Server.APC.EnableApcSerialize",
                true);
-  Config::Bind(ExpireOnSets, ini, config, "Server.APC.ExpireOnSets");
   Config::Bind(PurgeInterval, ini, config, "Server.APC.PurgeIntervalSeconds",
                PurgeInterval);
   Config::Bind(AllowObj, ini, config, "Server.APC.AllowObject", true);
@@ -128,7 +127,6 @@ void apcExtension::purgeDeferred(req::vector<StringData*>&& keys) {
 bool apcExtension::Enable = true;
 bool apcExtension::EnableApcSerialize = true;
 bool apcExtension::AllowObj = false;
-bool apcExtension::ExpireOnSets = false;
 int apcExtension::PurgeInterval = 1;
 int apcExtension::TTLLimit = -1;
 int64_t apcExtension::TTLMaxFinite = std::numeric_limits<int64_t>::max();

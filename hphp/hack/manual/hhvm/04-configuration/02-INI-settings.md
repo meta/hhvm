@@ -748,7 +748,6 @@ These are custom HHVM settings to the [Alternative PHP Cache (APC)](http://php.n
 
 | Setting | Type | Default | Description
 |---------|------|---------|------------
-| `hhvm.server.apc.expire_on_sets` | `bool` | `false` | If enabled, this will turn on item purging on expiration. And it is done once per `hhvm.server.apc.purge_frequency` of sets.
 | `hhvm.server.apc.purge_frequency` | `int` | `4096` | Expired items will be purged every this many APC sets.
 | `hhvm.server.apc.purge_rate` | `int` | `-1` | Evict at most this many items on each purge. No limit if `-1`.
 

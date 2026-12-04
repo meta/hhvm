@@ -240,14 +240,6 @@ used for PHP responses in case no other charset has been set explicitly.
 
     APC {
       EnableApc = true
-      ExpireOnSets = false
-      PurgeFrequency = 4096
-
-- ExpireOnSets, PurgeFrequency
-
-ExpireOnSets turns on item purging on expiration, and it's only done once per
-PurgeFrequency of sets.
-
 
     # Light process has very little forking cost, because they are pre-forked
     # Recommend to turn it on for faster shell command execution.

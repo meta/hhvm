@@ -168,8 +168,8 @@ size_t EntryInfo::totalSize() const {
  * Lock-free; if a stored entry is cleared, its value must be kept alive for
  * duration of any requests in flight at that time (treadmill).
  *
- * Capacity is fixed at initialization. Does not check expiration on 'get',
- * so best used with periodic purge enabled (apcExtension::ExpireOnSets).
+ * Capacity is fixed at initialization. Does not check expiration on 'get';
+ * expired entries are removed by request-shutdown purges.
  *
  * TODO(11228222): Upper-bound the time between periodic purges.
  */
