@@ -5,4 +5,8 @@ ReflectionProperty (static): Base
 ReflectionProperty (dynamic): C
 ReflectionParameter: Base
 ReflectionParameter (caller-supplied info): C
+getTraits: T => T
+getInterfaces: I2 => I2 I1 => I1
+getRequirements: Base => Base I1 => I1
+getRequirements (missing): Class MissingBase does not exist
 done

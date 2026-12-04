@@ -3,14 +3,37 @@
 
 // Systemlib's own ReflectionClass construction must not raise the notice.
 
-class Base {
+interface I1 {}
+interface I2 extends I1 {}
+
+trait T {}
+
+class Base implements I2 {
   const type TBase = int;
   public int $p = 0;
   public static int $sp = 0;
   public function f(int $x): void {}
 }
 
-class C extends Base {}
+class C extends Base {
+  use T;
+}
+
+trait TReq {
+  require extends Base;
+  require implements I1;
+}
+
+trait TMissingReq {
+  require extends MissingBase;
+}
+
+function print_classes(dict<string, ReflectionClass> $classes): void {
+  foreach ($classes as $name => $class) {
+    echo " ".$name." => ".$class->getName();
+  }
+  echo "\n";
+}
 
 <<__EntryPoint>>
 function main_reflection_class_non_class_notice_systemlib(): void {
@@ -59,6 +82,20 @@ function main_reflection_class_non_class_notice_systemlib(): void {
     ->getDeclaringClass()
     ?->getName();
   echo "\n";
+
+  $rc = new ReflectionClass(C::class);
+  echo "getTraits:";
+  print_classes($rc->getTraits());
+  echo "getInterfaces:";
+  print_classes($rc->getInterfaces());
+  echo "getRequirements:";
+  print_classes((new ReflectionClass(TReq::class))->getRequirements());
+
+  try {
+    (new ReflectionClass(TMissingReq::class))->getRequirements();
+  } catch (ReflectionException $e) {
+    echo "getRequirements (missing): ".$e->getMessage()."\n";
+  }
 
   echo "done\n";
 }

@@ -1732,7 +1732,7 @@ class ReflectionClass implements Reflector {
   )[]: darray<string, ReflectionClass> {
     $ret = dict[];
     foreach ($names as $name) {
-      $ret[$name] = new ReflectionClass($name);
+      $ret[$name] = self::loadFromClassname($name);
     }
     return $ret;
   }
