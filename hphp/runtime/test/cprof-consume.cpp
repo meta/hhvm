@@ -63,6 +63,7 @@
 #include "hphp/runtime/vm/jit/cprof-record.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
 #include "hphp/runtime/vm/jit/decref-profile.h"
+#include "hphp/runtime/vm/jit/func-order.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
 #include "hphp/runtime/vm/jit/mcgen.h"
 #include "hphp/runtime/vm/jit/meth-profile.h"
@@ -82,6 +83,7 @@
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/blob-encoder.h"
 #include "hphp/util/configs/eval.h"
+#include "hphp/util/configs/hhir.h"
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
@@ -267,6 +269,91 @@ TEST_F(ContProfConsumeTest, ReportsPreparedProfileAgeInSeconds) {
   );
   ASSERT_TRUE(mean);
   EXPECT_EQ(age->getSum() / *afterCount, *mean);
+}
+
+TransID addFunctionOrderProfile(ProfData& pd, const Func* func,
+                               int64_t count, uint32_t asmSize) {
+  auto region = std::make_shared<RegionDesc>();
+  region->addBlock(
+    SrcKey{func, func->numNonVariadicParams(), false, SrcKey::FuncEntryTag{}},
+    1, SBInvOffset{0}
+  );
+  auto const id = pd.allocTransID();
+  pd.addTransProfile(id, region, {}, asmSize);
+  *pd.transCounterAddr(id) = pd.counterDefault() - count;
+  pd.setProfiling(func);
+  return id;
+}
+
+TEST_F(ContProfConsumeTest, PreservesNativeFunctionOrderInputs) {
+  ProfData pd;
+  pd.resetCounters(100);
+  auto const alpha = addFunctionOrderProfile(pd, m_alphaFunc, 5, 99);
+  addFunctionOrderProfile(pd, m_alphaFunc, 7, 199);
+  auto const beta = addFunctionOrderProfile(pd, m_betaFunc, 20, 9);
+  auto const addCallers = [&](const Func* callee,
+                              const std::vector<TransID>& callers) {
+    auto const nargs = callee->numNonVariadicParams();
+    auto const id = pd.allocTransID();
+    pd.addTransProfPrologue(
+      id, SrcKey{callee, nargs, SrcKey::PrologueTag{}}, nargs, 700
+    );
+    *pd.transCounterAddr(id) = pd.counterDefault() - 95;
+    auto const record = pd.transRec(id);
+    auto lock = record->lockCallerList();
+    for (auto const caller : callers) record->profCallers().push_back(caller);
+  };
+  addCallers(m_alphaFunc, {beta});
+  addCallers(m_betaFunc, {alpha, alpha});
+
+  auto const savedAlpha = snapshotContProfProfileRecord(pd, *m_alphaFunc);
+  auto const savedBeta = snapshotContProfProfileRecord(pd, *m_betaFunc);
+  ASSERT_TRUE(savedAlpha);
+  ASSERT_TRUE(savedBeta);
+  EXPECT_EQ((FuncOrder::FunctionProfile{299, 12}), savedAlpha->ordering);
+  EXPECT_EQ((FuncOrder::FunctionProfile{10, 20}), savedBeta->ordering);
+  EXPECT_EQ(7, savedAlpha->functionExecutions());
+
+  auto const prepared = prepareContProfStartupCandidates(
+    {*savedAlpha, *savedBeta}, m_units, 2
+  );
+  ASSERT_EQ(2, prepared.candidates.size());
+  auto const& first = prepared.candidates[0];
+  auto const& second = prepared.candidates[1];
+  ASSERT_EQ(m_betaFunc, first.func);
+  ASSERT_EQ(m_alphaFunc, second.func);
+  EXPECT_EQ(savedBeta->ordering, first.ordering);
+  EXPECT_EQ(savedAlpha->ordering, second.ordering);
+  ASSERT_EQ(1, first.callers.size());
+  ASSERT_EQ(1, second.callers.size());
+  EXPECT_EQ(savedAlpha->header.funcKey, first.callers[0].funcKey);
+  EXPECT_EQ(savedBeta->header.funcKey, second.callers[0].funcKey);
+
+  std::vector<FuncOrder::FunctionProfile> const native{
+    FuncOrder::profileFunction(pd, m_betaFunc),
+    FuncOrder::profileFunction(pd, m_alphaFunc)
+  };
+  std::vector<FuncOrder::FunctionProfile> const imported{
+    first.ordering, second.ordering
+  };
+  std::vector<FuncOrder::CallEdge> const nativeEdges{{0, 1, 20}, {1, 0, 10}};
+  std::vector<FuncOrder::CallEdge> const importedEdges{
+    {0, 1, second.callers[0].count}, {1, 0, first.callers[0].count}
+  };
+  EXPECT_EQ(native, imported);
+  auto const oldHFSortPlus = Cfg::Jit::PGOHFSortPlus;
+  SCOPE_EXIT { Cfg::Jit::PGOHFSortPlus = oldHFSortPlus; };
+  for (auto const plus : {false, true}) {
+    SCOPED_TRACE(plus);
+    Cfg::Jit::PGOHFSortPlus = plus;
+    auto const expected = FuncOrder::compute(native, nativeEdges);
+    auto const result = FuncOrder::compute(imported, importedEdges);
+    EXPECT_EQ(expected.order, result.order);
+    EXPECT_EQ(20, result.baseProfCount);
+    EXPECT_EQ(expected.baseProfCount, result.baseProfCount);
+    EXPECT_EQ((std::vector<uint32_t>{1, 1}), result.targetCounts);
+    EXPECT_EQ(expected.targetCounts, result.targetCounts);
+  }
 }
 
 TEST_F(ContProfConsumeTest, StaleHotterRecordDoesNotConsumeSlot) {
@@ -1527,14 +1614,17 @@ INSTANTIATE_TEST_SUITE_P(
 );
 
 enum class StartupProfileData {
-  Bodies, Prologues, StackState
+  Bodies, Prologues, CallGraph, CallsWithoutPrologues, StackState
 };
 
 void optimizeStartupFunctions(int numWorkers,
                               bool discardProfiles = false,
                               bool keepProfiling = false,
                               StartupProfileData data = StartupProfileData::Bodies) {
-  auto const eagerPrologues = data == StartupProfileData::Prologues;
+  auto const eagerPrologues = data == StartupProfileData::Prologues ||
+    data == StartupProfileData::CallGraph;
+  auto const callGraph = data == StartupProfileData::CallGraph ||
+    data == StartupProfileData::CallsWithoutPrologues;
   folly::test::TemporaryDirectory directory{"cont-prof-startup-optimize"};
   auto const root = directory.path().native() + "/";
   auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
@@ -1547,6 +1637,8 @@ void optimizeStartupFunctions(int numWorkers,
     std::exchange(Cfg::Eval::EnableAsyncJITProfile, false);
   auto const oldProfileThreshold =
     std::exchange(Cfg::Jit::ProfileThreshold, uint8_t{0});
+  auto const oldInlining = Cfg::HHIR::EnableGenTimeInlining;
+  if (callGraph) Cfg::HHIR::EnableGenTimeInlining = false;
   auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
   auto const oldProfileBCSize =
     std::exchange(Cfg::Jit::ProfileBCSize, 1 << 20);
@@ -1573,6 +1665,7 @@ void optimizeStartupFunctions(int numWorkers,
     Cfg::Jit::PGO = oldPGO;
     Cfg::Eval::EnableAsyncJITProfile = oldAsyncProfile;
     Cfg::Jit::ProfileThreshold = oldProfileThreshold;
+    Cfg::HHIR::EnableGenTimeInlining = oldInlining;
     Cfg::Jit::Concurrently = oldConcurrently;
     Cfg::Jit::ProfileBCSize = oldProfileBCSize;
     Cfg::Jit::WorkerThreadsForSerdes = oldWorkers;
@@ -1591,8 +1684,14 @@ void optimizeStartupFunctions(int numWorkers,
   std::string hhas;
   for (size_t i = 0; i < 6; ++i) {
     names.push_back("cont_prof_startup_optimize_4fb16b0a_" + std::to_string(i));
-    hhas += ".function N " + names.back() + "() {\n  Int " +
-      std::to_string(100 + i) + "\n  RetC None\n}\n";
+    hhas += ".function N " + names.back() + "() {\n";
+    if (callGraph && i == 5) {
+      hhas += "  NullUninit\n  NullUninit\n"
+        "  FCallFuncD <> 0 1 \"\" \"\" $ - \"\" \"" + names[4] + "\"\n";
+    } else {
+      hhas += "  Int " + std::to_string(100 + i) + "\n";
+    }
+    hhas += "  RetC None\n}\n";
   }
   auto const emitter = assemble_string(
     hhas.c_str(), (root + "functions.php").c_str(), SHA1{uint64_t{5}},
@@ -1612,6 +1711,8 @@ void optimizeStartupFunctions(int numWorkers,
       std::nullopt, std::nullopt
     }, 1};
     record.translations = {{ContProfStartKind::FuncEntry, 0, 3, 10 * (i + 1)}};
+    record.translations.front().asmSize = 32;
+    record.ordering = {33, static_cast<uint32_t>(10 * (i + 1))};
     if (data == StartupProfileData::StackState) {
       auto const& fe = emitter->fevec()[i];
       auto const retOffset = instrLen(fe->bc());
@@ -1626,8 +1727,23 @@ void optimizeStartupFunctions(int numWorkers,
       record.translations.back().initialSpOffset = 1;
       record.translations.back().stackTypeGuards = {{1, Type::kInt}};
     }
+    if (callGraph && i == 5) record.translations.front().regionLength = 5;
     if (eagerPrologues) record.prologues = {{0, 10 * (i + 1), 32}};
     records.push_back(std::move(record));
+  }
+  if (callGraph) {
+    auto stale = records[5].header.funcKey;
+    stale.bytecodeUnitHash = SHA1{uint64_t{99}};
+    auto missing = records[5].header.funcKey;
+    missing.resolutionUnitPath = "missing.php";
+    records[4].callers = {
+      {records[5].header.funcKey, 100},
+      {records[0].header.funcKey, 100'000}, // below the import cap
+      {stale, 100'000},
+      {missing, 100'000},
+    };
+    std::sort(records[4].callers.begin(), records[4].callers.end(),
+      [](auto const& a, auto const& b) { return a.funcKey < b.funcKey; });
   }
   ASSERT_TRUE(writeContProfCheckpointFile(
     root + "jit.cprof", records, {"functions.php"}
@@ -1690,6 +1806,7 @@ void optimizeStartupFunctions(int numWorkers,
   EXPECT_EQ(published, counter("jit.cprof.startup.published_funcs"));
   ASSERT_EQ(discardProfiles ? nullptr : profData, globalProfData());
   ASSERT_EQ(profData, jit::profData());
+  if (callGraph) EXPECT_EQ(50, profData->baseProfCount());
 
   if (keepProfiling) {
     EXPECT_FALSE(mcgen::retranslateAllScheduled());
@@ -1732,7 +1849,7 @@ void optimizeStartupFunctions(int numWorkers,
       func, nullptr, 0, nullptr, nullptr, RuntimeCoeffects::fixme(), false
     ));
     ASSERT_TRUE(result.isInteger());
-    EXPECT_EQ(100 + i, result.toInt64());
+    EXPECT_EQ(callGraph && i == 5 ? 104 : 100 + i, result.toInt64());
     if (eagerPrologues) EXPECT_EQ(prologue, func->getPrologue(0));
   }
 }
@@ -1757,6 +1874,22 @@ TEST_P(ContProfStartupOptimizeTest, PublishesObservedProloguesBeforeCalls) {
   auto const numWorkers = GetParam();
   runRepoTest([&] {
     optimizeStartupFunctions(numWorkers, false, false, StartupProfileData::Prologues);
+  });
+}
+
+TEST_P(ContProfStartupOptimizeTest, PublishesCallsUsingOnlyAcceptedGraphEndpoints) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] {
+    optimizeStartupFunctions(numWorkers, false, false, StartupProfileData::CallGraph);
+  });
+}
+
+TEST_P(ContProfStartupOptimizeTest, ExecutesCallsWithoutObservedPrologues) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] {
+    optimizeStartupFunctions(
+      numWorkers, false, false, StartupProfileData::CallsWithoutPrologues
+    );
   });
 }
 

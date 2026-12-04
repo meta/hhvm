@@ -61,6 +61,8 @@ struct ContProfStartupCandidate {
   Func* func{nullptr};
   std::vector<Translation> translations;
   std::vector<Prologue> prologues;
+  std::vector<ContProfCaller> callers;
+  FuncOrder::FunctionProfile ordering{1, 1};
 };
 
 struct ContProfStartupCandidates {

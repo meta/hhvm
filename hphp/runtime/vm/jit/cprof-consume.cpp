@@ -44,6 +44,8 @@
 #include "hphp/runtime/vm/jit/cprof-reader.h"
 #include "hphp/runtime/vm/jit/cprof-replay.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
+#include "hphp/runtime/vm/jit/func-order.h"
+#include "hphp/runtime/vm/jit/inlining-decider.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
 #include "hphp/runtime/vm/jit/prof-data-target-profile.h"
 #include "hphp/runtime/vm/jit/prof-data.h"
@@ -358,6 +360,8 @@ ContProfStartupCandidate prepareCandidate(
 ) {
   ContProfStartupCandidate result{};
   result.func = &func;
+  result.callers = record.callers;
+  result.ordering = record.ordering;
   result.translations.reserve(record.translations.size());
   result.prologues.reserve(record.prologues.size());
   for (auto const& prologue : record.prologues) {
@@ -574,9 +578,10 @@ size_t optimizeCandidates(
   const std::vector<const ContProfStartupCandidate*>& candidates
 ) {
   std::vector<const ContProfStartupCandidate*> ready;
-  std::vector<Func*> funcs;
+  std::vector<FuncOrder::FunctionProfile> functions;
+  std::map<ContProfFuncKey, size_t> indices;
   ready.reserve(candidates.size());
-  funcs.reserve(candidates.size());
+  functions.reserve(candidates.size());
   for (auto const candidate : candidates) {
     if (jit::profData() != &profData || globalProfData() != &profData) {
       s_startupProfDataUnavailable->increment();
@@ -596,7 +601,10 @@ size_t optimizeCandidates(
       continue;
     }
     ready.push_back(candidate);
-    funcs.push_back(func);
+    functions.push_back(candidate->ordering);
+    if (auto const key = makeContProfFuncKey(*func)) {
+      indices.emplace(*key, ready.size() - 1);
+    }
   }
 
   SCOPE_FAIL {
@@ -604,6 +612,36 @@ size_t optimizeCandidates(
       false, "cont-prof startup failed during optimization"
     );
   };
+  if (ready.empty()) return 0;
+
+  // Caller weights are hints: only exact endpoints in this pass participate.
+  // Withheld, stale and uninstalled functions must not affect its ordering.
+  std::vector<FuncOrder::CallEdge> edges;
+  for (size_t callee = 0; callee < ready.size(); ++callee) {
+    for (auto const& caller : ready[callee]->callers) {
+      auto const it = indices.find(caller.funcKey);
+      if (it == indices.end()) continue;
+      edges.push_back({it->second, callee, caller.count});
+    }
+  }
+
+  // Use RTA's ordering and inlining heuristics for this imported population.
+  auto const order = FuncOrder::compute(functions, edges);
+  profData.setBaseProfCount(order.baseProfCount);
+  jit::hash_map<FuncId, uint32_t> targetCounts;
+  for (size_t i = 0; i < ready.size(); ++i) {
+    if (auto const count = order.targetCounts[i]) {
+      targetCounts.emplace(ready[i]->func->getFuncId(), count);
+    }
+  }
+  setInliningMetadata(order.baseProfCount, targetCounts);
+  std::vector<Func*> funcs;
+  funcs.reserve(order.order.size());
+  for (auto const index : order.order) {
+    funcs.push_back(ready[index]->func);
+  }
+  assertx(funcs.size() == ready.size());
+
   auto const numThreads = Cfg::Jit::WorkerThreadsForSerdes
     ? Cfg::Jit::WorkerThreadsForSerdes : Process::GetCPUCount();
   mcgen::optimizeFuncs(funcs, numThreads);
