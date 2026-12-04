@@ -1,0 +1,19 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `string` [2]
+-> But got `int` [1]
+
+meth_caller_separate_tconst_roots.php:25:20
+12 | 
+13 | final class StringSeparate extends Separate {
+14 |   const type T = string;
+   |                  ^^^^^^ [2]
+15 | }
+16 | 
+   :
+23 |   ): T)>>($take);
+24 |   hh_expect_equivalent<string>($take($receiver, 'receiver type', 1));
+25 |   $take($receiver, 1, 1);
+   |                    ^ [1]
+26 | }
+
+1 error found
