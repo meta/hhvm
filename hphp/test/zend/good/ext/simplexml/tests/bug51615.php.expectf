@@ -1,5 +1,4 @@
-
-Warning: error parsing attribute name in Entity, line: 1 in %s on line 4
+%|{Warning: error parsing attribute name in Entity, line: 1 in %s on line 4
 
 Warning: error parsing attribute name in Entity, line: 1 in %s on line 4
 object(SimpleXMLElement) (3) {
@@ -7,7 +6,12 @@ object(SimpleXMLElement) (3) {
   dict(2) {
     ["title"]=>
     string(0) ""
-    ["y"]=>
+    ["y"]=>|object(SimpleXMLElement) (3) {
+  ["@attributes"]=>
+  dict(2) {
+    ["title"]=>
+    string(0) ""
+    ["y""]=>}
     string(0) ""
   }
   [0]=>
