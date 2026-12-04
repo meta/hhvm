@@ -14,6 +14,8 @@
    +----------------------------------------------------------------------+
 */
 
+#include "hphp/runtime/vm/jit/func-order.h"
+
 #include "hphp/runtime/base/types.h"
 #include "hphp/runtime/vm/act-rec.h"
 #include "hphp/runtime/vm/func.h"
@@ -126,21 +128,8 @@ createCallGraphFromProfCode(jit::hash_map<hfsort::TargetId, FuncId>& funcID) {
   pd->forEachProfilingFunc([&](auto const& func) {
     always_assert(func);
     auto const fid = func->getFuncId();
-    auto const transIds = pd->funcProfTransIDs(func);
-    uint32_t size = 1; // avoid zero-sized functions
-    uint32_t profCount = 0;
-    for (auto transId : transIds) {
-      const auto trec = pd->transRec(transId);
-      assertx(trec->kind() == TransKind::Profile);
-      size += trec->asmSize();
-      // Skip trivial func entries to prevent overcounting, as they jump into
-      // the next func entry.
-      if (trec->srcKey().nonTrivialFuncEntry()) {
-        profCount += pd->transCounter(transId);
-      }
-    }
-    // NB: avoid division by 0
-    const auto targetId = cg.addTarget(size, profCount ? profCount : 1);
+    auto const profile = profileFunction(*pd, func);
+    const auto targetId = cg.addTarget(profile.size, profile.samples);
     targetID[fid] = targetId;
     funcID[targetId] = fid;
     FTRACE(1, "  - adding node FuncId = {} => TargetId = {}\n", fid, targetId);
@@ -276,18 +265,14 @@ void print(const char* fileName,
   fclose(outfile);
 }
 
-std::pair<std::vector<FuncId>, uint64_t> hfsortFuncs() {
-  // Return ordered function id, as well as the base profile count used by
-  // inlining.
-  std::pair<std::vector<FuncId>, uint64_t> ret;
+OrderResult hfsortFuncs(
+    const hfsort::TargetGraph& cg,
+    jit::hash_map<hfsort::TargetId, FuncId>& target2FuncId) {
+  OrderResult ret;
+  ret.targetCounts.resize(cg.targets.size());
 
   const bool serverMode = Cfg::Server::Mode;
-  jit::hash_map<hfsort::TargetId, FuncId> target2FuncId;
-  auto cg = createCallGraph(target2FuncId);
-  for (auto& arc: cg.arcs) {
-    auto callee = target2FuncId[arc.dst];
-    s_funcTargetCounts[callee]++;
-  }
+  for (auto const& arc: cg.arcs) ++ret.targetCounts[arc.dst];
 
   if (Cfg::Jit::PGODumpCallGraph) {
     Treadmill::Session ts(Treadmill::SessionKind::Retranslate);
@@ -329,22 +314,16 @@ std::pair<std::vector<FuncId>, uint64_t> hfsortFuncs() {
     total += target.samples;
   }
   if (cg.targets.size() > 0) {
-    ret.second = total / cg.targets.size();
+    ret.baseProfCount = total / cg.targets.size();
   }
 
-  ret.first.reserve(cg.targets.size());
-
-  auto const addFuncId = [&] (int tid) {
-    auto const funcId = target2FuncId[tid];
-    if (!Func::isFuncIdValid(funcId)) return;
-    ret.first.push_back(funcId);
-  };
+  ret.order.reserve(cg.targets.size());
 
   jit::fast_set<hfsort::TargetId> seen;
   for (auto& cluster : clusters) {
     for (auto tid : cluster.targets) {
       seen.emplace(tid);
-      addFuncId(tid);
+      ret.order.push_back(tid);
     }
   }
   if (auto const extra = cg.targets.size() - seen.size()) {
@@ -353,13 +332,13 @@ std::pair<std::vector<FuncId>, uint64_t> hfsortFuncs() {
     }
     for (int i = 0; i < cg.targets.size(); ++i) {
       if (!seen.contains(i)) {
-        addFuncId(i);
+        ret.order.push_back(i);
       }
     }
   }
-  // assert that there is no duplicate in sortedFuncIds.
-  assertx(ret.first.size() ==
-          std::set<FuncId>(ret.first.begin(), ret.first.end()).size());
+  // assert that there is no duplicate in the sorted target IDs.
+  assertx(ret.order.size() ==
+          std::set<size_t>(ret.order.begin(), ret.order.end()).size());
   return ret;
 }
 
@@ -376,16 +355,47 @@ const jit::hash_map<FuncId, uint32_t>& getTargetCounts() {
 }
 
 uint64_t compute() {
-  auto ret = hfsortFuncs();
+  jit::hash_map<hfsort::TargetId, FuncId> target2FuncId;
+  auto const cg = createCallGraph(target2FuncId);
+  auto const ret = hfsortFuncs(cg, target2FuncId);
+  for (size_t i = 0; i < ret.targetCounts.size(); ++i) {
+    if (ret.targetCounts[i]) {
+      s_funcTargetCounts[target2FuncId[i]] += ret.targetCounts[i];
+    }
+  }
+  std::vector<FuncId> sorted;
+  sorted.reserve(ret.order.size());
+  for (auto const index : ret.order) {
+    auto const fid = target2FuncId[index];
+    if (Func::isFuncIdValid(fid)) sorted.push_back(fid);
+  }
   // Append any functions previously in s_funcOrder that are missing in the
   // optimized order, in the same order that s_funcOrder contains them.
   hphp_hash_set<FuncId> optSet;
-  optSet.insert(ret.first.begin(), ret.first.end());
+  optSet.insert(sorted.begin(), sorted.end());
   for (auto fid : s_funcOrder) {
-    if (!optSet.contains(fid)) ret.first.push_back(fid);
+    if (!optSet.contains(fid)) sorted.push_back(fid);
   }
-  s_funcOrder = std::move(ret.first);
-  return ret.second;
+  s_funcOrder = std::move(sorted);
+  return ret.baseProfCount;
+}
+
+FunctionProfile profileFunction(const ProfData& pd, const Func* func) {
+  FunctionProfile result;
+  auto const transIds = pd.funcProfTransIDs(func);
+  for (auto transId : transIds) {
+    const auto trec = pd.transRec(transId);
+    assertx(trec->kind() == TransKind::Profile);
+    result.size += trec->asmSize();
+    // Skip trivial func entries to prevent overcounting, as they jump into
+    // the next func entry.
+    if (trec->srcKey().nonTrivialFuncEntry()) {
+      result.samples += pd.transCounter(transId);
+    }
+  }
+  // NB: avoid division by 0
+  result.samples = result.samples ? result.samples : 1;
+  return result;
 }
 
 void serialize(ProfDataSerializer& ser) {

@@ -16,16 +16,43 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 #include "hphp/runtime/base/types.h"
 #include "hphp/runtime/vm/act-rec.h"
 #include "hphp/runtime/vm/jit/prof-data-serialize.h"
 #include "hphp/runtime/vm/jit/trans-rec.h"
 
-namespace HPHP { namespace jit { namespace FuncOrder {
+namespace HPHP { namespace jit {
+
+struct ProfData;
+
+namespace FuncOrder {
+
+struct FunctionProfile {
+  uint32_t size{1};
+  uint32_t samples{0};
+
+  bool operator==(const FunctionProfile&) const = default;
+};
+
+struct OrderResult {
+  std::vector<size_t> order;
+  uint64_t baseProfCount{0};
+  std::vector<uint32_t> targetCounts;
+};
+
+/*
+ * Sum profiling body sizes and nontrivial entry counts, with native profiling's
+ * minimum size/count estimates. The caller must keep pd and func alive.
+ */
+FunctionProfile profileFunction(const ProfData& pd, const Func* func);
 
 /*
  * Compute the ordering for optimized functions using hfsort on the call graph.
- * Also returns the average profile count across all profiled blocks.
+ * Also returns the average profile count across functions in the graph.
  */
 uint64_t compute();
 
