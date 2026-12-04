@@ -1200,22 +1200,22 @@ find_getdeps_prefix() {
 relocate_systemd_pkgconfig() {
   local prefix pc_file
 
-  prefix="$(find_getdeps_prefix systemd || true)"
-  [ -n "$prefix" ] || return 0
-  for pc_file in "$prefix/lib/pkgconfig/libsystemd.pc" \
-                 "$prefix/lib64/pkgconfig/libsystemd.pc"; do
-    [ -f "$pc_file" ] || continue
-    awk '/^prefix=\/$/ { found = 1 } END { exit !found }' "$pc_file" || continue
-    # getdeps installs systemd with DESTDIR; its root-prefixed .pc paths
-    # otherwise escape the staged install when consumed through CMake.
-    awk -v prefix="$prefix" '
-      /^prefix=\/$/ { print "prefix=" prefix; next }
-      /^exec_prefix=\/$/ { print "exec_prefix=${prefix}"; next }
-      /^libdir=\// { sub(/^libdir=\//, "libdir=${prefix}/") }
-      /^includedir=\// { sub(/^includedir=\//, "includedir=${prefix}/") }
-      { print }
-    ' "$pc_file" > "$pc_file.tmp"
-    mv "$pc_file.tmp" "$pc_file"
+  for prefix in "$GETDEPS_DIR"/systemd "$GETDEPS_DIR"/systemd-*; do
+    for pc_file in "$prefix"/lib{,64}/pkgconfig/libsystemd.pc \
+                   "$prefix"/lib{,64}/*/pkgconfig/libsystemd.pc; do
+      [ -f "$pc_file" ] || continue
+      awk '/^prefix=\/$/ { found = 1 } END { exit !found }' "$pc_file" || continue
+      # getdeps installs systemd with DESTDIR; its root-prefixed .pc paths
+      # otherwise escape the staged install when consumed through CMake.
+      awk -v prefix="$prefix" '
+        /^prefix=\/$/ { print "prefix=" prefix; next }
+        /^exec_prefix=\/$/ { print "exec_prefix=${prefix}"; next }
+        /^libdir=\// { sub(/^libdir=\/+/, "libdir=${prefix}/") }
+        /^includedir=\// { sub(/^includedir=\/+/, "includedir=${prefix}/") }
+        { print }
+      ' "$pc_file" > "$pc_file.tmp"
+      mv "$pc_file.tmp" "$pc_file"
+    done
   done
 }
 
