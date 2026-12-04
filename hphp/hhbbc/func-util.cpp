@@ -153,28 +153,19 @@ bool append_86cinit(php::Func* dst, const php::Func& src) {
   auto dst_func = php::WideFunc::mut(dst);
   auto const src_func = php::WideFunc::cns(&src);
 
-  auto const& dst_switch_blk = dst_func.blocks()[0].mutate();
-  always_assert(dst_switch_blk->hhbcs.back().op == Op::SSwitch);
-  auto const& src_switch_blk = src_func.blocks()[0];
-  always_assert(src_switch_blk->hhbcs.back().op == Op::SSwitch);
-  auto& dst_cases = dst_switch_blk->hhbcs.back().SSwitch.targets;
-  dst_cases.pop_back();
-  dst_func.blocks().pop_back();
-  auto const delta = dst_cases.size();
-  auto const& src_cases = src_switch_blk->hhbcs.back().SSwitch.targets;
+  always_assert(dst_func.blocks()[0]->hhbcs.back().op == Op::SSwitch);
+  always_assert(src_func.blocks()[0]->hhbcs.back().op == Op::SSwitch);
 
-  for (auto const& src_case : src_cases) {
-    dst_cases.push_back(std::make_pair(src_case.first, src_case.second + delta));
-    auto src_block = src_func.blocks()[src_case.second];
-    auto dst_block = src_block.mutate();
-    for (auto& bc : dst_block->hhbcs) {
-      // When merging functions (used for 86xints) we have to drop the srcLoc,
-      // because it might reference a different unit. Since these functions
-      // are generated, the srcLoc isn't that meaningful anyway.
-      bc.srcLoc = -1;
-    }
-    dst_func.blocks().push_back(std::move(src_block));
-  }
+  // An initializer can span several blocks (ternary, `&&`, `||`), so copy
+  // all of src. The old default and src's switch block become unreachable.
+  auto const delta = dst_func.blocks().size();
+  copy_into(dst_func, src_func);
+
+  auto const src_cases =
+    dst_func.blocks()[delta]->hhbcs.back().SSwitch.targets;
+  auto& dst_cases = dst_func.blocks()[0].mutate()->hhbcs.back().SSwitch.targets;
+  dst_cases.pop_back();
+  for (auto const& src_case : src_cases) dst_cases.push_back(src_case);
 
   return true;
 }
