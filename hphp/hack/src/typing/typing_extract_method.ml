@@ -904,11 +904,9 @@ end = struct
     in
     String.concat lines ~sep:"\n\n"
 
-  let find_trie_for { root; analysis = { tries; _ } } class_name =
-    if String.equal class_name root.root_name then
-      Some root.root_trie
-    else
-      Option.map ~f:snd (S_map.find_opt class_name tries)
+  (* A named projection has its own trie even when it names the active class. *)
+  let find_class_trie { analysis = { tries; _ }; _ } class_name =
+    Option.map ~f:snd (S_map.find_opt class_name tries)
   (* -- Helpers ------------------------------------------------------------- *)
 
   type type_for_access =
@@ -1282,7 +1280,7 @@ end = struct
           let status_opt =
             Option.bind
               ~f:(fun trie -> Trie.find_path trie path)
-              (find_trie_for state class_name)
+              (find_class_trie state class_name)
           in
           (state, status_opt)
         | _ ->
@@ -1425,7 +1423,7 @@ end = struct
         | Some folded_class -> begin
           (* Find the existing trie for this class if it exists *)
           let class_trie =
-            Option.value ~default:Trie.empty (find_trie_for state class_name)
+            Option.value ~default:Trie.empty (find_class_trie state class_name)
           in
           (* Add the path with the class as [this] *)
           let class_root =
