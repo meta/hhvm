@@ -35,6 +35,11 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - int Server.ThreadJobMaxQueuingMilliSeconds = -1, UNKNOWN
 - bool Server.ThreadDropStack = false, UNKNOWN
+- bool Server.EnableIdleStackReclamation = false, UNKNOWN
+
+  Allow idle worker stack pages to be returned to the kernel. This also applies
+  to pagelet workers; the corresponding ThreadDropStack setting must be enabled.
+
 - bool Server.HttpSafeMode = false, UNKNOWN
 - bool Server.FixPathInfo = false, UNKNOWN
 - bool Server.AddVaryEncoding = true, UNKNOWN

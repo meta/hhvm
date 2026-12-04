@@ -37,6 +37,7 @@
 #include "hphp/util/service-data.h"
 #include "hphp/util/address-range.h"
 #include "hphp/util/bump-mapper.h"
+#include "hphp/util/configs/server.h"
 #include "hphp/util/extent-hooks.h"
 #include "hphp/util/hugetlb.h"
 #include "hphp/util/kernel-version.h"
@@ -108,9 +109,10 @@ void init_stack_limits(pthread_attr_t* attr) {
 }
 
 void flush_thread_stack() {
-  uintptr_t top = get_stack_top() & (s_pageSize - 1);
+  if (!Cfg::Server::EnableIdleStackReclamation) return;
+  uintptr_t top = get_stack_top() & ~(s_pageSize - 1);
   auto const hugeBase = reinterpret_cast<uintptr_t>(s_hugeRange.ptr);
-  if (top > hugeBase) top = hugeBase;
+  if (hugeBase && top > hugeBase) top = hugeBase;
   if (top <= s_stackLimit) return;
   size_t len = top - s_stackLimit;
   if (madvise((void*)s_stackLimit, len, MADV_DONTNEED) != 0 &&
