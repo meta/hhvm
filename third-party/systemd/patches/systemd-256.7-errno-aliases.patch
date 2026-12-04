@@ -1,0 +1,63 @@
+diff --git a/src/basic/generate-errno-list.sh b/src/basic/generate-errno-list.sh
+--- a/src/basic/generate-errno-list.sh
++++ b/src/basic/generate-errno-list.sh
+@@ -10,2 +10,2 @@
+-       grep -Ev '^#define[[:space:]]+(ECANCELLED|EREFUSED)' | \
++       grep -Ev '^#define[[:space:]]+(ECANCELLED|EREFUSED|EFSBADCRC|EFSCORRUPTED)[[:space:]]' | \
+        awk '/^#define[ \t]+E[^ _]+[ \t]+/ { print $2; }'
+diff --git a/src/basic/sort-util.h b/src/basic/sort-util.h
+--- a/src/basic/sort-util.h
++++ b/src/basic/sort-util.h
+@@ -33,3 +33,3 @@
+         assert(base);
+-        return bsearch(key, base, nmemb, size, compar);
++        return (void*) bsearch(key, base, nmemb, size, compar);
+ }
+diff --git a/src/basic/string-util.h b/src/basic/string-util.h
+--- a/src/basic/string-util.h
++++ b/src/basic/string-util.h
+@@ -32,2 +32,2 @@
+-        return strstr(haystack, needle);
++        return (char*) strstr(haystack, needle);
+ }
+diff --git a/src/libsystemd/sd-bus/sd-bus.c b/src/libsystemd/sd-bus/sd-bus.c
+--- a/src/libsystemd/sd-bus/sd-bus.c
++++ b/src/libsystemd/sd-bus/sd-bus.c
+@@ -1449,2 +1449,2 @@
+-                rbracket = strchr(host, ']');
++                rbracket = (char*) strchr(host, ']');
+                 if (!rbracket)
+@@ -1456,2 +1456,2 @@
+-        } else if ((a = strchr(host, '@'))) {
++        } else if ((a = (char*) strchr(host, '@'))) {
+                 if (*(a + 1) == '[') {
+@@ -1476,2 +1476,2 @@
+-        m = strchr(rbracket ? rbracket + 1 : host, ':');
++        m = (char*) strchr(rbracket ? rbracket + 1 : host, ':');
+         if (m) {
+@@ -1499,2 +1499,2 @@
+-        m = strchr(rbracket ? rbracket + 1 : host, '/');
++        m = (char*) strchr(rbracket ? rbracket + 1 : host, '/');
+         if (m) {
+diff --git a/src/libsystemd/sd-hwdb/sd-hwdb.c b/src/libsystemd/sd-hwdb/sd-hwdb.c
+--- a/src/libsystemd/sd-hwdb/sd-hwdb.c
++++ b/src/libsystemd/sd-hwdb/sd-hwdb.c
+@@ -100,2 +100,2 @@
+-        struct trie_child_entry_f *child;
++        const struct trie_child_entry_f *child;
+         struct trie_child_entry_f search;
+diff --git a/src/libsystemd/sd-journal/catalog.c b/src/libsystemd/sd-journal/catalog.c
+--- a/src/libsystemd/sd-journal/catalog.c
++++ b/src/libsystemd/sd-journal/catalog.c
+@@ -544,2 +544,2 @@
+-                        f = bsearch(&key,
++                        f = (CatalogItem*) bsearch(&key,
+                                     (const uint8_t*) p + le64toh(h->header_size),
+@@ -555,2 +555,2 @@
+-                                        f = bsearch(&key,
++                                        f = (CatalogItem*) bsearch(&key,
+                                                     (const uint8_t*) p + le64toh(h->header_size),
+@@ -567,2 +567,2 @@
+-                f = bsearch(&key,
++                f = (CatalogItem*) bsearch(&key,
+                             (const uint8_t*) p + le64toh(h->header_size),

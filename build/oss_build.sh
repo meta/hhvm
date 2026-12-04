@@ -1014,10 +1014,61 @@ preseed_getdeps_download() {
     "SHA256=${sha256}"
 }
 
+prepare_getdeps_patch_overrides() {
+  local manifests="$1" patches="$2"
+  python3 - "$SRC_DIR/third-party" "$manifests" "$patches" <<'PY'
+from configparser import ConfigParser
+from pathlib import Path
+import re
+import sys
+
+third_party, manifests, patches = map(Path, sys.argv[1:])
+for metadata in sorted(third_party.glob("*/patches/getdeps-patches")):
+    project = metadata.parent.parent.name
+    manifest = manifests / project
+    if not manifest.is_file():
+        continue
+
+    config = ConfigParser(interpolation=None)
+    config.read(metadata)
+    original = manifest.read_text()
+
+    def add_patch(match):
+        section, body = match.groups()
+        if section not in config or not (section == "build" or section.startswith("build.")):
+            return match[0]
+        rule = config[section]
+        subdir = re.search(r"(?m)^[ \t]*subdir[ \t]*=[ \t]*(\S+)[ \t]*$", body)
+        if not subdir or subdir[1] != rule["subdir"]:
+            return match[0]
+        if re.search(r"(?m)^[ \t]*patchfile[ \t]*=", body):
+            raise SystemExit(f"{manifest}: [{section}] already specifies a patchfile")
+
+        filename = rule["patchfile"]
+        if Path(filename).name != filename or not filename.endswith(".patch"):
+            raise SystemExit(f"{metadata}: invalid patch filename {filename!r}")
+        source_patch = metadata.with_name(filename)
+        if not source_patch.is_file():
+            raise SystemExit(f"{metadata}: missing patch {filename}")
+        relative_patch = Path("hhvm", project, filename)
+        target = patches / relative_patch
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_symlink() or target.readlink() != source_patch:
+            target.symlink_to(source_patch)
+        return f"[{section}]\npatchfile = {relative_patch}\n{body}"
+
+    revised = re.sub(r"(?ms)^\[([^\]\n]+)\][ \t]*\n(.*?)(?=^\[|\Z)", add_patch, original)
+    if revised != original:
+        manifest.unlink()
+        manifest.write_text(revised)
+PY
+}
+
 prepare_getdeps_runner_root() {
   local source_root="$GETDEPS_REAL_ROOT"
   local shadow_root="$GETDEPS_SHADOW_ROOT"
   local shadow_manifests="$GETDEPS_SHADOW_MANIFESTS_DIR"
+  local shadow_patches="$shadow_root/patches"
   local entry base
 
   mkdir -p "$shadow_root"
@@ -1025,18 +1076,25 @@ prepare_getdeps_runner_root() {
   for entry in "$source_root/"*; do
     [ -e "$entry" ] || continue
     base="$(basename "$entry")"
-    [ "$base" = "manifests" ] && continue
+    case "$base" in
+      manifests|patches) continue ;;
+    esac
     if [ ! -e "$shadow_root/$base" ] && [ ! -L "$shadow_root/$base" ]; then
       ln -s "$entry" "$shadow_root/$base"
     fi
   done
 
-  rm -rf "$shadow_manifests"
-  mkdir -p "$shadow_manifests"
+  rm -rf "$shadow_manifests" "$shadow_patches"
+  mkdir -p "$shadow_manifests" "$shadow_patches"
 
   for entry in "$source_root/manifests/"*; do
     [ -e "$entry" ] || continue
     ln -s "$entry" "$shadow_manifests/$(basename "$entry")"
+  done
+
+  for entry in "$source_root/patches/"*; do
+    [ -e "$entry" ] || continue
+    ln -s "$entry" "$shadow_patches/$(basename "$entry")"
   done
 
   for entry in "$GETDEPS_MANIFEST_OVERRIDE_DIR/"*; do
@@ -1045,6 +1103,8 @@ prepare_getdeps_runner_root() {
     rm -f "$shadow_manifests/$base"
     cp "$entry" "$shadow_manifests/$base"
   done
+
+  prepare_getdeps_patch_overrides "$shadow_manifests" "$shadow_patches" || return
 
   GETDEPS="$shadow_root/getdeps.py"
 }

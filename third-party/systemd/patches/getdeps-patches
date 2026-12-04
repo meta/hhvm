@@ -1,0 +1,3 @@
+[build.os=linux]
+subdir = systemd-256.7
+patchfile = systemd-256.7-errno-aliases.patch

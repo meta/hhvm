@@ -30,6 +30,14 @@ Some Facebook-employee-specific tips:
 - you can allocate a VM with a recent prebuilt environment via `i opensource/ondemand/facebook/hhvm`; when prompted, select the most recent successfully built for the oldest Ubuntu listed.
 - if the Mac CI is unable to find a dependency but it's found locally, uninstall it with `brew uninstall --force --ignore-dependencies FOO`; you can then install the same package used in the CI with `yum install`; find the package with `yum search foo` - you probably want the most recent `nix2rpm` package, though you can check exactly which is used in `hphp/facebook/autobuild/cmake/mac/cmake.sh`
 
+For dependencies built by getdeps in `build/oss_build.sh`, put the patch and a
+`getdeps-patches` file (INI format) in `third-party/<project>/patches/`, where
+`<project>` is the getdeps manifest name. Use the corresponding build section
+(such as `[build.os=linux]`), the exact `subdir` from that section, and
+`patchfile = <filename>.patch`. A different source version is left untouched.
+Getdeps accepts one patch file per build section; quilt `series` files are only
+used by the CMake builds.
+
 Overall process:
 
 1. Get a working build environment (ideally one on old Ubuntu, one on MacOS)
