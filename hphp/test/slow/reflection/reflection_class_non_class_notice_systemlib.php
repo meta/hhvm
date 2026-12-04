@@ -5,7 +5,9 @@
 
 class Base {
   const type TBase = int;
-  public function f(): void {}
+  public int $p = 0;
+  public static int $sp = 0;
+  public function f(int $x): void {}
 }
 
 class C extends Base {}
@@ -28,6 +30,34 @@ function main_reflection_class_non_class_notice_systemlib(): void {
   echo (new ReflectionTypeConstant(C::class, 'TBase'))
     ->getDeclaringClass()
     ->getName();
+  echo "\n";
+
+  echo "ReflectionProperty: ";
+  echo (new ReflectionProperty(C::class, 'p'))->getDeclaringClass()->getName();
+  echo "\n";
+
+  echo "ReflectionProperty (static): ";
+  echo (new ReflectionProperty(C::class, 'sp'))->getDeclaringClass()->getName();
+  echo "\n";
+
+  $c = new C();
+  $c->dyn = 0;
+  echo "ReflectionProperty (dynamic): ";
+  echo (new ReflectionProperty($c, 'dyn'))->getDeclaringClass()->getName();
+  echo "\n";
+
+  echo "ReflectionParameter: ";
+  echo (new ReflectionMethod(C::class, 'f'))
+    ->getParameters()[0]
+    ->getDeclaringClass()
+    ?->getName();
+  echo "\n";
+
+  $info = dict['name' => 'x', 'class' => 'C', 'function' => 'gone'];
+  echo "ReflectionParameter (caller-supplied info): ";
+  echo (new ReflectionParameter(null, null, $info))
+    ->getDeclaringClass()
+    ?->getName();
   echo "\n";
 
   echo "done\n";

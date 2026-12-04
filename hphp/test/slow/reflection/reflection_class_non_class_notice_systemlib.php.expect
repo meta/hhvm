@@ -1,3 +1,8 @@
 ReflectionMethod: Base
 ReflectionTypeConstant: Base
+ReflectionProperty: Base
+ReflectionProperty (static): Base
+ReflectionProperty (dynamic): C
+ReflectionParameter: Base
+ReflectionParameter (caller-supplied info): C
 done
