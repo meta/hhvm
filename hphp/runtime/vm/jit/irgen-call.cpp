@@ -362,36 +362,6 @@ SSATmp* callImpl(IRGS& env, SSATmp* callee, const FCallArgs& fca,
   );
 }
 
-SSATmp* callFuncEntry(IRGS& env, const Func* calleePrototype,
-                      SSATmp* callee, SSATmp* objOrClass,
-                      SSATmp* calleeFP, uint32_t posArgcInclUnpack,
-                      bool asyncEagerReturn,
-                      bool addedUninitNamedParams) {
-  if (objOrClass == nullptr) objOrClass = cns(env, TNullptr);
-  assertx(objOrClass->isA(TNullptr) || objOrClass->isA(TObj|TCls));
-
-  auto const pubFP = env.irb->fs()[0].fp();
-  auto pubBcOff = bcOff(env);
-  if (env.irb->fs().inlineDepth()) {
-    auto const firstUnpubFP = env.irb->fs()[1].fp();
-    pubBcOff = firstUnpubFP->inst()->marker().sk().offset();
-  }
-
-  auto const arFlags = ActRec::encodeCallOffsetAndFlags(
-    pubBcOff,
-    asyncEagerReturn ? (1 << ActRec::AsyncEagerRet) : 0
-  );
-
-  auto const data = CallFuncEntryData {
-    calleePrototype,
-    posArgcInclUnpack,
-    arFlags,
-    env.formingRegion,
-    addedUninitNamedParams,
-  };
-  return gen(env, CallFuncEntry, data, calleeFP, pubFP, callee, objOrClass);
-}
-
 void handleCallReturn(IRGS& env, const Func* callee, SSATmp* retVal,
                       Offset asyncEagerOffset, bool unlikely) {
   // Insert a debugger interrupt check after returning from a call
@@ -1507,6 +1477,35 @@ void fcallFuncStr(IRGS& env, const FCallArgs& fca) {
 
 } // namespace
 
+SSATmp* callFuncEntry(IRGS& env, const Func* calleePrototype,
+                      SSATmp* callee, SSATmp* objOrClass,
+                      SSATmp* calleeFP, uint32_t posArgcInclUnpack,
+                      bool asyncEagerReturn,
+                      bool addedUninitNamedParams) {
+  if (objOrClass == nullptr) objOrClass = cns(env, TNullptr);
+  assertx(objOrClass->isA(TNullptr) || objOrClass->isA(TObj|TCls));
+
+  auto const pubFP = env.irb->fs()[0].fp();
+  auto pubBcOff = bcOff(env);
+  if (env.irb->fs().inlineDepth()) {
+    auto const firstUnpubFP = env.irb->fs()[1].fp();
+    pubBcOff = firstUnpubFP->inst()->marker().sk().offset();
+  }
+
+  auto const arFlags = ActRec::encodeCallOffsetAndFlags(
+    pubBcOff,
+    asyncEagerReturn ? (1 << ActRec::AsyncEagerRet) : 0
+  );
+
+  auto const data = CallFuncEntryData {
+    calleePrototype,
+    posArgcInclUnpack,
+    arFlags,
+    env.formingRegion,
+    addedUninitNamedParams,
+  };
+  return gen(env, CallFuncEntry, data, calleeFP, pubFP, callee, objOrClass);
+}
 template <typename T>
 void emitModuleBoundaryCheckKnownImpl(IRGS& env, const T* symbol) {
   auto const caller = curFunc(env);

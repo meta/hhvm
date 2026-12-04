@@ -57,6 +57,12 @@ Type callOutType(const Func* callee, uint32_t inOutIdx, bool mayIntercept);
  */
 void emitModuleBoundaryCheck(IRGS&, SSATmp* symbol, bool func = true);
 
+SSATmp* callFuncEntry(IRGS& env, const Func* calleePrototype,
+                      SSATmp* callee, SSATmp* objOrClass,
+                      SSATmp* calleeFP, uint32_t posArgcInclUnpack,
+                      bool asyncEagerReturn,
+                      bool addedUninitNamedParams);
+
 void emitModuleBoundaryCheckKnown(IRGS&, const Class* symbol);
 void emitModuleBoundaryCheckKnown(IRGS&, const Func* symbol);
 void emitModuleBoundaryCheckKnown(IRGS&, const Class::Prop* symbol);

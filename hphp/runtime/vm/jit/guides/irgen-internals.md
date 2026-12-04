@@ -102,10 +102,10 @@ Clamped between `AlwaysInlineVasmCostLimit` and `InliningMaxVasmCostLimit`.
   callee instructions
 - `LeaveInlineFrame` must post-dominate all callee instructions (excluding
   side exits / early returns)
-- Side exits from inlined code must publish frames using `InlineCall` before
-  exiting — `InlineCall` stores `m_sfp`, `m_savedRip`, and pushes to `rvmfp`
-- Inlined frames may not be materialized in memory initially —
-  `spillInlinedFrames()` materializes them when needed (e.g., before a side exit)
+- Func-entry side exits from inlined code call through `CallFuncEntry` using
+  the live callee frame; other side exits sync the stack before leaving through
+  the shared side-exit target
+- Inlined frames need not be materialized in memory before a side exit
 
 ## Optimization Pass Ordering
 
