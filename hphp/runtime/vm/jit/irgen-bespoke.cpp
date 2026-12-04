@@ -91,8 +91,6 @@ namespace HPHP::jit { namespace irgen {
 
 namespace {
 
-StaticString s_ColFromArray("ColFromArray");
-
 // Simple code-gen helpers that do a single bespoke op, possibly with a few
 // additional ops around them to produce better types. All of the mutating
 // helpers here consume a ref on the input and produce one on the output.
@@ -401,31 +399,6 @@ void emitSet(IRGS& env, SSATmp* arr, SSATmp* key, SSATmp* uncheckedVal,
 
 SSATmp* emitAppend(IRGS& env, SSATmp* arr, SSATmp* val) {
   return gen(env, BespokeAppend, arr, val);
-}
-
-SSATmp* emitEscalateToVanilla(
-    IRGS& env, SSATmp* arr, const StaticString& reason) {
-  auto const layout = arr->type().arrSpec().layout();
-  if (layout.vanilla()) return arr;
-  if (layout.bespoke()) {
-    auto const str = cns(env, reason.get());
-    auto const result = gen(env, BespokeEscalateToVanilla, arr, str);
-    decRef(env, arr);
-    return result;
-  }
-  return cond(
-    env,
-    [&](Block* taken) {
-      return gen(env, CheckType, TVanillaArrLike, taken, arr);
-    },
-    [&](SSATmp* vanilla) { return vanilla; },
-    [&]{
-      auto const str = cns(env, reason.get());
-      auto const type = TArrLike.narrowToLayout(ArrayLayout::Bespoke());
-      auto const bespoke = gen(env, AssertType, type, arr);
-      return gen(env, BespokeEscalateToVanilla, bespoke, str);
-    }
-  );
 }
 
 SSATmp* extractBase(IRGS& env) {
@@ -965,25 +938,6 @@ void emitBespokeAddElemC(IRGS& env) {
   emitSet(env, arr, key, value, arrLoc, finish);
 }
 
-void emitBespokeColFromArray(IRGS& env,
-                             CollectionType type) {
-  assertx(type != CollectionType::Pair);
-  auto const arr = popC(env);
-  auto const arrType = arr->type();
-  if (!arrType.subtypeOfAny(TVec, TDict)) PUNT(Bespoke-BadColType);
-  if (arrType <= TVec &&
-      !(type == CollectionType::Vector || type == CollectionType::ImmVector)) {
-    PUNT(Bespoke-ColTypeMismatch);
-  }
-  if (arrType <= TDict &&
-      (type == CollectionType::Vector || type == CollectionType::ImmVector)) {
-    PUNT(Bespoke-ColTypeMismatch);
-  }
-  auto const vanilla = emitEscalateToVanilla(env, arr, s_ColFromArray);
-  auto const col = gen(env, NewColFromArray, NewColData { type }, vanilla);
-  push(env, col);
-}
-
 void classGetTSImpl(IRGS& env, bool pushGenerics) {
   auto const arr = topC(env);
   auto const arrType = arr->type();
@@ -1237,6 +1191,7 @@ void emitBespoke(IRGS& env, const NormalizedInstruction& ni,
     case Op::IterInit:
     case Op::IterNext:
     case Op::UnsetM:
+    case Op::ColFromArray:
     case Op::AddNewElemC:
       // Standard implementation of these bytecodes handles all situations,
       // but benefits from specialized array typing.
@@ -1269,9 +1224,6 @@ void emitBespoke(IRGS& env, const NormalizedInstruction& ni,
       return;
     case Op::AddElemC:
       emitBespokeAddElemC(env);
-      return;
-    case Op::ColFromArray:
-      emitBespokeColFromArray(env, (CollectionType) ni.imm[0].u_OA);
       return;
     case Op::ClassGetTS:
       emitBespokeClassGetTS(env);

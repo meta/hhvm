@@ -68,6 +68,7 @@ namespace {
 
 //////////////////////////////////////////////////////////////////////
 
+const StaticString s_ColFromArray("ColFromArray");
 const StaticString s_uuinvoke("__invoke");
 const StaticString s_traceOpts("traceOpts");
 const StaticString s_trace("trace");
@@ -75,6 +76,31 @@ const StaticString s_file("file");
 const StaticString s_line("line");
 
 //////////////////////////////////////////////////////////////////////
+
+SSATmp* emitEscalateToVanilla(
+    IRGS& env, SSATmp* arr, const StaticString& reason) {
+  auto const layout = arr->type().arrSpec().layout();
+  if (layout.vanilla()) return arr;
+  if (layout.bespoke()) {
+    auto const str = cns(env, reason.get());
+    auto const result = gen(env, BespokeEscalateToVanilla, arr, str);
+    decRef(env, arr);
+    return result;
+  }
+  return cond(
+    env,
+    [&](Block* taken) {
+      return gen(env, CheckType, TVanillaArrLike, taken, arr);
+    },
+    [&](SSATmp* vanilla) { return vanilla; },
+    [&]{
+      auto const str = cns(env, reason.get());
+      auto const type = TArrLike.narrowToLayout(ArrayLayout::Bespoke());
+      auto const bespoke = gen(env, AssertType, type, arr);
+      return gen(env, BespokeEscalateToVanilla, bespoke, str);
+    }
+  );
+}
 
 void initProps(IRGS& env, const Class* cls) {
   cls->initPropHandle();
@@ -594,7 +620,10 @@ void emitColFromArray(IRGS& env, CollectionType type) {
                type == CollectionType::ImmVector))) {
       PUNT(ColTypeMismatch);
   }
-  push(env, gen(env, NewColFromArray, NewColData{type}, arr));
+  auto const vanilla = allowBespokeArrayLikes()
+    ? emitEscalateToVanilla(env, arr, s_ColFromArray)
+    : arr;
+  push(env, gen(env, NewColFromArray, NewColData{type}, vanilla));
 }
 
 void emitCheckClsReifiedGenericMismatch(IRGS& env) {
