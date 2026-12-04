@@ -25,7 +25,6 @@
 #include "hphp/util/data-block.h"
 
 #include <folly/synchronization/MicroSpinLock.h>
-#include <folly/MicroSpinLock.h>
 
 namespace HPHP::jit::x64 {
 

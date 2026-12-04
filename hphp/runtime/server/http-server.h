@@ -23,7 +23,7 @@
 #include "hphp/util/service-data.h"
 
 #include <atomic>
-#include <folly/MicroSpinLock.h>
+#include <folly/synchronization/MicroSpinLock.h>
 
 namespace HPHP {
 ///////////////////////////////////////////////////////////////////////////////
