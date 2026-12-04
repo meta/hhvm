@@ -33,6 +33,7 @@ use oxidized::ast_defs::OperatorNullFlavor;
 use oxidized::experimental_features::FeatureName;
 use oxidized::naming_phase_error::NamingPhaseError;
 use oxidized::nast;
+use oxidized::parser_options::ParserOptions;
 use oxidized::parsing_error::ParsingError;
 
 use crate::Env;
@@ -303,8 +304,9 @@ fn check_await_usage(expr: &Expr) -> AwaitUsage {
 /// It uses tmp_var_counter to allocate temporary variables, and replace_dd
 /// to update the $$ variable on the right of |> when it has to sequentialise
 /// |> expressions.
-#[derive(Debug, Clone, Default)]
-struct LiftAwait {
+#[derive(Debug, Clone)]
+struct LiftAwait<'opts> {
+    parser_options: &'opts ParserOptions,
     tmp_var_counter: isize,
     replace_dd: Option<nast::Expr_>,
     for_codegen: bool,
@@ -481,17 +483,28 @@ fn create_lifted_block(
     }
 }
 
-fn check_can_use_feature(env: &Env, pos: &Pos, feature: &FeatureName) {
-    if !env.active_experimental_features.contains(feature) {
-        env.emit_error(NamingPhaseError::Parsing(ParsingError::ParsingError {
-            pos: pos.clone(),
-            msg: format!("Cannot use unstable feature: `{}`", <&str>::from(feature)).into(),
-            quickfixes: vec![],
-        }));
+impl<'opts> LiftAwait<'opts> {
+    fn new(parser_options: &'opts ParserOptions) -> Self {
+        Self {
+            parser_options,
+            tmp_var_counter: 0,
+            replace_dd: None,
+            for_codegen: parser_options.codegen,
+            allow_con_of_seq: false,
+            leave_await: false,
+        }
     }
-}
 
-impl LiftAwait {
+    fn check_can_use_feature(&self, env: &Env, pos: &Pos, feature: &FeatureName) {
+        if !feature.can_use(self.parser_options, &env.active_experimental_features) {
+            env.emit_error(NamingPhaseError::Parsing(ParsingError::ParsingError {
+                pos: pos.clone(),
+                msg: format!("Cannot use unstable feature: `{}`", <&str>::from(feature)).into(),
+                quickfixes: vec![],
+            }));
+        }
+    }
+
     fn gen_tmp_local(&mut self) -> LocalId {
         let name = format!(
             "{}lift_await{}",
@@ -1280,7 +1293,11 @@ impl LiftAwait {
             Error(p) => {
                 if !self.allow_con_of_seq {
                     if let Some(pos) = p.as_ref() {
-                        check_can_use_feature(env, pos, &FeatureName::AllowExtendedAwaitSyntax);
+                        self.check_can_use_feature(
+                            env,
+                            pos,
+                            &FeatureName::AllowExtendedAwaitSyntax,
+                        );
                     }
                 }
                 if self.for_codegen {
@@ -1297,7 +1314,7 @@ impl LiftAwait {
     }
 }
 
-impl<'a> VisitorMut<'a> for LiftAwait {
+impl<'a> VisitorMut<'a> for LiftAwait<'_> {
     type Params = AstParams<Env, ()>;
     fn object(&mut self) -> &mut dyn VisitorMut<'a, Params = Self::Params> {
         self
@@ -1449,9 +1466,8 @@ impl<'a> VisitorMut<'a> for LiftAwait {
                 Ok(())
             }
             Stmt_::Concurrent(Block(stmts))
-                if env
-                    .active_experimental_features
-                    .contains(&FeatureName::AllowExtendedAwaitSyntax)
+                if FeatureName::AllowExtendedAwaitSyntax
+                    .can_use(self.parser_options, &env.active_experimental_features)
                     && self.for_codegen =>
             {
                 let mut exprs = vec![];
@@ -1527,14 +1543,13 @@ impl<'a> VisitorMut<'a> for LiftAwait {
                             expr.accept(env, self.object())?;
                             let is_await = expr.2.is_await();
                             match check_await_usage(expr) {
-                                AwaitUsage::Sequential | AwaitUsage::Error(None) => {
-                                    check_can_use_feature(
+                                AwaitUsage::Sequential | AwaitUsage::Error(None) => self
+                                    .check_can_use_feature(
                                         env,
                                         &expr.1,
                                         &FeatureName::AllowExtendedAwaitSyntax,
-                                    )
-                                }
-                                AwaitUsage::Error(Some(pos)) => check_can_use_feature(
+                                    ),
+                                AwaitUsage::Error(Some(pos)) => self.check_can_use_feature(
                                     env,
                                     &pos,
                                     &FeatureName::AllowExtendedAwaitSyntax,
@@ -1618,36 +1633,28 @@ impl<'a> VisitorMut<'a> for LiftAwait {
     }
 }
 
-pub fn elaborate_program(env: &mut Env, program: &mut nast::Program, for_codegen: bool) {
-    let mut la = LiftAwait {
-        for_codegen,
-        ..Default::default()
-    };
-    la.visit_program(env, program).unwrap();
+pub fn elaborate_program(
+    env: &mut Env,
+    program: &mut nast::Program,
+    parser_options: &ParserOptions,
+) {
+    LiftAwait::new(parser_options)
+        .visit_program(env, program)
+        .unwrap();
 }
 
-pub fn elaborate_fun_def(env: &mut Env, f: &mut nast::FunDef, for_codegen: bool) {
-    let mut la = LiftAwait {
-        for_codegen,
-        ..Default::default()
-    };
-    la.visit_fun_def(env, f).unwrap();
+pub fn elaborate_fun_def(env: &mut Env, f: &mut nast::FunDef, parser_options: &ParserOptions) {
+    LiftAwait::new(parser_options)
+        .visit_fun_def(env, f)
+        .unwrap();
 }
 
-pub fn elaborate_class_(env: &mut Env, c: &mut nast::Class_, for_codegen: bool) {
-    let mut la = LiftAwait {
-        for_codegen,
-        ..Default::default()
-    };
-    la.visit_class_(env, c).unwrap();
+pub fn elaborate_class_(env: &mut Env, c: &mut nast::Class_, parser_options: &ParserOptions) {
+    LiftAwait::new(parser_options).visit_class_(env, c).unwrap();
 }
 
-pub fn elaborate_stmt(env: &mut Env, t: &mut nast::Stmt, for_codegen: bool) {
-    let mut la = LiftAwait {
-        for_codegen,
-        ..Default::default()
-    };
-    la.visit_stmt(env, t).unwrap();
+pub fn elaborate_stmt(env: &mut Env, t: &mut nast::Stmt, parser_options: &ParserOptions) {
+    LiftAwait::new(parser_options).visit_stmt(env, t).unwrap();
 }
 
 #[cfg(test)]
@@ -1656,18 +1663,51 @@ mod tests {
     use hack_macros::hack_stmts;
     use nast::Def;
     use nast::Program;
+    use oxidized::experimental_features::FeatureStatus;
 
     use super::*;
+
+    #[test]
+    fn released_await_without_file_attribute() {
+        let parser_options = ParserOptions {
+            use_legacy_experimental_feature_config: false,
+            experimental_features: [(
+                "allow_extended_await_syntax".to_string(),
+                FeatureStatus::OngoingRelease,
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let env = Env::default();
+        LiftAwait::new(&parser_options).check_can_use_feature(
+            &env,
+            &Pos::NONE,
+            &FeatureName::AllowExtendedAwaitSyntax,
+        );
+        env.assert_no_errors();
+        assert!(env.active_experimental_features.is_empty());
+    }
+
+    fn elaborate_program(env: &mut Env, program: &mut nast::Program, for_codegen: bool) {
+        let parser_options = ParserOptions {
+            codegen: for_codegen,
+            ..Default::default()
+        };
+        super::elaborate_program(env, program, &parser_options);
+    }
 
     pub fn elaborate_program_test(
         env: &mut Env,
         program: &mut nast::Program,
         allow_con_of_seq: bool,
     ) {
+        let parser_options = ParserOptions {
+            codegen: true,
+            ..Default::default()
+        };
         let mut la = LiftAwait {
             allow_con_of_seq,
-            for_codegen: true,
-            ..Default::default()
+            ..LiftAwait::new(&parser_options)
         };
         la.visit_program(env, program).unwrap();
     }

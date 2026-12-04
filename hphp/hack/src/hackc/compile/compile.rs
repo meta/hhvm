@@ -316,6 +316,7 @@ fn emit_unit_from_text(
                 &path,
                 &mut ast,
                 opts,
+                create_parser_options(emitter.options()),
                 active_experimental_features,
             ) {
                 Ok(()) => profile_rust::time(move || {

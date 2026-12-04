@@ -2,5 +2,8 @@ Parser {
   Hack.Lang.UseLegacyExperimentalFeatureConfig = false
   Hack.Lang.ExperimentalFeatures {
     test_feature = OngoingRelease
+    pipe_await = OngoingRelease
+    allow_extended_await_syntax = OngoingRelease
+    allow_conditional_await_syntax = OngoingRelease
   }
 }

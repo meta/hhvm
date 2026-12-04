@@ -39,6 +39,7 @@ use oxidized::namespace_env;
 use oxidized::namespace_env::Mode;
 use oxidized::naming_phase_error::NamingPhaseError;
 use oxidized::nast;
+use oxidized::parser_options::ParserOptions;
 use oxidized::typechecker_options::TypecheckerOptions;
 use pass::Pass;
 use relative_path::RelativePath;
@@ -60,18 +61,12 @@ pub fn elaborate_program_for_codegen(
     path: &RelativePath,
     program: &mut nast::Program,
     opts: &CodegenOpts,
+    parser_options: ParserOptions,
     active_experimental_features: HashSet<FeatureName>,
 ) -> Result<(), Vec1<NamingPhaseError>> {
     assert!(matches!(ns_env.mode, Mode::ForCodegen));
-    let po = oxidized::parser_options::ParserOptions {
-        codegen: true,
-        disable_xhp_element_mangling: ns_env.disable_xhp_element_mangling,
-        // Do not copy the auto_ns_map; it's not read in this crate except via
-        // elaborate_namespaces_visitor, which uses the one in `ns_env` here
-        ..Default::default()
-    };
     let tco = TypecheckerOptions {
-        po,
+        po: parser_options,
         ..Default::default()
     };
     elaborate_namespaces_visitor::elaborate_program(ns_env, program);
@@ -80,7 +75,7 @@ pub fn elaborate_program_for_codegen(
     elaborate_package_expr(&env, program);
     elaborate_for_codegen(&env, program, opts);
     // Passes below here can emit errors
-    lift_await::elaborate_program(&mut env, program, tco.po.codegen);
+    lift_await::elaborate_program(&mut env, program, &tco.po);
     let errs = env.into_errors();
     match Vec1::try_from_vec(errs) {
         Err(_) => Ok(()),
@@ -99,7 +94,7 @@ pub fn elaborate_program(
     elaborate_common(&env, program);
     if !tco.po.codegen {
         lambda_captures::elaborate_program(&mut env, program);
-        lift_await::elaborate_program(&mut env, program, false);
+        lift_await::elaborate_program(&mut env, program, &tco.po);
     }
     env.into_errors()
 }
@@ -115,7 +110,7 @@ pub fn elaborate_fun_def(
     elaborate_common(&env, f);
     if !tco.po.codegen {
         lambda_captures::elaborate_fun_def(&mut env, f);
-        lift_await::elaborate_fun_def(&mut env, f, false);
+        lift_await::elaborate_fun_def(&mut env, f, &tco.po);
     }
     env.into_errors()
 }
@@ -131,7 +126,7 @@ pub fn elaborate_class_(
     elaborate_common(&env, c);
     if !tco.po.codegen {
         lambda_captures::elaborate_class_(&mut env, c);
-        lift_await::elaborate_class_(&mut env, c, false);
+        lift_await::elaborate_class_(&mut env, c, &tco.po);
     }
     env.into_errors()
 }
@@ -192,7 +187,7 @@ pub fn elaborate_stmt(
     elaborate_common(&env, t);
     if !tco.po.codegen {
         lambda_captures::elaborate_stmt(&mut env, t);
-        lift_await::elaborate_stmt(&mut env, t, false);
+        lift_await::elaborate_stmt(&mut env, t, &tco.po);
     }
     env.into_errors()
 }
