@@ -39,6 +39,7 @@
 #include <folly/concurrency/AtomicSharedPtr.h>
 #include <folly/futures/Future.h>
 #include <folly/stop_watch.h>
+#include <glog/logging.h>
 #include <functional>
 #include <memory>
 #include <string>
