@@ -315,7 +315,7 @@ TEST_F(ContProfConsumeTest, PreservesNativeFunctionOrderInputs) {
   ASSERT_TRUE(savedBeta);
   EXPECT_EQ((FuncOrder::FunctionProfile{299, 12}), savedAlpha->ordering);
   EXPECT_EQ((FuncOrder::FunctionProfile{10, 20}), savedBeta->ordering);
-  EXPECT_EQ(7, savedAlpha->functionExecutions());
+  EXPECT_EQ(12, savedAlpha->functionExecutions());
 
   auto const prepared = prepareContProfStartupCandidates(
     {*savedAlpha, *savedBeta}, m_units, 2

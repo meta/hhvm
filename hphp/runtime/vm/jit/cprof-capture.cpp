@@ -227,7 +227,7 @@ auto startKey(const TranslationCandidate& candidate) {
   return candidate.translation.startKey();
 }
 
-// Group candidates by start, with the winner first, for one-pass dedup below.
+// Group variants by start, then order them deterministically by count and shape.
 bool candidateLess(
   const TranslationCandidate& lhs,
   const TranslationCandidate& rhs
@@ -457,51 +457,35 @@ snapshotContProfProfileRecord(
   result.header.funcKey = std::move(*funcKey);
   result.ordering = ordering;
 
-  std::vector<const TranslationCandidate*> selectedCandidates;
-  selectedCandidates.reserve(candidates.size());
-
-  // Retain one translation per start. Keep the preferred candidate.
-  for (size_t i = 0; i < candidates.size();) {
-    auto const& selected = candidates[i];
-    auto const& translation = selected.translation;
-
-    selectedCandidates.push_back(&selected);
+  result.translations.reserve(candidates.size());
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    auto const& translation = candidates[i].translation;
     result.translations.push_back(translation);
-    if (stats && translation.initialSpOffset != 0) {
-      ++stats->translationsNonzeroStack;
+    if (stats) {
+      if (translation.initialSpOffset != 0) ++stats->translationsNonzeroStack;
+      if (i && startKey(candidates[i - 1]) == startKey(candidates[i])) {
+        ++stats->translationsAdditionalVariantsRetained;
+      }
     }
-
-    auto next = i + 1;
-    while (next < candidates.size() &&
-           startKey(selected) == startKey(candidates[next])) {
-      ++next;
-    }
-
-    i = next;
   }
 
-  if (stats) {
-    stats->translationsRetained = selectedCandidates.size();
-    stats->translationsStartDeduplicated =
-      candidates.size() - selectedCandidates.size();
-  }
+  if (stats) stats->translationsRetained = candidates.size();
 
   hphp_fast_map<TransID, uint32_t> localIndices;
-  localIndices.reserve(selectedCandidates.size());
-  for (size_t i = 0; i < selectedCandidates.size(); ++i) {
+  localIndices.reserve(candidates.size());
+  for (size_t i = 0; i < candidates.size(); ++i) {
     localIndices.emplace(
-      selectedCandidates[i]->transId,
-      static_cast<uint32_t>(i)
+      candidates[i].transId, static_cast<uint32_t>(i)
     );
   }
 
-  for (size_t i = 0; i < selectedCandidates.size(); ++i) {
-    auto const candidate = selectedCandidates[i];
-    if (candidate->translation.startKind != ContProfStartKind::Bytecode) {
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    auto const& candidate = candidates[i];
+    if (candidate.translation.startKind != ContProfStartKind::Bytecode) {
       continue;
     }
 
-    auto const predecessors = findPredTrans(*candidate->region, &profData);
+    auto const predecessors = findPredTrans(*candidate.region, &profData);
     auto& incoming = result.translations[i].incoming;
 
     for (auto const predecessor : predecessors) {
@@ -622,9 +606,9 @@ snapshotContProfProfileRecord(
   }
 
   if (sourceTransIds) {
-    sourceTransIds->reserve(selectedCandidates.size());
-    for (auto const candidate : selectedCandidates) {
-      sourceTransIds->push_back(candidate->transId);
+    sourceTransIds->reserve(candidates.size());
+    for (auto const& candidate : candidates) {
+      sourceTransIds->push_back(candidate.transId);
     }
   }
   if (prologueSourceTransIds) {

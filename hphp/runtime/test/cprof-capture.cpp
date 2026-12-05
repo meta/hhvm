@@ -317,7 +317,7 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   stats.translationsExamined = 7;
   stats.translationsEligible = 3;
   stats.translationsRetained = 2;
-  stats.translationsStartDeduplicated = 1;
+  stats.translationsAdditionalVariantsRetained = 1;
   stats.translationsNonzeroStack = 1;
   stats.stackPostconditionOmittedSlots = 1;
   stats.translationsWithOmittedStackPostconditions = 1;
@@ -348,7 +348,7 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   EXPECT_EQ(0, stats.translationsExamined);
   EXPECT_EQ(0, stats.translationsEligible);
   EXPECT_EQ(0, stats.translationsRetained);
-  EXPECT_EQ(0, stats.translationsStartDeduplicated);
+  EXPECT_EQ(0, stats.translationsAdditionalVariantsRetained);
   EXPECT_EQ(0, stats.translationsNonzeroStack);
   EXPECT_EQ(0, stats.stackPostconditionOmittedSlots);
   EXPECT_EQ(0, stats.translationsWithOmittedStackPostconditions);
@@ -465,34 +465,39 @@ TEST_F(ContProfCaptureTest, CapturesNonzeroTranslations) {
   EXPECT_EQ(expected, record->translations);
 }
 
-TEST_F(ContProfCaptureTest, SelectsBestDuplicate) {
+TEST_F(ContProfCaptureTest, RetainsEntryVariantsInDeterministicOrder) {
   ProfData profData;
   profData.resetCounters(100);
 
   auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
   auto const cold = addProfileTranslation(profData, main, 3, 5);
-  addProfileTranslation(profData, main, 2, 7);
-  auto const selected = addProfileTranslation(profData, main, 1, 7);
+  auto const longer = addProfileTranslation(profData, main, 2, 7);
+  auto const shorter = addProfileTranslation(profData, main, 1, 7);
   profData.transRec(cold)->setAsmSize(128);
-  profData.transRec(selected)->setAsmSize(32);
+  profData.transRec(shorter)->setAsmSize(32);
 
   ContProfCaptureStats stats{};
+  std::vector<TransID> sourceTransIds;
   auto const record = snapshotContProfProfileRecord(
-    profData, *func(), nullptr, &stats
+    profData, *func(), &sourceTransIds, &stats
   );
   ASSERT_TRUE(record);
   EXPECT_EQ(3, stats.translationsExamined);
   EXPECT_EQ(3, stats.translationsEligible);
-  EXPECT_EQ(1, stats.translationsRetained);
-  EXPECT_EQ(2, stats.translationsStartDeduplicated);
+  EXPECT_EQ(3, stats.translationsRetained);
+  EXPECT_EQ(2, stats.translationsAdditionalVariantsRetained);
   expectRejections(stats, {});
 
   std::vector<ContProfProfileTranslation> expected{
     {ContProfStartKind::FuncEntry, 0, 1, 7},
+    {ContProfStartKind::FuncEntry, 0, 2, 7},
+    {ContProfStartKind::FuncEntry, 0, 3, 5},
   };
   expected.front().asmSize = 32;
-  EXPECT_EQ(7, record->functionExecutions());
+  expected.back().asmSize = 128;
+  EXPECT_EQ(19, record->functionExecutions());
   EXPECT_EQ(expected, record->translations);
+  EXPECT_EQ((std::vector<TransID>{shorter, longer, cold}), sourceTransIds);
 }
 
 TEST_F(ContProfCaptureTest, CapturesFullFunctionOrderingBeforeFiltering) {
@@ -521,14 +526,15 @@ TEST_F(ContProfCaptureTest, CapturesFullFunctionOrderingBeforeFiltering) {
   );
   ASSERT_TRUE(record);
   EXPECT_EQ((FuncOrder::FunctionProfile{241, 23}), record->ordering);
-  EXPECT_EQ(7, record->functionExecutions());
-  ASSERT_EQ(2, record->translations.size());
+  EXPECT_EQ(12, record->functionExecutions());
+  ASSERT_EQ(3, record->translations.size());
   EXPECT_EQ(20, record->translations[0].asmSize);
-  EXPECT_EQ(80, record->translations[1].asmSize);
+  EXPECT_EQ(100, record->translations[1].asmSize);
+  EXPECT_EQ(80, record->translations[2].asmSize);
   EXPECT_EQ(4, stats.translationsExamined);
   EXPECT_EQ(3, stats.translationsEligible);
-  EXPECT_EQ(2, stats.translationsRetained);
-  EXPECT_EQ(1, stats.translationsStartDeduplicated);
+  EXPECT_EQ(3, stats.translationsRetained);
+  EXPECT_EQ(1, stats.translationsAdditionalVariantsRetained);
   expectRejections(stats, {{Rejection::UnexpectedBlock, 1}});
 }
 
@@ -674,7 +680,7 @@ TEST_F(ContProfCaptureTest, SaturatesCallerWeights) {
   EXPECT_EQ(std::numeric_limits<uint64_t>::max(), record->callers[0].count);
 }
 
-TEST_F(ContProfCaptureTest, SelectsBestBytecodeDuplicate) {
+TEST_F(ContProfCaptureTest, RetainsBytecodeVariantsInDeterministicOrder) {
   ProfData profData;
   profData.resetCounters(100);
 
@@ -695,6 +701,18 @@ TEST_F(ContProfCaptureTest, SelectsBestBytecodeDuplicate) {
       1,
       7,
     },
+    {
+      ContProfStartKind::Bytecode,
+      static_cast<uint32_t>(emptyMid().offset()),
+      2,
+      7,
+    },
+    {
+      ContProfStartKind::Bytecode,
+      static_cast<uint32_t>(emptyMid().offset()),
+      3,
+      5,
+    },
   };
   EXPECT_EQ(7, record->functionExecutions());
   EXPECT_EQ(expected, record->translations);
@@ -713,8 +731,55 @@ TEST_F(ContProfCaptureTest, RequiresEntryTranslation) {
   EXPECT_EQ(1, stats.translationsExamined);
   EXPECT_EQ(1, stats.translationsEligible);
   EXPECT_EQ(1, stats.translationsRetained);
-  EXPECT_EQ(0, stats.translationsStartDeduplicated);
+  EXPECT_EQ(0, stats.translationsAdditionalVariantsRetained);
   expectRejections(stats, {{Rejection::InvalidFinalRecord, 1}});
+}
+
+TEST_F(ContProfCaptureTest, PreservesVariantPredecessorsAndSourceIds) {
+  ProfData profData;
+  profData.resetCounters(100);
+  auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
+  auto const coldEntry = addProfileTranslation(profData, main, 2, 5);
+  auto const hotEntry = addProfileTranslation(profData, main, 2, 7);
+  auto const rejected = addProfileTranslation(
+    profData, main, 2, 11, SBInvOffset{1}
+  );
+  auto const zeroCount = addProfileTranslation(profData, main, 2, 0);
+  auto const coldMid = addProfileTranslation(
+    profData, mid(), 1, 3, SBInvOffset{1}, {}, {coldEntry, rejected}
+  );
+  auto const hotMid = addProfileTranslation(
+    profData, mid(), 1, 4, SBInvOffset{1}, {},
+    {coldEntry, hotEntry, zeroCount}
+  );
+
+  ContProfCaptureStats stats{};
+  std::vector<TransID> sourceTransIds;
+  auto const record = snapshotContProfProfileRecord(
+    profData, *func(), &sourceTransIds, &stats
+  );
+  ASSERT_TRUE(record);
+  ASSERT_EQ(4, record->translations.size());
+  EXPECT_EQ((std::vector<TransID>{hotEntry, coldEntry, hotMid, coldMid}),
+            sourceTransIds);
+  // Identical transported guards do not collapse distinct native variants.
+  EXPECT_EQ(record->translations[0].localTypeGuards,
+            record->translations[1].localTypeGuards);
+  EXPECT_EQ(7, record->translations[0].executionCount);
+  EXPECT_EQ(5, record->translations[1].executionCount);
+  EXPECT_EQ(4, record->translations[2].executionCount);
+  EXPECT_EQ(3, record->translations[3].executionCount);
+  EXPECT_EQ((std::vector<uint32_t>{0, 1}), record->translations[2].incoming);
+  EXPECT_EQ((std::vector<uint32_t>{1}), record->translations[3].incoming);
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *func()));
+  EXPECT_EQ(6, stats.translationsExamined);
+  EXPECT_EQ(4, stats.translationsEligible);
+  EXPECT_EQ(4, stats.translationsRetained);
+  EXPECT_EQ(2, stats.translationsAdditionalVariantsRetained);
+  EXPECT_EQ(2, stats.translationsNonzeroStack);
+  expectRejections(stats, {
+    {Rejection::UnexpectedBlock, 1}, {Rejection::ZeroExecutionCount, 1}
+  });
 }
 
 TEST_F(ContProfCaptureTest, CapturesNonzeroStackStateAndIncoming) {
@@ -1503,7 +1568,8 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
       ServiceData::exportCounterByKey(
         "jit.cprof.capture.translations_retained").value_or(0),
       ServiceData::exportCounterByKey(
-        "jit.cprof.capture.translations_start_deduplicated").value_or(0),
+        "jit.cprof.capture.translations_additional_variants_retained"
+      ).value_or(0),
       ServiceData::exportCounterByKey(
         "jit.cprof.capture.rejected.invalid_stack_offset").value_or(0),
       ServiceData::exportCounterByKey(
@@ -1525,7 +1591,7 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
   EXPECT_FALSE(captureContProfProfile(profData, *func()));
 
   auto const main = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
-  auto const discardedMainTransId = addProfileTranslation(profData, main, 3, 5);
+  auto const additionalMainTransId = addProfileTranslation(profData, main, 3, 5);
   auto const selectedMainTransId = addProfileTranslation(profData, main, 2, 7);
   addProfileTranslation(profData, main, 1, 5, SBInvOffset{1});
   addProfileTranslation(profData, main, 1, 5, SBInvOffset{-1});
@@ -1553,9 +1619,10 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
 
   auto const direct = snapshotContProfProfileRecord(profData, *func());
   ASSERT_TRUE(direct);
-  ASSERT_EQ(2, direct->translations.size());
-  EXPECT_TRUE(direct->translations[0].targetProfiles.empty());
-  EXPECT_TRUE(direct->translations[1].targetProfiles.empty());
+  ASSERT_EQ(3, direct->translations.size());
+  for (auto const& translation : direct->translations) {
+    EXPECT_TRUE(translation.targetProfiles.empty());
+  }
 
   EXPECT_TRUE(captureContProfProfile(profData, *func()));
 
@@ -1585,11 +1652,13 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
     decRefProfileKey(2'000'001),
     selectedMidValue,
   };
-  ScopedDecRefProfile const discarded{
-    discardedMainTransId,
+  auto const additionalValue =
+    makeDecRefProfileValue(23, 15, 4, 7, 1, KindOfVec);
+  ScopedDecRefProfile const additional{
+    additionalMainTransId,
     0,
     decRefProfileKey(2'000'002),
-    makeDecRefProfileValue(23, 15, 4, 7, 1, KindOfVec),
+    additionalValue,
   };
   ScopedDecRefProfile const later{
     laterMainTransId,
@@ -1639,8 +1708,8 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
   );
   ASSERT_NE(records.end(), stored);
 
-  EXPECT_EQ(7, stored->functionExecutions());
-  ASSERT_EQ(2, stored->translations.size());
+  EXPECT_EQ(12, stored->functionExecutions());
+  ASSERT_EQ(3, stored->translations.size());
   ASSERT_EQ(1, stored->prologues.size());
   ASSERT_EQ(1, stored->prologues[0].targetProfiles.size());
   EXPECT_EQ(
@@ -1666,7 +1735,17 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
     entry.targetProfiles[1]
   );
 
-  auto const& bytecode = stored->translations[1];
+  auto const& additionalEntry = stored->translations[1];
+  EXPECT_EQ(ContProfStartKind::FuncEntry, additionalEntry.startKind);
+  EXPECT_EQ(3, additionalEntry.regionLength);
+  EXPECT_EQ(5, additionalEntry.executionCount);
+  ASSERT_EQ(1, additionalEntry.targetProfiles.size());
+  EXPECT_EQ(
+    makeContProfDecRefTargetProfile(0, 2'000'002, additionalValue),
+    additionalEntry.targetProfiles[0]
+  );
+
+  auto const& bytecode = stored->translations[2];
   ASSERT_EQ(ContProfStartKind::Bytecode, bytecode.startKind);
   EXPECT_EQ(emptyMid().offset(), bytecode.offset());
   EXPECT_EQ(13, bytecode.executionCount);
@@ -1712,7 +1791,7 @@ TEST_F(ContProfCaptureTest, StoresFirstRecordAndFinalizesTargetProfilesOnce) {
   // The direct snapshot above is not a capture attempt. The controller saw
   // one failure, two new records, and one valid duplicate snapshot.
   auto const countersAfter = counters();
-  std::array<int64_t, 11> const deltas{4, 3, 1, 2, 1, 12, 8, 5, 3, 4, 2};
+  std::array<int64_t, 11> const deltas{4, 3, 1, 2, 1, 12, 8, 8, 3, 4, 2};
   for (size_t i = 0; i < deltas.size(); ++i) {
     EXPECT_EQ(countersBefore[i] + deltas[i], countersAfter[i]);
   }

@@ -68,11 +68,11 @@ enum class ContProfStackPostconditionRejection {
  * terminal function failures. Other reasons count the first rejection of each
  * examined translation, including when the function snapshot succeeds.
  * InvalidEntry also covers malformed bytecode starts.
- * Examined/eligible translation counts precede per-start deduplication.
- * Retained/start-deduplicated counts precede final record validation.
+ * All eligible translations are retained. Additional variants count retained
+ * translations beyond the first at each start, before final record validation.
  * Nonzero-stack translations are a subset of retained translations.
  * Omitted stack slots count cleared temporary callee inputs outside the
- * caller's bound, only in eligible translations, before per-start dedup.
+ * caller's bound, only in eligible translations, before final record validation.
  * Stack-postcondition details partition InvalidStackPostconditions. The
  * no-candidates flag means at least one stack postcondition was rejected and
  * no translation survived admission. The
@@ -89,7 +89,7 @@ struct ContProfCaptureStats {
   size_t translationsExamined{};
   size_t translationsEligible{};
   size_t translationsRetained{};
-  size_t translationsStartDeduplicated{};
+  size_t translationsAdditionalVariantsRetained{};
   size_t translationsNonzeroStack{};
   size_t stackPostconditionOmittedSlots{};
   size_t translationsWithOmittedStackPostconditions{};
@@ -117,8 +117,8 @@ struct ContProfCaptureStats {
 };
 
 /*
- * Snapshot the representable, positive-count translations for `func`,
- * retaining one preferred translation per start. Returns nullopt if no valid
+ * Snapshot all representable, positive-count translations for `func`,
+ * retaining every variant at each start. Returns nullopt if no valid
  * portable record can be produced. If non-null, `sourceTransIds` receives the
  * original TransID for each retained translation; `prologueSourceTransIds`
  * similarly receives one ID for each captured prologue bucket.

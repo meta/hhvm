@@ -99,8 +99,8 @@ auto const s_translationsEligible = ContProfCounter(
 auto const s_translationsRetained = ContProfCounter(
   "jit.cprof.capture.translations_retained"
 );
-auto const s_translationsStartDeduplicated = ContProfCounter(
-  "jit.cprof.capture.translations_start_deduplicated"
+auto const s_translationsAdditionalVariantsRetained = ContProfCounter(
+  "jit.cprof.capture.translations_additional_variants_retained"
 );
 auto const s_translationsNonzeroStack = ContProfCounter(
   "jit.cprof.capture.translations_nonzero_stack"
@@ -395,7 +395,10 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
   addCount(s_translationsExamined, stats.translationsExamined);
   addCount(s_translationsEligible, stats.translationsEligible);
   addCount(s_translationsRetained, stats.translationsRetained);
-  addCount(s_translationsStartDeduplicated, stats.translationsStartDeduplicated);
+  addCount(
+    s_translationsAdditionalVariantsRetained,
+    stats.translationsAdditionalVariantsRetained
+  );
   addCount(s_translationsNonzeroStack, stats.translationsNonzeroStack);
   addCount(s_missingRegions, stats.missingRegions);
   addCount(s_multipleBlockRegions, stats.multipleBlockRegions);
