@@ -104,22 +104,22 @@ struct ThriftSinkTest : testing::Test {
     object = Object{};
     flush();
   }
-  void flush() { evb.getEventBase()->runInEventBaseThreadAndWait([] {}); }
+  void flush() { evb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([] {}); }
   Object genCredits() {
     return thrift::HHVM_MN(TClientSink, genCreditsOrFinalResponse)(object.get());
   }
   void grant(int32_t n) {
-    evb.getEventBase()->runInEventBaseThreadAndWait([&] {
+    evb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
       EXPECT_TRUE(client->onSinkRequestN(n));
     });
   }
   void finish(std::unique_ptr<folly::IOBuf> bytes) {
-    evb.getEventBase()->runInEventBaseThreadAndWait([&] {
+    evb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
       client->onFinalResponse({std::move(bytes), {}});
     });
   }
   void error(folly::exception_wrapper ex) {
-    evb.getEventBase()->runInEventBaseThreadAndWait([&] {
+    evb.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
       client->onFinalResponseError(std::move(ex));
     });
   }
@@ -291,7 +291,7 @@ TEST_F(ThriftSinkTest, DisablingResetsInlineBudget) {
 
 TEST_F(ThriftSinkTest, ArrivalRacesEmptyPollAndWait) {
   for (int i = 0; i < 100; ++i) {
-    evb.getEventBase()->runInEventBaseThread([&] {
+    evb.getEventBaseKeepAlive()->runInEventBaseThread([&] {
       std::ignore = client->onSinkRequestN(1);
     });
     EXPECT_TRUE(same(HHVM_FN(join)(genCredits()),

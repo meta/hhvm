@@ -168,7 +168,7 @@ struct ThriftStreamHeaderTest : ThriftStreamTest,
 TEST_P(ThriftStreamHeaderTest, HeaderPreservesOpenStream) {
   Object pending;
   if (!GetParam()) pending = genNext();
-  eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+  eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
     EXPECT_TRUE(client->onStreamHeaders({{}, {}}));
   });
   if (GetParam()) {
@@ -191,7 +191,7 @@ INSTANTIATE_TEST_SUITE_P(BufferedAndWaiting, ThriftStreamHeaderTest,
 TEST_F(ThriftStreamTest, OrderedHeadersReplenishCredits) {
   // Exceed the initial credit budget using only ordered headers.
   for (int batch = 0; batch < 3; ++batch) {
-    eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+    eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
       for (int i = 0; i < 4; ++i) {
         std::ignore = client->onStreamNext(
           {folly::IOBuf::create(0), {}, true}
@@ -200,7 +200,7 @@ TEST_F(ThriftStreamTest, OrderedHeadersReplenishCredits) {
     });
     auto pending = genNext();
     // Wait for queued RequestN callbacks before reading server.credits.
-    eventBase.getEventBase()->runInEventBaseThreadAndWait([] {});
+    eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([] {});
     auto const result = HHVM_FN(join)(pending).toArray();
     ASSERT_TRUE(result[0].isArray());
     EXPECT_TRUE(result[0].toArray().empty());
@@ -210,7 +210,7 @@ TEST_F(ThriftStreamTest, OrderedHeadersReplenishCredits) {
   }
 
   // The refill threshold leaves a header and completion for the next drain.
-  eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+  eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
     std::ignore = client->onStreamNext({folly::IOBuf::copyBuffer("A"), {}});
     EXPECT_TRUE(client->onStreamHeaders({{}, {}}));
     std::ignore = client->onStreamNext({folly::IOBuf::create(0), {}, true});
@@ -234,7 +234,7 @@ TEST_F(ThriftStreamTest, OrderedHeadersReplenishCredits) {
 
 TEST_F(ThriftStreamTest, EmptyCompletion) {
   auto pending = genNext();
-  eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+  eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
     client->onStreamComplete();
   });
   auto const result = HHVM_FN(join)(pending).toArray();
@@ -244,7 +244,7 @@ TEST_F(ThriftStreamTest, EmptyCompletion) {
 }
 
 TEST_F(ThriftStreamTest, PayloadBeforeError) {
-  eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+  eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
     EXPECT_TRUE(client->onStreamHeaders({{}, {}}));
     std::ignore = client->onStreamNext({folly::IOBuf::copyBuffer("value"), {}});
     client->onStreamError(
@@ -263,7 +263,7 @@ TEST_F(ThriftStreamTest, PayloadBeforeError) {
 }
 
 TEST_F(ThriftStreamTest, PayloadBeforeEncodedError) {
-  eventBase.getEventBase()->runInEventBaseThreadAndWait([&] {
+  eventBase.getEventBaseKeepAlive()->runInEventBaseThreadAndWait([&] {
     EXPECT_TRUE(client->onStreamHeaders({{}, {}}));
     std::ignore = client->onStreamNext({folly::IOBuf::copyBuffer("value"), {}});
     client->onStreamError(
