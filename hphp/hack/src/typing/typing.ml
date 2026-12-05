@@ -10101,7 +10101,8 @@ end = struct
       let in_loop_outer = env.in_loop in
       let alias_depth =
         if in_loop_outer then
-          1
+          (* Nested loops still need a second pass for repeated iterations. *)
+          2
         else
           Typing_alias.get_depth (pos, st)
       in
