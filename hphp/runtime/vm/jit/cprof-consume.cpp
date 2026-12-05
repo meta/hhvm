@@ -712,10 +712,10 @@ ContProfStartupCandidates prepareContProfStartupCandidates(
   ordered.reserve(records.size());
   for (auto const& record : records) ordered.push_back(&record);
   std::sort(ordered.begin(), ordered.end(), [](auto const lhs, auto const rhs) {
-    auto const lhsExecutions = lhs->functionExecutions();
-    auto const rhsExecutions = rhs->functionExecutions();
-    if (lhsExecutions != rhsExecutions) {
-      return lhsExecutions > rhsExecutions;
+    auto const lhsSamples = lhs->ordering.samples;
+    auto const rhsSamples = rhs->ordering.samples;
+    if (lhsSamples != rhsSamples) {
+      return lhsSamples > rhsSamples;
     }
     return lhs->header.funcKey < rhs->header.funcKey;
   });

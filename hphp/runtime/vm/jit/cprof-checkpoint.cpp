@@ -271,10 +271,10 @@ selectContProfCheckpointRecords(
     selected.begin() + kMaxCheckpointRecords,
     selected.end(),
     [&](auto const lhs, auto const rhs) {
-      auto const lhsExecutions = lhs->functionExecutions();
-      auto const rhsExecutions = rhs->functionExecutions();
-      if (lhsExecutions != rhsExecutions) {
-        return lhsExecutions > rhsExecutions;
+      auto const lhsSamples = lhs->ordering.samples;
+      auto const rhsSamples = rhs->ordering.samples;
+      if (lhsSamples != rhsSamples) {
+        return lhsSamples > rhsSamples;
       }
       return keyLess(lhs, rhs);
     }

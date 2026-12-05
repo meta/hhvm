@@ -644,7 +644,7 @@ TEST(ContProfCheckpoint, AtomicallyReplacesFile) {
   ).value_or(-1));
 }
 
-TEST(ContProfCheckpoint, SelectsHottestRecordsWithinLimit) {
+TEST(ContProfCheckpoint, RecordLimitUsesFullProfileCounts) {
   folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
   auto const path = temp.path().native() + "/checkpoint.cprof";
   constexpr size_t recordLimit = 100'000;
@@ -656,8 +656,9 @@ TEST(ContProfCheckpoint, SelectsHottestRecordsWithinLimit) {
     records.push_back(makeRecord(
       std::to_string(1'000'000 + i),
       1,
-      i == recordLimit ? 2 : 1
+      i == recordLimit ? 1 : 2
     ));
+    records.back().ordering.samples = i == recordLimit ? 2 : 1;
   }
 
   ASSERT_TRUE(writeContProfCheckpointFile(path, records));

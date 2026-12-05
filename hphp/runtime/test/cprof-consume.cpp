@@ -206,8 +206,10 @@ struct ContProfConsumeTest : testing::Test {
     ASSERT_TRUE(betaKey);
     m_alpha.header = {*alphaKey, 1};
     m_alpha.translations = {{ContProfStartKind::FuncEntry, 1, 2, 7}};
+    m_alpha.ordering.samples = 7;
     m_beta.header = {*betaKey, 1};
     m_beta.translations = {{ContProfStartKind::FuncEntry, 0, 2, 13}};
+    m_beta.ordering.samples = 13;
     m_units.emplace(alphaKey->resolutionUnitPath, m_unit.get());
     m_units.emplace(betaKey->resolutionUnitPath, m_unit.get());
   }
@@ -248,6 +250,7 @@ TEST_F(ContProfConsumeTest, ReportsPreparedProfileAgeInSeconds) {
   auto stale = m_alpha;
   stale.header.funcKey.bytecodeUnitHash = SHA1{uint64_t{2}};
   stale.translations.front().executionCount = 100;
+  stale.ordering.samples = 100;
   auto const prepared = prepareContProfStartupCandidates(
     {stale, m_alpha, m_beta}, m_units, 1
   );
@@ -360,6 +363,7 @@ TEST_F(ContProfConsumeTest, StaleHotterRecordDoesNotConsumeSlot) {
   auto stale = m_alpha;
   stale.header.funcKey.bytecodeUnitHash = SHA1{uint64_t{2}};
   stale.translations.front().executionCount = 100;
+  stale.ordering.samples = 100;
 
   auto const prepared = prepareContProfStartupCandidates(
     {stale, m_alpha}, m_units, 1
@@ -504,18 +508,19 @@ TEST_F(ContProfConsumeTest, IncompatibleEntryDoesNotConsumeSlot) {
   EXPECT_EQ(2, prepared.recordsResolved);
 }
 
-TEST_F(ContProfConsumeTest, CapSelectsHottestCompatibleFunction) {
+TEST_F(ContProfConsumeTest, CapUsesFullProfileCounts) {
+  m_alpha.ordering.samples = 20;
   auto const prepared = prepareContProfStartupCandidates(
     {m_alpha, m_beta}, m_units, 1
   );
 
   ASSERT_EQ(1, prepared.candidates.size());
-  EXPECT_EQ(m_betaFunc, prepared.candidates.front().func);
+  EXPECT_EQ(m_alphaFunc, prepared.candidates.front().func);
   EXPECT_EQ(1, prepared.recordsResolved);
 }
 
 TEST_F(ContProfConsumeTest, EqualHotnessUsesKeyOrder) {
-  m_beta.translations.front().executionCount = 7;
+  m_beta.ordering.samples = 7;
 
   auto const prepared = prepareContProfStartupCandidates(
     {m_beta, m_alpha}, m_units, 1
@@ -661,9 +666,11 @@ void ContProfConsumeTest::checkReuse(double probability, bool captureEnabled) {
   auto stale = m_alpha;
   stale.header.funcKey.bytecodeUnitHash = SHA1{uint64_t{2}};
   stale.translations.front().executionCount = 100;
+  stale.ordering.samples = 100;
   auto invalid = m_alpha;
   invalid.translations.front().regionLength = 0;
   invalid.translations.front().executionCount = 50;
+  invalid.ordering.samples = 50;
   std::vector<ContProfProfileRecord> records{stale, invalid, m_beta};
   std::sort(records.begin(), records.end(), [](auto const& a, auto const& b) {
     return a.header.funcKey < b.header.funcKey;
@@ -1158,6 +1165,7 @@ void prepareStartupUnits(int numWorkers) {
     record.translations = {{
       ContProfStartKind::FuncEntry, 0, 2, 10 * (emitters.size() + 1)
     }};
+    record.ordering.samples = 10 * (emitters.size() + 1);
     records.push_back(std::move(record));
     emitters.push_back(std::move(emitter));
   }
@@ -1188,6 +1196,7 @@ void prepareStartupUnits(int numWorkers) {
     auto record = records.front();
     record.header.funcKey.resolutionUnitPath = path;
     record.translations.front().executionCount = 10 * (records.size() + 1);
+    record.ordering.samples = 10 * (records.size() + 1);
     records.push_back(std::move(record));
   }
 
