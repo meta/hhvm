@@ -73,7 +73,7 @@ uint64_t ContProfProfileRecord::functionExecutions() const {
 
 bool ContProfProfileRecord::hasCanonicalTranslationOrder() const {
   for (size_t i = 1; i < translations.size(); ++i) {
-    if (translations[i - 1].startKey() >= translations[i].startKey()) {
+    if (translations[i - 1].startKey() > translations[i].startKey()) {
       return false;
     }
   }

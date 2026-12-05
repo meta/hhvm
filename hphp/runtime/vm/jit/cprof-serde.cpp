@@ -33,9 +33,8 @@ namespace HPHP::jit::cprof {
 
 namespace {
 
-// The repository schema may be overridden by a deployment. Reject layouts
-// independently, before interpreting any record contents.
-constexpr uint32_t kRecordLayoutVersion = 6;
+// Format version for external readers.
+constexpr uint32_t kRecordLayoutVersion = 7;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;

@@ -25,6 +25,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -325,16 +326,20 @@ LoadedUnits loadStartupUnits(
 }
 
 void discardConflictingMethProfiles(ContProfStartupCandidate& candidate) {
-  // Synthetic entries have distinct SrcKeys and one imported translation per
-  // start, so their profiles cannot reduce with another entry's profiles.
-  using Site = std::pair<Offset, const StringData*>;
+  using Site = std::tuple<uint64_t, Offset, const StringData*>;
+  auto const site = [](auto const& translation, auto const& profile) {
+    // Synthetic offsets are shared by distinct entry arities.
+    auto const entry = profile.bytecodeOffset < 0
+      ? translation.start.toAtomicInt() : uint64_t{0};
+    return Site{entry, profile.bytecodeOffset, profile.name};
+  };
   std::map<Site, const Func*> methods;
   for (auto const& translation : candidate.translations) {
     for (auto const& profile : translation.targetProfiles) {
-      if (!profile.meth || profile.bytecodeOffset < 0) continue;
+      if (!profile.meth) continue;
       auto const func = profile.meth->uniqueMeth();
       auto const [it, inserted] = methods.emplace(
-        Site{profile.bytecodeOffset, profile.name}, func
+        site(translation, profile), func
       );
       if (!inserted && it->second != func) it->second = nullptr;
     }
@@ -345,8 +350,7 @@ void discardConflictingMethProfiles(ContProfStartupCandidate& candidate) {
   for (auto& translation : candidate.translations) {
     auto const removed = std::erase_if(
       translation.targetProfiles, [&] (auto const& profile) {
-        return profile.meth && profile.bytecodeOffset >= 0 &&
-          !methods.at(Site{profile.bytecodeOffset, profile.name});
+        return profile.meth && !methods.at(site(translation, profile));
       }
     );
     s_methConflicts->addValue(removed);

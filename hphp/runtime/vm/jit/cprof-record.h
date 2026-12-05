@@ -175,6 +175,7 @@ struct ContProfCaller {
 
 struct ContProfProfileRecord {
   ContProfRecordHeader header{};
+  // Ordered by start key; each element retains a separate profiling identity.
   std::vector<ContProfProfileTranslation> translations;
   // Strictly ordered by numArgs; absent buckets use on-demand prologues.
   std::vector<ContProfProfilePrologue> prologues;

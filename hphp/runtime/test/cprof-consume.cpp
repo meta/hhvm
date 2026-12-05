@@ -376,7 +376,7 @@ TEST_F(ContProfConsumeTest, StaleHotterRecordDoesNotConsumeSlot) {
   EXPECT_EQ(7, candidate.translations.front().executionCount);
 }
 
-TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
+TEST_F(ContProfConsumeTest, InstallsVariantsWithStackStateAndIncoming) {
   auto const midOffset = instrLen(m_alphaFunc->at(0));
   auto const midStart = SrcKey{m_alphaFunc, midOffset, ResumeMode::None};
   // The synthetic entry and Null leave one input for the PopC continuation.
@@ -405,6 +405,30 @@ TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
   saved.stackTypeGuards = {{1, Type::kInitNull}};
   saved.stackPostConditions = {{1, true, Type::kCell}};
 
+  DecRefProfile const firstValue{7, 5, 2, 3, 0, KindOfString};
+  DecRefProfile const secondValue{5, 3, 1, 2, 0, KindOfDict};
+  auto const name = decRefProfileKey(0);
+  auto const firstTarget = snapshotTestTargetProfile(
+    firstValue, name, kTargetProfileFuncEntryOffset
+  );
+  auto const secondTarget = snapshotTestTargetProfile(
+    secondValue, name, kTargetProfileFuncEntryOffset
+  );
+  ASSERT_TRUE(firstTarget);
+  ASSERT_TRUE(secondTarget);
+  m_alpha.translations.front().targetProfiles = {*firstTarget};
+  auto otherEntry = m_alpha.translations.front();
+  otherEntry.executionCount = 5;
+  otherEntry.localTypeGuards = {{0, Type::kStr}};
+  otherEntry.localPostConditions[0] = {0, false, Type::kStr};
+  otherEntry.targetProfiles = {*secondTarget};
+  auto otherBytecode = saved;
+  otherBytecode.executionCount = 3;
+  otherBytecode.localTypeGuards = {{0, Type::kStr}};
+  otherBytecode.incoming = {1};
+  m_alpha.translations.insert(m_alpha.translations.begin() + 1, otherEntry);
+  m_alpha.translations.push_back(otherBytecode);
+
   auto const prepared = prepareContProfStartupCandidates(
     {m_alpha}, m_units, 1
   );
@@ -412,7 +436,7 @@ TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
   ASSERT_EQ(1, prepared.candidates.size());
   auto const& candidate = prepared.candidates.front();
   EXPECT_EQ(m_alphaFunc, candidate.func);
-  ASSERT_EQ(2, candidate.translations.size());
+  ASSERT_EQ(4, candidate.translations.size());
 
   auto const& entry = candidate.translations[0];
   EXPECT_TRUE(entry.start.funcEntry());
@@ -434,7 +458,7 @@ TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
   EXPECT_EQ(expectedChanged, entry.postConditions.changed);
   EXPECT_EQ(expectedRefined, entry.postConditions.refined);
 
-  auto const& translation = candidate.translations[1];
+  auto const& translation = candidate.translations[2];
   EXPECT_EQ(midStart, translation.start);
   EXPECT_FALSE(translation.start.anyFuncEntry());
   EXPECT_EQ(11, translation.executionCount);
@@ -482,8 +506,13 @@ TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
   );
   ASSERT_EQ(1, installed.size());
   auto const ids = profData->funcProfTransIDs(m_alphaFunc);
-  ASSERT_EQ(2, ids.size());
-  auto const imported = profData->transRec(ids[1])->region();
+  ASSERT_EQ(4, ids.size());
+  EXPECT_NE(ids[0], ids[1]);
+  EXPECT_NE(ids[2], ids[3]);
+  std::vector<int64_t> counts;
+  for (auto const id : ids) counts.push_back(profData->transCounter(id));
+  EXPECT_EQ((std::vector<int64_t>{7, 5, 11, 3}), counts);
+  auto const imported = profData->transRec(ids[2])->region();
   ASSERT_NE(nullptr, imported);
   EXPECT_EQ(SBInvOffset{1}, imported->entry()->initialSpOffset());
   EXPECT_EQ(expectedBytecodeGuards, imported->entry()->typePreConditions());
@@ -493,6 +522,24 @@ TEST_F(ContProfConsumeTest, InstallsNonzeroStackStateAndIncoming) {
   EXPECT_NE(nullptr, tc::findSrcRec(midStart));
   EXPECT_EQ(expectedRefined,
             profData->transRec(ids[0])->region()->entry()->postConds().refined);
+
+  auto const otherImported = profData->transRec(ids[3])->region();
+  ASSERT_NE(nullptr, otherImported->incoming());
+  EXPECT_EQ((RegionDesc::BlockIdSet{ids[1]}), *otherImported->incoming());
+  GuardedLocations const otherEntryGuards{
+    {Location::Local{0}, TStr, DataTypeSpecific},
+  };
+  EXPECT_EQ(otherEntryGuards,
+            profData->transRec(ids[1])->region()->entry()->typePreConditions());
+  for (size_t i = 0; i < 2; ++i) {
+    TargetProfile<DecRefProfile> const target{
+      TransIDSet{ids[i]}, TransKind::Optimize, candidate.translations[i].start,
+      name
+    };
+    ASSERT_TRUE(target.optimizing());
+    EXPECT_EQ((i == 0 ? firstValue : secondValue).toDynamic(),
+              target.data().toDynamic());
+  }
 }
 
 TEST_F(ContProfConsumeTest, IncompatibleEntryDoesNotConsumeSlot) {
@@ -1623,7 +1670,7 @@ INSTANTIATE_TEST_SUITE_P(
 );
 
 enum class StartupProfileData {
-  Bodies, Prologues, CallGraph, CallsWithoutPrologues, StackState
+  Bodies, Prologues, CallGraph, CallsWithoutPrologues, StackState, Variants
 };
 
 void optimizeStartupFunctions(int numWorkers,
@@ -1634,6 +1681,8 @@ void optimizeStartupFunctions(int numWorkers,
     data == StartupProfileData::CallGraph;
   auto const callGraph = data == StartupProfileData::CallGraph ||
     data == StartupProfileData::CallsWithoutPrologues;
+  auto const variants = data == StartupProfileData::Variants;
+  auto const numArgs = variants ? 1u : 0u;
   folly::test::TemporaryDirectory directory{"cont-prof-startup-optimize"};
   auto const root = directory.path().native() + "/";
   auto const oldSourceRoot = std::exchange(Cfg::Server::SourceRoot, root);
@@ -1647,7 +1696,7 @@ void optimizeStartupFunctions(int numWorkers,
   auto const oldProfileThreshold =
     std::exchange(Cfg::Jit::ProfileThreshold, uint8_t{0});
   auto const oldInlining = Cfg::HHIR::EnableGenTimeInlining;
-  if (callGraph) Cfg::HHIR::EnableGenTimeInlining = false;
+  if (callGraph || variants) Cfg::HHIR::EnableGenTimeInlining = false;
   auto const oldConcurrently = std::exchange(Cfg::Jit::Concurrently, 1);
   auto const oldProfileBCSize =
     std::exchange(Cfg::Jit::ProfileBCSize, 1 << 20);
@@ -1693,14 +1742,26 @@ void optimizeStartupFunctions(int numWorkers,
   std::string hhas;
   for (size_t i = 0; i < 6; ++i) {
     names.push_back("cont_prof_startup_optimize_4fb16b0a_" + std::to_string(i));
-    hhas += ".function N " + names.back() + "() {\n";
-    if (callGraph && i == 5) {
+    hhas += ".function N " + names.back() +
+      (variants ? "(N $value) {\n" : "() {\n");
+    if (variants) {
+      hhas += "  CGetL $value\n";
+    } else if (callGraph && i == 5) {
       hhas += "  NullUninit\n  NullUninit\n"
         "  FCallFuncD <> 0 1 \"\" \"\" $ - \"\" \"" + names[4] + "\"\n";
     } else {
       hhas += "  Int " + std::to_string(100 + i) + "\n";
     }
     hhas += "  RetC None\n}\n";
+  }
+  if (variants) {
+    // HHBC calls enter the full variant chain through the SrcRec's first entry.
+    for (auto const& name : names) {
+      hhas += ".function N " + name + "_caller(N $value) {\n"
+        "  NullUninit\n  NullUninit\n  CGetL $value\n"
+        "  FCallFuncD <> 1 1 \"\" \"\" $ - \"\" \"" + name + "\"\n"
+        "  RetC None\n}\n";
+    }
   }
   auto const emitter = assemble_string(
     hhas.c_str(), (root + "functions.php").c_str(), SHA1{uint64_t{5}},
@@ -1722,6 +1783,13 @@ void optimizeStartupFunctions(int numWorkers,
     record.translations = {{ContProfStartKind::FuncEntry, 0, 3, 10 * (i + 1)}};
     record.translations.front().asmSize = 32;
     record.ordering = {33, static_cast<uint32_t>(10 * (i + 1))};
+    if (variants) {
+      record.translations.front().offsetOrNumEntryArgs = numArgs;
+      record.translations.front().localTypeGuards = {{0, Type::kInt}};
+      record.translations.push_back(record.translations.front());
+      record.translations.back().localTypeGuards = {{0, Type::kStr}};
+      record.ordering = {65, static_cast<uint32_t>(20 * (i + 1))};
+    }
     if (data == StartupProfileData::StackState) {
       auto const& fe = emitter->fevec()[i];
       auto const retOffset = instrLen(fe->bc());
@@ -1771,7 +1839,7 @@ void optimizeStartupFunctions(int numWorkers,
   std::vector<Func*> funcs;
   SCOPE_EXIT {
     for (auto const func : funcs) {
-      profData->cleanupFunc(func, {}, {PrologueID{func, 0}});
+      profData->cleanupFunc(func, {}, {PrologueID{func, numArgs}});
     }
   };
 
@@ -1864,7 +1932,46 @@ void optimizeStartupFunctions(int numWorkers,
       continue;
     }
     ASSERT_NE(0, srcRec->numTrans());
-    auto const prologue = func->getPrologue(0);
+    if (variants) {
+      auto const ids = profData->funcProfTransIDs(func);
+      ASSERT_EQ(2, ids.size());
+      std::vector<Type> guardTypes;
+      for (auto const id : ids) {
+        auto const record = profData->transRec(id);
+        EXPECT_EQ(*start, record->srcKey());
+        auto const& guards = record->region()->entry()->typePreConditions();
+        ASSERT_EQ(1, guards.size());
+        EXPECT_EQ(Location{Location::Local{0}}, guards.front().location);
+        guardTypes.push_back(guards.front().type);
+        EXPECT_EQ(10 * (i + 1), profData->transCounter(id));
+      }
+      EXPECT_EQ((std::vector<Type>{TInt, TStr}), guardTypes);
+
+      auto const caller = Func::lookup(makeStaticString(names[i] + "_caller"));
+      ASSERT_NE(nullptr, caller);
+      funcs.push_back(caller);
+      auto const numTrans = srcRec->numTrans();
+      auto const intArg = make_tv<KindOfInt64>(100 + i);
+      auto const intResult = Variant::attach(g_context->invokeFuncFew(
+        caller, nullptr, numArgs, nullptr, &intArg,
+        RuntimeCoeffects::fixme(), false
+      ));
+      ASSERT_TRUE(intResult.isInteger());
+      EXPECT_EQ(100 + i, intResult.toInt64());
+
+      auto const strArg = make_tv<KindOfString>(
+        makeStaticString(names[i])
+      );
+      auto const strResult = Variant::attach(g_context->invokeFuncFew(
+        caller, nullptr, numArgs, nullptr, &strArg,
+        RuntimeCoeffects::fixme(), false
+      ));
+      ASSERT_TRUE(strResult.isString());
+      EXPECT_EQ(names[i], strResult.toString().toCppString());
+      EXPECT_EQ(numTrans, srcRec->numTrans());
+      continue;
+    }
+    auto const prologue = func->getPrologue(numArgs);
     if (eagerPrologues) EXPECT_TRUE(tc::code().inMain(prologue));
     auto const result = Variant::attach(g_context->invokeFuncFew(
       func, nullptr, 0, nullptr, nullptr, RuntimeCoeffects::fixme(), false
@@ -1919,6 +2026,15 @@ TEST_P(ContProfStartupOptimizeTest, ExecutesNonzeroStackContinuations) {
   runRepoTest([&] {
     optimizeStartupFunctions(
       numWorkers, false, false, StartupProfileData::StackState
+    );
+  });
+}
+
+TEST_P(ContProfStartupOptimizeTest, ExecutesBothImportedTypeVariants) {
+  auto const numWorkers = GetParam();
+  runRepoTest([&] {
+    optimizeStartupFunctions(
+      numWorkers, false, false, StartupProfileData::Variants
     );
   });
 }
@@ -2113,6 +2229,27 @@ TEST_F(ContProfConsumeTest, DropsConflictingMethSitesAndKeepsAgreement) {
     auto const& target = entryTranslations[i].targetProfiles[0].meth;
     ASSERT_NE(nullptr, target);
     EXPECT_EQ(i == 0 ? method : otherMethod, target->uniqueMeth());
+  }
+
+  // Variants of the same entry can reduce together; conflicting methods cannot.
+  entries.translations[0].offsetOrNumEntryArgs = 1;
+  for (auto const conflict : {false, true}) {
+    SCOPED_TRACE(conflict);
+    auto record = entries;
+    if (!conflict) {
+      record.translations[1].targetProfiles =
+        record.translations[0].targetProfiles;
+    }
+    auto const variants = prepareContProfStartupCandidates({record}, m_units, 1);
+    ASSERT_EQ(1, variants.candidates.size());
+    ASSERT_EQ(2, variants.candidates[0].translations.size());
+    for (auto const& translation : variants.candidates[0].translations) {
+      ASSERT_EQ(conflict ? 0 : 1, translation.targetProfiles.size());
+      if (!conflict) {
+        ASSERT_NE(nullptr, translation.targetProfiles[0].meth);
+        EXPECT_EQ(method, translation.targetProfiles[0].meth->uniqueMeth());
+      }
+    }
   }
 
   auto unavailable = m_units;

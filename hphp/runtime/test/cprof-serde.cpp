@@ -266,6 +266,30 @@ TEST(ContProfSerde, PreservesStackState) {
   }
 }
 
+TEST(ContProfSerde, PreservesTranslationsWithTheSameStart) {
+  auto record = exampleProfileRecord();
+  auto entry = record.translations.front();
+  entry.executionCount = 5;
+  entry.localTypeGuards = {{0, Type::kInt}};
+  record.translations.insert(record.translations.begin() + 1, entry);
+  record.translations.back().incoming = {0, 2, 4};
+  auto bytecode = record.translations.back();
+  bytecode.executionCount = 3;
+  bytecode.incoming = {1};
+  record.translations.push_back(bytecode);
+
+  auto const serialized = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(serialized);
+  uint32_t version{};
+  std::memcpy(&version, serialized->data(), sizeof(version));
+  EXPECT_EQ(7, version);
+  auto const decoded = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(record, *decoded);
+}
+
 TEST(ContProfSerde, ValidatesSyntheticTargetProfileOwners) {
   for (auto const index : {size_t{0}, size_t{2}, size_t{3}}) {
     for (auto const offset : {
@@ -344,7 +368,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2, 3, 4, 5}) {
+  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -749,10 +773,6 @@ TEST(ContProfSerde, RejectsInvalidProfileRecord) {
   EXPECT_FALSE(serializeContProfProfileRecord(record));
 
   record = exampleProfileRecord();
-  record.translations.push_back(record.translations.back());
-  EXPECT_FALSE(serializeContProfProfileRecord(record));
-
-  record = exampleProfileRecord();
   record.translations.push_back(exampleBytecodeTranslation(3));
   EXPECT_FALSE(serializeContProfProfileRecord(record));
 
@@ -828,7 +848,8 @@ TEST(ContProfRecord, CanonicalTranslationOrder) {
     record.translations.begin() + 1,
     record.translations[0]
   );
-  EXPECT_FALSE(record.hasCanonicalTranslationOrder());
+  EXPECT_TRUE(record.hasCanonicalTranslationOrder());
+  EXPECT_TRUE(serializeContProfProfileRecord(record));
 }
 
 TEST(ContProfSerde, RejectsMalformedProfileRecord) {
