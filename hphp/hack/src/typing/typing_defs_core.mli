@@ -78,9 +78,11 @@ type shape_key_value =
     instead of Pos.t. Aast.ShapeField is used in shape expressions,
     while this is used in shape types. *)
 module TShapeField : sig
-  type t = tshape_field_name [@@deriving show]
+  type t [@@deriving show]
 
   val make : tshape_field_name -> t
+
+  val declaration : t -> tshape_field_name
 
   val pos : t -> Pos_or_decl.t
 

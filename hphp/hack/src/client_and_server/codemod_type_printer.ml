@@ -118,7 +118,7 @@ and print_shape_field_exn (name, { sft_optional; sft_ty; _ }) =
 
 and print_shape_field_name name =
   let s = Typing_defs.TShapeField.name name in
-  match name with
+  match Typing_defs.TShapeField.declaration name with
   | Typing_defs.TSFlit_str _ -> "'" ^ s ^ "'"
   | _ -> s
 

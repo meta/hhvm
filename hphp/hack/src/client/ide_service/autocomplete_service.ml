@@ -355,9 +355,9 @@ let autocomplete_shape_key autocomplete_context fields id =
       Pos.length (fst id) > Autocomplete_types.autocomplete_token_length
     in
     let prefix = strip_suffix (snd id) in
-    let add (name : Typing_defs.tshape_field_name) =
+    let add (name : Typing_defs.TShapeField.t) =
       let (code, kind, pos) =
-        match name with
+        match Typing_defs.TShapeField.declaration name with
         | Typing_defs.TSFregex_group (pos, str) ->
           (str, File_info.SI_Literal, pos)
         | Typing_defs.TSFlit_str (pos, str) ->
@@ -1251,7 +1251,7 @@ let autocomplete_class_type_const env ((_, h) : Aast.hint) (ids : sid list) :
 let shape_string_keys (sm : 'a TShapeMap.t) : string list =
   let fields = TShapeMap.keys sm in
   List.filter_map fields ~f:(fun field ->
-      match field with
+      match TShapeField.declaration field with
       | TSFlit_str (_, s) -> Some s
       | _ -> None)
 

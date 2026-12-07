@@ -136,7 +136,7 @@ let rec transform_shapemap ?(nullable = false) env pos ty shape =
         TShapeMap.add field { sft_optional = true; sft_ty } shape
       in
       let (env, sft_ty) = Env.expand_type env sft_ty in
-      match (field, deref sft_ty, deref base_type) with
+      match (TShapeField.declaration field, deref sft_ty, deref base_type) with
       | (TSFlit_str (_, "nullable"), (_, Toption fty), _) when nullable ->
         (env, acc_field_with_type fty)
       | (TSFlit_str (_, "nullable"), (_, Toption fty), (_, Toption _)) ->

@@ -74,6 +74,8 @@ module TShapeField = struct
 
   let make declared = declared
 
+  let declaration field = field
+
   let pos : t -> Pos_or_decl.t = function
     | TSFregex_group (p, _)
     | TSFlit_str (p, _) ->

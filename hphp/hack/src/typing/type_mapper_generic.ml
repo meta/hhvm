@@ -298,7 +298,7 @@ class ['env] deep_type_mapper =
       (env, mk (r, Tclass (x, e, tyl)))
 
     method private on_shape_field_type
-        env (_sfn : tshape_field_name) (sft : locl_phase shape_field_type) =
+        env (_sfn : TShapeField.t) (sft : locl_phase shape_field_type) =
       let { sft_optional; sft_ty } = sft in
       let (env, sft_ty) = this#on_type env sft_ty in
       let sft = { sft_optional; sft_ty } in

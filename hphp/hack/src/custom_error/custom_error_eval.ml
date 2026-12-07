@@ -359,7 +359,7 @@ let split_fields flds =
   in
   List.fold
     ~f:(fun acc (k, ty) ->
-      match k with
+      match Ty.TShapeField.declaration k with
       | Ty.TSFregex_group (_, n) ->
         { acc with groups = Map.add_exn ~key:n ~data:ty acc.groups }
       | Ty.TSFlit_str (_, nm) ->

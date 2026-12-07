@@ -9,15 +9,15 @@
 val tshape_field_name_with_ty_err :
   Typing_env_types.env ->
   ('a, 'b) Aast.expr ->
-  (Typing_defs_core.tshape_field_name, Typing_error.t) result
+  (Typing_defs_core.TShapeField.t, Typing_error.t) result
 
-(** Convert an field as Aast.expr into a tshape_field_name then pass the result to the provided function.
+(** Convert a field as [Aast.expr] into a [TShapeField.t] then pass the result to the provided function.
   Handle any conversion error as well. *)
 val do_with_field_expr :
   Typing_env_types.env ->
   ('a, 'b) Aast.expr ->
   with_error:'res ->
-  (Typing_defs_core.tshape_field_name -> 'res) ->
+  (Typing_defs_core.TShapeField.t -> 'res) ->
   'res
 
 (** Refine a shape with the knowledge that field_name
@@ -44,7 +44,7 @@ val idx_without_default :
   expr_pos:Pos.t ->
   shape_pos:Pos.t ->
   Typing_defs.locl_ty ->
-  Typing_defs.tshape_field_name ->
+  Typing_defs.TShapeField.t ->
   Typing_env_types.env * Typing_defs.locl_ty
 
 (** Refine the type of a shape knowing that a call to Shapes::idx is not null.
@@ -96,7 +96,7 @@ val check_shape_keys_validity :
   Typing_env_types.env * Typing_error.t list
 
 val transform_special_shapes_fun_ty :
-  Typing_defs.tshape_field_name ->
+  Typing_defs.TShapeField.t ->
   Aast.sid ->
   int ->
   Typing_defs.decl_fun_type ->

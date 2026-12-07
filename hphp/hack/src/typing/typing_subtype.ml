@@ -7226,7 +7226,7 @@ end = struct
             let (env, key_tys) =
               TShapeMap.fold
                 (fun key _ (env, acc) ->
-                  match key with
+                  match TShapeField.declaration key with
                   | TSFlit_str _ ->
                     (env, Typing_set.add (MakeType.string r_sub) acc)
                   | TSFregex_group _ ->

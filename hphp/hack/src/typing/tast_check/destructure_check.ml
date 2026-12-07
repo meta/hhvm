@@ -186,7 +186,7 @@ let rec walk_tuples
     ()
 
 let field_name_string (sf_name : Typing_defs.TShapeMap.key) : string =
-  match sf_name with
+  match Typing_defs.TShapeField.declaration sf_name with
   | TSFlit_str (_, s) -> Printf.sprintf "'%s'" s
   | TSFclass_const ((_, cls), (_, mem)) -> Printf.sprintf "%s::%s" cls mem
   | TSFregex_group (_, s) -> Printf.sprintf "/%s/" s

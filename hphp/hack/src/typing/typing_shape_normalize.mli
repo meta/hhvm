@@ -136,7 +136,7 @@ val splat :
     rewritten row in normal form. *)
 val set_rightmost_field :
   locl_phase ty list ->
-  tshape_field_name ->
+  TShapeField.t ->
   locl_phase shape_field_type ->
   pessimize_existing:bool ->
   reason:Reason.t ->

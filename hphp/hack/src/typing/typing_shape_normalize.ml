@@ -972,7 +972,7 @@ let splat
   (env, err_opt, ty)
 
 let rec pessimize_existing_fields
-    ~(overwritten_field : tshape_field_name)
+    ~(overwritten_field : TShapeField.t)
     ~(reason : Typing_reason.t)
     (env : Typing_env_types.env)
     (elems : locl_phase ty list) : Typing_env_types.env * locl_phase ty list =
@@ -1026,7 +1026,7 @@ let rec pessimize_existing_fields
     field remains precise. *)
 let set_rightmost_field
     (elems : locl_phase ty list)
-    (field : tshape_field_name)
+    (field : TShapeField.t)
     (field_ty : locl_phase shape_field_type)
     ~(pessimize_existing : bool)
     ~(reason : Typing_reason.t)

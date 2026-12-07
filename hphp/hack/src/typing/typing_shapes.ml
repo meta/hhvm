@@ -236,7 +236,7 @@ let do_with_field_expr
     env
     (field : ('a, 'b) Aast.expr)
     ~(with_error : res)
-    (do_f : tshape_field_name -> res) : res =
+    (do_f : TShapeField.t -> res) : res =
   match tshape_field_name_with_ty_err env field with
   | Error ty_err ->
     Typing_error_utils.add_typing_error ~env ty_err;
@@ -324,7 +324,7 @@ let refine_handle_errors
     (refine_f :
       Typing_env_types.env ->
       shape_ty:locl_ty ->
-      tshape_field_name ->
+      TShapeField.t ->
       (Typing_env_types.env * Typing_error.t option) * locl_ty) :
     Typing_env_types.env * locl_ty =
   let ((env, ty_err_opt), res) =
@@ -751,7 +751,7 @@ let to_collection env pos shape_ty res return_type =
               let keys = TShapeMap.keys fdm in
               let (env, keys) =
                 List.map_env env keys ~f:(fun env key ->
-                    match key with
+                    match TShapeField.declaration key with
                     | Typing_defs.TSFregex_group (p, _) ->
                       (env, MakeType.int (Reason.witness_from_decl p))
                     | Typing_defs.TSFlit_str (p, _) ->
@@ -1089,7 +1089,7 @@ let update_param : decl_fun_param -> decl_ty -> decl_fun_param =
       Tv $default,
     )[]: Tv;
  *)
-let transform_idx_fun_ty (field_name : tshape_field_name) nargs fty =
+let transform_idx_fun_ty (field_name : TShapeField.t) nargs fty =
   let (param1, param2, param3) =
     match fty.ft_params with
     | [param1; param2; param3] -> (param1, param2, param3)
@@ -1152,7 +1152,7 @@ let transform_idx_fun_ty (field_name : tshape_field_name) nargs fty =
        arraykey $index,
      )[]: Tv;
  *)
-let transform_at_fun_ty (field_name : tshape_field_name) fty =
+let transform_at_fun_ty (field_name : TShapeField.t) fty =
   let (param1, param2) =
     match fty.ft_params with
     | [param1; param2] -> (param1, param2)

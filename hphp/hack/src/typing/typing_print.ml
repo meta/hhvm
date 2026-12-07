@@ -208,8 +208,7 @@ module Full = struct
   let shape_filter_map
       ~fuel
       (fdm : 'field TShapeMap.t)
-      (f_field :
-        tshape_field_name * 'field -> fuel:Fuel.t -> (Fuel.t * t) option) :
+      (f_field : TShapeField.t * 'field -> fuel:Fuel.t -> (Fuel.t * t) option) :
       Fuel.t * t list =
     let compare (k1, _) (k2, _) =
       String.compare
@@ -579,7 +578,7 @@ module Full = struct
       let f_field (shape_map_key, { sft_optional; sft_ty }) ~fuel =
         let is_nothing = Typing_defs.is_nothing sft_ty in
         let key_delim =
-          match shape_map_key with
+          match Typing_defs.TShapeField.declaration shape_map_key with
           | Typing_defs.TSFlit_str _ -> text "'"
           | _ -> Nothing
         in
@@ -1479,7 +1478,7 @@ module Full = struct
                 (TShapeMap.elements sp_fields)
                 ~f:(fun fuel (key, { sfp_predicate; sfp_optional }) ->
                   let key_delim =
-                    match key with
+                    match Typing_defs.TShapeField.declaration key with
                     | Typing_defs.TSFlit_str _ -> text "'"
                     | _ -> Nothing
                   in
@@ -1978,7 +1977,7 @@ module ErrorString = struct
               (TShapeMap.elements sp_fields)
               ~f:(fun (key, { sfp_predicate; sfp_optional }) ->
                 let key_delim =
-                  match key with
+                  match Typing_defs.TShapeField.declaration key with
                   | Typing_defs.TSFlit_str _ -> "'"
                   | _ -> ""
                 in

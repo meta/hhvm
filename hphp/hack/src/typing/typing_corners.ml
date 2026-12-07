@@ -1180,7 +1180,7 @@ module Analysis : sig
       sub:Typing_shape_normalize.Row.t ->
       super:Typing_shape_normalize.Row.t ->
       Reason.t ->
-      tshape_field_name option list
+      TShapeField.t option list
   end
 
   type t = {
@@ -1827,7 +1827,7 @@ module Search : sig
     live_super:Splat_elem.Set.t ->
     sub:Typing_shape_normalize.Row.t ->
     super:Typing_shape_normalize.Row.t ->
-    tshape_field_name option ->
+    TShapeField.t option ->
     locl_ty ->
     Assignment.t ->
     Reason.t ->
@@ -1838,7 +1838,7 @@ module Search : sig
     env ->
     sub:Typing_shape_normalize.Row.t ->
     super:Typing_shape_normalize.Row.t ->
-    tshape_field_name option ->
+    TShapeField.t option ->
     Reason.t ->
     init:(env -> env * 'a) ->
     conj:(env * 'a -> ('b -> env * 'a) -> env * 'a) ->
@@ -1853,7 +1853,7 @@ module Search : sig
     Cache.t ->
     env ->
     Splat_elem.Set.t ->
-    tshape_field_name option ->
+    TShapeField.t option ->
     Reason.t ->
     env * (Assignment.t list computation, Missing_assignment.t) result
 

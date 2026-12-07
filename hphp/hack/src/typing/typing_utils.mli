@@ -221,7 +221,7 @@ val get_base_type :
   Typing_defs.locl_ty ->
   Typing_env_types.env * Typing_defs.locl_ty
 
-val get_printable_shape_field_name : Typing_defs.tshape_field_name -> string
+val get_printable_shape_field_name : Typing_defs.TShapeField.t -> string
 
 type add_constraint =
   Typing_env_types.env ->

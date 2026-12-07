@@ -136,9 +136,9 @@ let rec of_decl_ty (ty : decl_ty) : string =
 
 and of_fun_param fp : string = of_decl_ty fp.fp_type
 
-and of_shape_field (name : tshape_field_name) sft : string =
+and of_shape_field (name : TShapeField.t) sft : string =
   let name_s =
-    match name with
+    match TShapeField.declaration name with
     | TSFregex_group (_, s) -> s
     | TSFlit_str (_, s) -> Printf.sprintf "\"%s\"" s
     | TSFclass_const ((_, c_name), (_, const_name)) ->

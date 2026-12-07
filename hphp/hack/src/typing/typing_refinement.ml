@@ -1012,7 +1012,7 @@ and split_shape_fields
   let has_class_const_field map =
     TShapeMap.exists
       (fun field _val ->
-        match field with
+        match TShapeField.declaration field with
         | TSFclass_const _ -> true
         | TSFregex_group _
         | TSFlit_str _ ->

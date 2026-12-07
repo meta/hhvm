@@ -37,9 +37,8 @@ let resolve_runtime_value env = function
      [TShapeField.of_ast] would give it the same key as [nameof C]. *)
   | Ast_defs.SFclass_const (_, (_, "class")) -> None
   | symbolic_name ->
-    Shape_key.runtime_value
-      env
-      (TShapeField.of_ast Pos_or_decl.of_raw_pos symbolic_name)
+    let field = TShapeField.of_ast Pos_or_decl.of_raw_pos symbolic_name in
+    Shape_key.runtime_value env (TShapeField.declaration field)
 
 let report_duplicate_symbolic_name
     custom_err_config ~symbolic_name ~first_symbolic_name =

@@ -118,7 +118,7 @@ let rec from_type : env -> show_like_ty:bool -> locl_ty -> Yojson.Safe.t =
   let is_array x = [("is_array", `Bool x)] in
   let shape_field_name_to_json shape_field =
     (* TODO: need to update userland tooling? *)
-    match shape_field with
+    match TShapeField.declaration shape_field with
     | Typing_defs.TSFregex_group (_, s) -> `Intlit s
     | Typing_defs.TSFlit_str (_, s) -> `String s
     | Typing_defs.TSFclass_const ((_, s1), (_, s2)) ->
@@ -605,8 +605,7 @@ let to_locl_ty
         get_bool "is_array" (json, keytrace)
         >>= fun (is_array, _is_array_keytrace) ->
         let unserialize_field field_json ~keytrace :
-            ( Typing_defs.tshape_field_name
-              * locl_phase Typing_defs.shape_field_type,
+            ( Typing_defs.TShapeField.t * locl_phase Typing_defs.shape_field_type,
               deserialization_error )
             result =
           (* We don't need position information for shape field names. They're
