@@ -444,6 +444,9 @@ and simplify_non_subtype_union ~approx_cancel_neg env ty1 ty2 r =
           (shape_kind2, fdm2, r2)
       in
       (env, Some (mk (r, ty)))
+    | ( (_, Tshape (Shape_splat { ss_elems = elems1 })),
+        (_, Tshape (Shape_splat { ss_elems = elems2 })) ) ->
+      union_error_shape_splats ~approx_cancel_neg env r elems1 elems2
     | ((_, Tfun ft1), (_, Tfun ft2)) ->
       let (env, ft) = union_funs ~approx_cancel_neg env ft1 ft2 in
       (env, Some (mk (r, Tfun ft)))
@@ -746,6 +749,34 @@ and union_tylists_w_variances ~approx_cancel_neg env tparams tyl1 tyl2 =
     | Invalid_argument _ -> raise Dont_simplify
   in
   (env, tyl)
+
+(* Joining concrete tails under an identical prefix preserves the error row.
+   Ordinary inference variables and abstract rows retain their precise unions. *)
+and union_error_shape_splats ~approx_cancel_neg env r elems1 elems2 =
+  match (List.rev elems1, List.rev elems2) with
+  | (tail1 :: prefix1, tail2 :: prefix2)
+    when List.exists prefix1 ~f:(Utils.is_tyvar_error env)
+         && List.equal ty_equal prefix1 prefix2 ->
+    (match (deref tail1, deref tail2) with
+    | ((r1, Tshape (Shape_simple s1)), (r2, Tshape (Shape_simple s2))) ->
+      let original_env = env in
+      let (env, tail) =
+        union_shapes
+          ~approx_cancel_neg
+          env
+          (s1.s_unknown_value, s1.s_fields, r1)
+          (s2.s_unknown_value, s2.s_fields, r2)
+      in
+      let ss_elems = List.rev (mk (r, tail) :: prefix1) in
+      let (env, result) =
+        Utils.normalize_shape_type env r (Shape_splat { ss_elems })
+      in
+      (match result with
+      | Utils.Normalized_shape shape -> (env, Some (mk (r, Tshape shape)))
+      | Utils.Normalized_bottom -> (env, Some (MakeType.nothing r))
+      | Utils.Normalized_distributed -> (original_env, None))
+    | _ -> (env, None))
+  | _ -> (env, None)
 
 and union_shapes
     ~approx_cancel_neg env (shape_kind1, fdm1, r1) (shape_kind2, fdm2, r2) =

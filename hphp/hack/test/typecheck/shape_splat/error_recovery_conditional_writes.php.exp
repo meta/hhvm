@@ -1,0 +1,125 @@
+File "error_recovery_conditional_writes.php", line 35, characters 3-13:
+  shape(...shape('prefix' => string), ..._, ...shape(?'a' => int, ?'b' => int, ?'c' => int, ?'d' => int, ?'e' => int, ?'f' => int, ?'g' => int, ?'h' => int, ?'i' => int, ?'j' => int, ?'k' => int, ?'l' => int, 'seed' => int))
+error: Naming[2049] Unbound name: `Missing` [1]
+
+error_recovery_conditional_writes.php:20:32
+18 | 
+19 | function missing_splat(
+20 |   shape('prefix' => string, ...Missing, 'seed' => int) $s,
+   |                                ^^^^^^^ [1]
+21 |   bool $b,
+22 | ): void {
+
+error: Naming[2049] Unbound name: `Missing` [1]
+
+error_recovery_conditional_writes.php:38:43
+36 | }
+37 | 
+38 | function missing_typeconst_splat(shape(...Missing::T, ...) $s, bool $b): void {
+   |                                           ^^^^^^^ [1]
+39 |   if ($b) { $s['a'] = 0; }
+40 |   if ($b) { $s['b'] = 0; }
+
+error: Typing[4419] Invalid type hint [1]
+-> Only shapes can be unpacked with `...` inside a shape type [2]
+
+error_recovery_conditional_writes.php:4:24
+2 | <<file:__EnableUnstableFeatures('shape_splat_concrete')>>
+3 | 
+4 | function invalid_splat(shape(...int, ...) $s, bool $b): void {
+  |                        ^^^^^^^^^^^^^^^^^^ [1]
+  |                                 ^^^ [2]
+5 |   if ($b) { $s['a'] = 0; }
+6 |   if ($b) { $s['b'] = 0; }
+
+error: Typing[4323] Some type arguments violate their constraints [1]
+-> Expected `shape(...)` [2]
+-> But got `int` [1]
+
+error_recovery_conditional_writes.php:4:33
+2 | <<file:__EnableUnstableFeatures('shape_splat_concrete')>>
+3 | 
+4 | function invalid_splat(shape(...int, ...) $s, bool $b): void {
+  |                        ^^^^^^^^^^^^^^^^^^ [2]
+  |                                 ^^^ [1]
+5 |   if ($b) { $s['a'] = 0; }
+6 |   if ($b) { $s['b'] = 0; }
+
+error: Typing[4419] Invalid type hint [1]
+-> Only shapes can be unpacked with `...` inside a shape type [2]
+
+error_recovery_conditional_writes.php:20:3
+18 | 
+19 | function missing_splat(
+20 |   shape('prefix' => string, ...Missing, 'seed' => int) $s,
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                                ^^^^^^^ [2]
+21 |   bool $b,
+22 | ): void {
+
+error: Typing[4323] Some type arguments violate their constraints [1]
+-> Expected `shape(...)` [2]
+-> But got `Missing` [1]
+
+error_recovery_conditional_writes.php:20:32
+18 | 
+19 | function missing_splat(
+20 |   shape('prefix' => string, ...Missing, 'seed' => int) $s,
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   |                                ^^^^^^^ [1]
+21 |   bool $b,
+22 | ): void {
+
+error: Typing[4419] Invalid type hint [1]
+-> Only shapes can be unpacked with `...` inside a shape type [2]
+
+error_recovery_conditional_writes.php:38:34
+36 | }
+37 | 
+38 | function missing_typeconst_splat(shape(...Missing::T, ...) $s, bool $b): void {
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                                           ^^^^^^^^^^ [2]
+39 |   if ($b) { $s['a'] = 0; }
+40 |   if ($b) { $s['b'] = 0; }
+
+error: Typing[4419] Invalid type hint [1]
+-> Only shapes can be unpacked with `...` inside a shape type [2]
+
+error_recovery_conditional_writes.php:53:31
+51 | }
+52 | 
+53 | function preserve_known_field(shape(...int, 'known' => string) $s): int {
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                                        ^^^ [2]
+54 |   return $s['known'];
+55 | }
+
+error: Typing[4323] Some type arguments violate their constraints [1]
+-> Expected `shape(...)` [2]
+-> But got `int` [1]
+
+error_recovery_conditional_writes.php:53:40
+51 | }
+52 | 
+53 | function preserve_known_field(shape(...int, 'known' => string) $s): int {
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [2]
+   |                                        ^^^ [1]
+54 |   return $s['known'];
+55 | }
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `int` [2]
+-> But got `string` [1]
+->   from this definition [3]
+
+error_recovery_conditional_writes.php:54:10
+51 | }
+52 | 
+53 | function preserve_known_field(shape(...int, 'known' => string) $s): int {
+   |                                                        ^^^^^^ [3]
+   |                                                                     ^^^ [2]
+54 |   return $s['known'];
+   |          ^^^^^^^^^^^ [1]
+55 | }
+
+10 errors found
