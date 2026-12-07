@@ -135,7 +135,7 @@ let default =
     dump_tast_hashes = false;
     dump_tasts = [];
     hack_warnings = true;
-    warnings_default_all = false;
+    warnings_default_all = true;
     warnings_in_sandcastle = true;
     package_config_strict_validation = false;
     (* Fields primarily for hh_conf equivalence testing *)

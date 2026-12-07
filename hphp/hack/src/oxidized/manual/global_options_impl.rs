@@ -124,7 +124,7 @@ impl Default for GlobalOptions {
             tco_extended_reasons: None,
             tco_disable_physical_equality: false,
             hack_warnings: NoneOrAllExcept::AllExcept(vec![]),
-            warnings_default_all: false,
+            warnings_default_all: true,
             warnings_in_sandcastle: true,
             warnings_generated_files: vec![],
             tco_allowed_files_for_ignore_readonly: vec![],

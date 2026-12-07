@@ -26,13 +26,7 @@ class TestWarningExitCode(test_case.TestCase[common_tests.CommonTestDriver]):
     def get_test_driver(cls) -> common_tests.CommonTestDriver:
         return common_tests.CommonTestDriver()
 
-    def test_warning_only_exit_code_zero(self) -> None:
-        """
-        Test that files with only warnings produce exit code 0.
-
-        When there are only warnings (no actual type errors), hh_client check
-        should exit with code 0 to indicate success.
-        """
+    def test_warning_only_visible_by_default_and_exit_code_zero(self) -> None:
         with open(
             os.path.join(self.test_driver.repo_dir, "warning_only.php"), "w"
         ) as f:
@@ -48,21 +42,23 @@ function test_warnings_only(vec<int> $arg): void {
 
         self.test_driver.start_hh_server(changed_files=["warning_only.php"])
 
-        (output, err, retcode) = self.test_driver.run_check()
+        output, _, retcode = self.test_driver.run_check(options=["--json"])
+        result = json.loads(output)
+        self.assertTrue(result["passed"])
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertEqual(result["errors"][0]["severity"], "warning")
+        self.assertEqual(result["errors"][0]["message"][0]["code"], 12007)
+        self.assertEqual(retcode, 0)
 
-        self.assertIn(
-            "12007",
-            output,
-            "Test precondition failed: warning_only.php must produce Warn[12007]. "
-            "If Hack warnings have changed, please update the test code.",
-        )
-
-        self.assertEqual(
-            retcode,
-            0,
-            f"Expected exit code 0 for warning-only file, but got {retcode}. "
-            "Warnings should not cause non-zero exit codes.",
-        )
+        for opt_out in (["--config", "warnings_default_all=false"], ["-Wnone"]):
+            with self.subTest(opt_out=opt_out):
+                output, _, retcode = self.test_driver.run_check(
+                    options=["--json", *opt_out]
+                )
+                result = json.loads(output)
+                self.assertTrue(result["passed"])
+                self.assertEqual(result["errors"], [])
+                self.assertEqual(retcode, 0)
 
     def test_error_exit_code_two(self) -> None:
         """

@@ -1,3 +1,4 @@
 --lint
+--config warnings_default_all=false
 --error-format plain_highlighted
 --extra-builtin ../../hhi/XHPTest.hhi
