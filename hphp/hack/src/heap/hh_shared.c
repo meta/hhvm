@@ -1669,5 +1669,5 @@ CAMLprim value hh_removed_count(value ml_unit) {
     // TODO(hverr): Support sharded hash tables
     CAMLparam1(ml_unit);
     UNUSED(ml_unit);
-    return Val_long(removed_count);
+    CAMLreturn(Val_long(removed_count));
 }

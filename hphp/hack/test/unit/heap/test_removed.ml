@@ -16,18 +16,29 @@ module IntVal = struct
   let description = "Test_IntVal"
 end
 
+let clobber_c_stack () =
+  (* Exercise a C call after [hh_removed_count] returns so any dangling
+     [Caml_state->local_roots] frame on the C stack is overwritten before GC. *)
+  ignore (Sys.opaque_identity (Unix.gettimeofday ()));
+  ignore (Sys.opaque_identity (Bytes.create 256))
+
 let test_add_remove
     (module IntHeap : Shared_mem.Heap
       with type value = int
        and type key = string)
     () =
   assert (Shared_mem.SMTelemetry.hh_removed_count () = 0);
+  clobber_c_stack ();
+  Gc.minor ();
   IntHeap.add "a" 4;
   assert (Shared_mem.SMTelemetry.hh_removed_count () = 0);
   assert (IntHeap.mem "a");
   IntHeap.remove_batch (IntHeap.KeySet.singleton "a");
   assert (not @@ IntHeap.mem "a");
-  assert (Shared_mem.SMTelemetry.hh_removed_count () = 1)
+  assert (Shared_mem.SMTelemetry.hh_removed_count () = 1);
+  clobber_c_stack ();
+  Gc.minor ();
+  Gc.full_major ()
 
 module TestNoCache =
   Shared_mem.Heap
