@@ -1,0 +1,23 @@
+=== hh_client result ===
+argv: hh_client --help --complain sentinel
+cwd: <test_tmp>/root
+exit_code: 0
+stdout:
+Usage: hh_client check [OPTION]... [WWW-ROOT]
+<usage omitted>
+stderr:
+<empty>
+=== telemetry ===
+[
+  {
+    "argv": "hh_client --help --complain sentinel",
+    "data": {
+      "kind": "help"
+    },
+    "event": "HELP",
+    "process": "client"
+  },
+  {
+    "event": "INIT_INFO"
+  }
+]

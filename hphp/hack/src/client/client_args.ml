@@ -375,6 +375,7 @@ let validate_check_args ~invalid_warning_codes =
 let parse_check_args cmd ~from_default : Client_env.client_check_env =
   (* arg parse output refs *)
   let autostart = ref true in
+  let complaints = ref [] in
   let config = ref [] in
   let custom_telemetry_data = ref [] in
   let custom_hhi_path = ref None in
@@ -571,6 +572,10 @@ let parse_check_args cmd ~from_default : Client_env.client_check_env =
         Arg.Bool (( := ) autostart),
         " automatically start hh_server if it's not running (default: true)",
         (Arg_non_user_facing, Help_options) );
+      ( "--complain",
+        Arg.String (fun description -> complaints := description :: !complaints),
+        "<description> Report unexpected Hack language behaviour and exit",
+        (Arg_user_facing, Help_options) );
       tuple_3_append
         (Common_argspecs.config config)
         (Arg_non_user_facing, Help_options);
@@ -1504,6 +1509,23 @@ rewrite to the function names to something like `foo_1` and `foo_2`.
       in
       raise (Parse_error { message; usage = Some usage })
   in
+
+  let bad_complaint message =
+    Die.bad_args ~message:("hh --complain: " ^ message) ~usage:None
+  in
+  (match (!complaints, args) with
+  | ([], _) -> ()
+  | ([description], []) ->
+    if String.length description > 2048 then
+      bad_complaint "description must be at most 2048 bytes";
+    if String.is_empty (String.strip description) then
+      bad_complaint "description must not be blank";
+    if not (Stdlib.String.is_valid_utf_8 description) then
+      bad_complaint "description must be valid UTF-8";
+    set_up_early_logger ();
+    Hack_event_logger.Complaints.log ~description;
+    exit 0
+  | _ -> bad_complaint "expected exactly one description");
 
   validate_check_args ~invalid_warning_codes:!invalid_warning_codes;
 

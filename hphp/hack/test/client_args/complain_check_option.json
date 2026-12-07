@@ -1,0 +1,1 @@
+{"args": ["check", "--from", "agent", "--complain", "--not-a-help-flag"], "cwd": "no_config"}

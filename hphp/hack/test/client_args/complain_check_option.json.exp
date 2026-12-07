@@ -1,0 +1,22 @@
+=== hh_client result ===
+argv: hh_client check --from agent --complain --not-a-help-flag
+cwd: <test_tmp>/no_config
+exit_code: 0
+stdout:
+<empty>
+stderr:
+<empty>
+=== telemetry ===
+[
+  {
+    "category": "perfpipe_hh_complaints",
+    "data": {
+      "description": "--not-a-help-flag"
+    },
+    "event": "COMPLAINT",
+    "process": "client"
+  },
+  {
+    "event": "INIT_INFO"
+  }
+]

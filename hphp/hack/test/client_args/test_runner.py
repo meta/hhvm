@@ -94,7 +94,7 @@ def _normalize_output(output: str, hh_client: str, temp_dir: Path) -> str:
 
 
 def _project_sample(
-    *, sample: dict[str, Any], hh_client: str, temp_dir: Path
+    *, category: str, sample: dict[str, Any], hh_client: str, temp_dir: Path
 ) -> dict[str, Any]:
     normal = sample.get("normal", {})
     projection = {
@@ -119,6 +119,8 @@ def _project_sample(
             projection["exception"] = _scrub(data["exn"], hh_client, temp_dir)
             if "stack" in data:
                 projection["stack"] = "<stack trace omitted>"
+        elif normal.get("event") == "COMPLAINT":
+            projection.update(category=category, data=data)
         elif normal.get("event") == "HELP":
             projection["data"] = data
     return projection
@@ -254,11 +256,12 @@ def _load_telemetry(
     for capture_path in sorted(capture_dir.glob("scribe-*.json")):
         with capture_path.open() as capture_file:
             capture = json.load(capture_file)
-        for sample in capture:
+        for sample in capture["samples"]:
             if sample.get("normal", {}).get("event") == "PROFILE":
                 continue
             telemetry.append(
                 _project_sample(
+                    category=capture["category"],
                     sample=sample,
                     hh_client=hh_client,
                     temp_dir=temp_dir,

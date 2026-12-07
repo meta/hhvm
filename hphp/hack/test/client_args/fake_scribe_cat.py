@@ -40,7 +40,7 @@ def main() -> None:
         prefix=PARTIAL_PREFIX, suffix=".json", dir=capture_dir
     )
     with os.fdopen(fd, "w") as output:
-        json.dump(samples, output, sort_keys=True)
+        json.dump({"category": sys.argv[1], "samples": samples}, output, sort_keys=True)
         output.write("\n")
     name = Path(partial).name.replace(PARTIAL_PREFIX, CAPTURE_PREFIX, 1)
     os.replace(partial, capture_dir / name)

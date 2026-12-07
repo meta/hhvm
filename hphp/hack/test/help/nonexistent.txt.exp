@@ -18,23 +18,24 @@ Modes (mutually exclusive; choose one; default: --status):
 
 Options:
 
-  --error-format <format> Error formatting style (default: highlighted); valid formats: agent, extended, raw, context, highlighted, plain, plain_highlighted
-  --from                  so we know who's calling hh_client - e.g. nuclide, vim, emacs, vscode
-  --json                  output json for machine consumption (default: false)
-  --jsonl                 output streaming jsonl (JSON Lines) for machine consumption (default: false)
-  --max-errors            Maximum number of errors to display
-  --preexisting-warnings  show all preexisting warnings in typechecked files (default: false)
-  --reason                reason for invoking hh, logged to telemetry
-  --single <path>         Return errors in file with provided name (give '-' for stdin)
-  --multi <path>          Return errors for files read from the given file (one per line)
-  --timeout               set the timeout in seconds (default: no timeout)
-  -Wall                   show all warnings
-  -Wnone                  hide all warnings
-  -W                      show all warnings with a given code, e.g. -W 12001
-  -Wno                    hide all warnings with a given code, e.g. -Wno 12001
-  -Wignore-files          hide warnings in files matching a regexp
-  -Wgenerated             show warnings in generated files
-  --ultrahelp             see all modes and options, including less frequently used ones
-  -help                   Display this list of options
-  --help                  Display this list of options
-  --agent-help            show guidance for coding agents for using hh
+  --complain <description> Report unexpected Hack language behaviour and exit
+  --error-format <format>  Error formatting style (default: highlighted); valid formats: agent, extended, raw, context, highlighted, plain, plain_highlighted
+  --from                   so we know who's calling hh_client - e.g. nuclide, vim, emacs, vscode
+  --json                   output json for machine consumption (default: false)
+  --jsonl                  output streaming jsonl (JSON Lines) for machine consumption (default: false)
+  --max-errors             Maximum number of errors to display
+  --preexisting-warnings   show all preexisting warnings in typechecked files (default: false)
+  --reason                 reason for invoking hh, logged to telemetry
+  --single <path>          Return errors in file with provided name (give '-' for stdin)
+  --multi <path>           Return errors for files read from the given file (one per line)
+  --timeout                set the timeout in seconds (default: no timeout)
+  -Wall                    show all warnings
+  -Wnone                   hide all warnings
+  -W                       show all warnings with a given code, e.g. -W 12001
+  -Wno                     hide all warnings with a given code, e.g. -Wno 12001
+  -Wignore-files           hide warnings in files matching a regexp
+  -Wgenerated              show warnings in generated files
+  --ultrahelp              see all modes and options, including less frequently used ones
+  -help                    Display this list of options
+  --help                   Display this list of options
+  --agent-help             show guidance for coding agents for using hh

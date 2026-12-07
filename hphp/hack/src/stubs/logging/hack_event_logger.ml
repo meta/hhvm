@@ -598,6 +598,10 @@ module Fanouts = struct
     ()
 end
 
+module Complaints = struct
+  let log ~description:_ = ()
+end
+
 module TypingErrors = struct
   let log_errors ~type_check_end_id:_ ~data:_ = ()
 end

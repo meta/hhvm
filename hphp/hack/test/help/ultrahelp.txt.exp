@@ -81,6 +81,7 @@ Options:
 
   --allow-non-opt-build                Override build mode check triggered by warn_on_non_opt_build .hhconfig option
   --autostart-server                   automatically start hh_server if it's not running (default: true)
+  --complain <description>             Report unexpected Hack language behaviour and exit
   --config                             override arbitrary value from hh.conf and .hhconfig (format: <key>=<value>)
   --custom-hhi-path                    use custom hhi files
   --custom-telemetry-data Add          a custom column to all logged telemetry samples (format: <column>=<value>)
