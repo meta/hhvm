@@ -1,0 +1,11 @@
+error: Parsing[1002] Conditional assignment cannot be used in concurrent block [1]
+
+concurrent_coalesce_assign.php:9:5
+ 7 | async function test(?int $x, ?int $fallback): Awaitable<void> {
+ 8 |   concurrent {
+ 9 |     $x ??= await value();
+   |     ^^^^^^^^^^^^^^^^^^^^ [1]
+10 |     $y = $fallback ?? await value();
+11 |     $z = await async {
+
+1 error found

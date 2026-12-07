@@ -293,6 +293,21 @@ let make_visitor () =
       | Concurrent stmts ->
         List.iter stmts ~f:(fun stmt ->
             match stmt with
+            | ( _,
+                Expr
+                  ((_, pos, Assign (_, Some Ast_defs.QuestionQuestion, _)) as
+                  expr) ) ->
+              super#on_expr on_error expr;
+              on_error
+                (Naming_phase_error.parsing
+                   Parsing_error.(
+                     Parsing_error
+                       {
+                         pos;
+                         msg =
+                           "Conditional assignment cannot be used in concurrent block";
+                         quickfixes = [];
+                       }))
             | (_, Expr expr) ->
               super#on_expr on_error expr;
               (match check_await_usage expr with
