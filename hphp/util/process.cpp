@@ -38,12 +38,6 @@
 #include "hphp/util/managed-arena.h"
 #include "hphp/util/user-info.h"
 
-namespace {
-  const std::string kCpu = "cpu";
-  const std::string kIo = "io";
-  const std::string kMemory = "memory";
-}
-
 namespace HPHP {
 ///////////////////////////////////////////////////////////////////////////////
 
