@@ -2221,6 +2221,8 @@ union SmallChangeNotification {
  * Large change notification returned when invoking changesSinceV2.
  * Indicates that an existing directory has been renamed within
  * the given mount point since the provided journal position.
+ * Paths under root are relative to root, and either path can be outside
+ * includedRoots. See root in ChangesSinceV2Params.
  */
 struct DirectoryRenamed {
   1: PathString from;
@@ -2244,7 +2246,8 @@ struct CommitTransition {
  * treat all filesystem entries as changed.
  */
 enum LostChangesReason {
-  // Unknown reason.
+  // Unknown reason, or a directory rename that moved files into or out of the
+  // paths the caller asked about. See root in ChangesSinceV2Params.
   UNKNOWN = 0,
   // The given mount point was remounted (or EdenFS was restarted).
   EDENFS_REMOUNTED = 1,
@@ -2350,6 +2353,35 @@ struct PeekCurrentJournalPositionResponse {
  * excludedSuffixes - optional list of suffixes to exclude from results. If not
  *   provided or an empty list, no suffixes will be excluded from results.
  *   Applied after suffixes are included - see includedSuffixes.
+ *
+ * root - optional directory, relative to the mount, to return changes under.
+ *   It does not have to exist. When set:
+ *   - includedRoots and excludedRoots are relative to root. If includedRoots
+ *     is not provided or is an empty list, root is the only included root.
+ *   - Returned paths are relative to root, and changes to root itself are not
+ *     returned. Paths under the VCS roots (see includeVCSRoots) stay relative
+ *     to the mount.
+ *   - A directory rename under root that moves an ancestor of an included
+ *     root returns DirectoryRenamed, even when neither path is in
+ *     includedRoots.
+ *   - A directory rename from or to root, a directory rename that moves an
+ *     ancestor of an included root into or out of root, and a rename of a
+ *     directory between includedRoots and a path outside root return
+ *     LostChanges with reason UNKNOWN in place of all other changes. The
+ *     journal does not list the files under a renamed directory, so EdenFS
+ *     cannot tell the caller which files moved.
+ *   Without root, directory renames are filtered like any other change, so a
+ *   rename of an ancestor of an included root is not returned.
+ *   On Windows, ProjFS reports a directory rename to EdenFS as a removal of
+ *   the old path and additions under the new path. EdenFS returns those that
+ *   pass the filters instead of DirectoryRenamed or LostChanges.
+ *
+ * sync - how long to wait for pending changes to the working copy to be
+ *   recorded before reading the journal. Only used when root is set.
+ *
+ * includeStateChanges - optional flag to return StateEntered and StateLeft
+ *   notifications for the states entered with `edenfsctl notify enter-state`.
+ *   By default they are not returned.
  */
 struct ChangesSinceV2Params {
   1: PathString mountPoint;
