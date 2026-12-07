@@ -3366,10 +3366,7 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
                     continue;
                 }
 
-                // TODO(T296572529): allow await in named args in the type checker once HHVM support is rolled out
-                NamedArgument(x)
-                    if !self.env.is_typechecker() && std::ptr::eq(node, &x.expression) =>
-                {
+                NamedArgument(x) if std::ptr::eq(node, &x.expression) => {
                     continue;
                 }
 
