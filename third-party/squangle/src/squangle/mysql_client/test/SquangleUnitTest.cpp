@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "squangle/base/Base.h"
+#include "squangle/mysql_client/FetchOperation.h"
 #include "squangle/mysql_client/OperationHelpers.h"
 
 #include "squangle/mysql_client/Query.h"
@@ -3167,6 +3168,24 @@ TEST(QueryTimeoutAttributeTest, FractionalSecondsKeepMilliseconds) {
 
 TEST(QueryTimeoutAttributeTest, RoundsUpToTheNextMillisecond) {
   EXPECT_EQ(queryTimeoutAttributeValue(std::chrono::microseconds(1)), "0.001");
+}
+
+TEST(FetchOperationTest, ParsesWideMatchedRowCount) {
+  EXPECT_EQ(
+      FetchOperationImpl::parseRowsMatchedFromMysqlInfo(
+          "Rows matched: 2147483648  Changed: 0  Warnings: 0"),
+      uint64_t{2147483648});
+  EXPECT_EQ(
+      FetchOperationImpl::parseRowsMatchedFromMysqlInfo(
+          "Rows matched: 9223372036854775807  Changed: 0  Warnings: 0"),
+      static_cast<uint64_t>(std::numeric_limits<int64_t>::max()));
+}
+
+TEST(FetchOperationTest, RejectsMatchedRowCountOutsideMysqlInfoRange) {
+  EXPECT_EQ(
+      FetchOperationImpl::parseRowsMatchedFromMysqlInfo(
+          "Rows matched: 9223372036854775808  Changed: 0  Warnings: 0"),
+      std::nullopt);
 }
 
 } // namespace facebook::common::mysql_client::test

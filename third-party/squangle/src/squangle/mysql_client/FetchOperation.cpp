@@ -158,10 +158,11 @@ std::optional<uint64_t> FetchOperationImpl::parseRowsMatchedFromMysqlInfo(
   if (!mysqlInfo || mysqlInfo->empty()) {
     return std::nullopt;
   }
-  int matched_count = 0;
+  // MySQL emits ER_UPDATE_INFO with a signed long count.
+  int64_t matched_count = 0;
   static const re2::RE2 rowsMatchedRegex("Rows matched: (\\d+)\\s+");
   if (re2::RE2::PartialMatch(*mysqlInfo, rowsMatchedRegex, &matched_count)) {
-    return matched_count;
+    return static_cast<uint64_t>(matched_count);
   }
   return std::nullopt;
 }
