@@ -907,10 +907,6 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   Log stats about calls to handleResume to hhvm_resume_locations using
   StructuredLog
 
-- bool Eval.SynchronizeClassLoading = false, voork
-
-  Synchronize class loading between threads
-
 - uint32_t Eval.ServiceRouterJumpstartWarmup = 0, nikunjm
 
   Maximum number of ServiceRouter tiers to record for warmup.
