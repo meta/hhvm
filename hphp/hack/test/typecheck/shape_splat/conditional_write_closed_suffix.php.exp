@@ -1,0 +1,9 @@
+File "conditional_write_closed_suffix.php", line 15, characters 3-13:
+  shape(...shape('prefix' => string), ...T, ...shape(?'a' => int, ?'b' => int, 'seed' => int))
+   where T as shape()
+File "conditional_write_closed_suffix.php", line 23, characters 3-36:
+  shape(...shape('prefix' => string), ...T, ...shape(?'a' => int, 'seed' => int)) where T as shape()
+File "conditional_write_closed_suffix.php", line 31, characters 3-13:
+  (shape(...T, ...shape('a' => int, 'b' => int, 'seed' => int)) | shape(...T, ...shape('seed' => int)))
+   where T as shape()
+No errors

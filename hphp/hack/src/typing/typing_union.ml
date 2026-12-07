@@ -446,7 +446,7 @@ and simplify_non_subtype_union ~approx_cancel_neg env ty1 ty2 r =
       (env, Some (mk (r, ty)))
     | ( (_, Tshape (Shape_splat { ss_elems = elems1 })),
         (_, Tshape (Shape_splat { ss_elems = elems2 })) ) ->
-      union_error_shape_splats ~approx_cancel_neg env r elems1 elems2
+      union_shape_splats ~approx_cancel_neg env r elems1 elems2
     | ((_, Tfun ft1), (_, Tfun ft2)) ->
       let (env, ft) = union_funs ~approx_cancel_neg env ft1 ft2 in
       (env, Some (mk (r, Tfun ft)))
@@ -750,33 +750,75 @@ and union_tylists_w_variances ~approx_cancel_neg env tparams tyl1 tyl2 =
   in
   (env, tyl)
 
-(* Joining concrete tails under an identical prefix preserves the error row.
-   Ordinary inference variables and abstract rows retain their precise unions. *)
-and union_error_shape_splats ~approx_cancel_neg env r elems1 elems2 =
+and union_shape_splats ~approx_cancel_neg env r elems1 elems2 =
   match (List.rev elems1, List.rev elems2) with
-  | (tail1 :: prefix1, tail2 :: prefix2)
-    when List.exists prefix1 ~f:(Utils.is_tyvar_error env)
-         && List.equal ty_equal prefix1 prefix2 ->
+  | (tail1 :: (_ :: _ as prefix1), tail2 :: prefix2)
+    when List.equal ty_equal prefix1 prefix2 ->
     (match (deref tail1, deref tail2) with
     | ((r1, Tshape (Shape_simple s1)), (r2, Tshape (Shape_simple s2))) ->
       let original_env = env in
       let (env, tail) =
-        union_shapes
-          ~approx_cancel_neg
-          env
-          (s1.s_unknown_value, s1.s_fields, r1)
-          (s2.s_unknown_value, s2.s_fields, r2)
+        match union_closed_shape_suffixes r s1 s2 with
+        | Some _ as tail -> (env, tail)
+        | None when List.exists prefix1 ~f:(Utils.is_tyvar_error env) ->
+          let (env, tail) =
+            union_shapes
+              ~approx_cancel_neg
+              env
+              (s1.s_unknown_value, s1.s_fields, r1)
+              (s2.s_unknown_value, s2.s_fields, r2)
+          in
+          (env, Some (mk (r, tail)))
+        | None -> (env, None)
       in
-      let ss_elems = List.rev (mk (r, tail) :: prefix1) in
-      let (env, result) =
-        Utils.normalize_shape_type env r (Shape_splat { ss_elems })
-      in
-      (match result with
-      | Utils.Normalized_shape shape -> (env, Some (mk (r, Tshape shape)))
-      | Utils.Normalized_bottom -> (env, Some (MakeType.nothing r))
-      | Utils.Normalized_distributed -> (original_env, None))
+      (match tail with
+      | None -> (env, None)
+      | Some tail ->
+        let ss_elems = List.rev (tail :: prefix1) in
+        let (env, result) =
+          Utils.normalize_shape_type env r (Shape_splat { ss_elems })
+        in
+        (match result with
+        | Utils.Normalized_shape shape -> (env, Some (mk (r, Tshape shape)))
+        | Utils.Normalized_bottom -> (env, Some (MakeType.nothing r))
+        | Utils.Normalized_distributed -> (original_env, None)))
     | _ -> (env, None))
   | _ -> (env, None)
+
+(* Making the one added suffix field optional preserves the exact union.
+   When the suffix omits the field, the shared prefix still supplies it if present.
+   If unions with several differing fields grow too large, consider merging the
+   closed suffixes with [union_shapes]. Its field-by-field upper bound can lose
+   correlations between fields that change together. *)
+and union_closed_shape_suffixes r s1 s2 =
+  if is_nothing s1.s_unknown_value && is_nothing s2.s_unknown_value then
+    let added_field = ref None in
+    try
+      ignore
+        (TShapeMap.merge
+           (fun field left right ->
+             match (left, right) with
+             | (Some left, Some right)
+               when Bool.equal left.sft_optional right.sft_optional
+                    && ty_equal left.sft_ty right.sft_ty ->
+               None
+             | (Some { sft_optional = false; sft_ty }, None)
+             | (None, Some { sft_optional = false; sft_ty })
+               when Option.is_none !added_field ->
+               added_field := Some (field, sft_ty);
+               None
+             | _ -> raise_notrace Dont_simplify)
+           s1.s_fields
+           s2.s_fields);
+      Option.map !added_field ~f:(fun (field, sft_ty) ->
+          let fields =
+            TShapeMap.add field { sft_optional = true; sft_ty } s1.s_fields
+          in
+          MakeType.closed_shape r fields)
+    with
+    | Dont_simplify -> None
+  else
+    None
 
 and union_shapes
     ~approx_cancel_neg env (shape_kind1, fdm1, r1) (shape_kind2, fdm2, r2) =
