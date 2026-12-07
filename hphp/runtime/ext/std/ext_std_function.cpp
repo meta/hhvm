@@ -131,15 +131,15 @@ Array hhvm_get_frame_pos_args(const ActRec* ar) {
   return ret;
 }
 
-ArrayData* hhvm_get_frame_named_args(const ActRec* ar) {
+Array hhvm_get_frame_named_args(const ActRec* ar) {
   while (ar && (ar->func()->name() == s_call_user_func.get() ||
                 ar->func()->name() == s_call_user_func_array.get())) {
     ar = g_context->getPrevVMState(ar);
   }
-  if (!ar) return nullptr;
+  if (!ar) return null_array;
 
   auto const numNamedParams = ar->func()->numNamedParams();
-  if (numNamedParams == 0) return nullptr;
+  if (numNamedParams == 0) return null_array;
   auto const namedParamNames = ar->func()->sortedNamedParamNames();
   DictInit namedArgsInit{numNamedParams};
 
@@ -151,11 +151,8 @@ ArrayData* hhvm_get_frame_named_args(const ActRec* ar) {
     auto name = make_tv<KindOfString>(namedParamNames[i].get());
     namedArgsInit.setValidKey(name, *val);
   }
-  ArrayData* namedArgs = namedArgsInit.create();
-  if (namedArgs->size() == 0) {
-    namedArgs->release();
-    return nullptr;
-  }
+  auto namedArgs = namedArgsInit.toArray();
+  if (namedArgs.empty()) return null_array;
   return namedArgs;
 }
 

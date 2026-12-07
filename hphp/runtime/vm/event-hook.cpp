@@ -415,20 +415,16 @@ static Variant call_intercept_handler(
   }
 
   args = hhvm_get_frame_pos_args(ar);
-  ArrayData* namedArgsData = hhvm_get_frame_named_args(ar);
+  auto const namedArgs = hhvm_get_frame_named_args(ar);
 
   auto const expectsNamedArgs = f->params().size() >= 4;
-
-  auto const namedArgsTV = namedArgsData
-    ? make_tv<KindOfDict>(namedArgsData)
-    : make_tv<KindOfNull>();
 
   VecInit par{expectsNamedArgs ? 4u : 3u};
   par.append(called);
   par.append(called_on);
   par.append(args);
   if (expectsNamedArgs) {
-    par.append(namedArgsTV);
+    par.append(namedArgs);
   }
 
   auto ret = Variant::attach(
@@ -436,7 +432,6 @@ static Variant call_intercept_handler(
                           callCtx.this_, callCtx.cls,
                           RuntimeCoeffects::defaults(), callCtx.dynamic)
   );
-  if (namedArgsData != nullptr) namedArgsData->release();
 
   auto& arr = ret.asCArrRef();
   if (arr[1].isArray()) args = arr[1].toArray();
@@ -496,15 +491,12 @@ static Variant call_intercept_handler_callback(
     if (namedArgsToUnpack != nullptr) namedArgsToUnpack->release();
   };
   {
-    auto namedArgs = hhvm_get_frame_named_args(ar);
-    SCOPE_EXIT {
-      if (namedArgs != nullptr) namedArgs->release();
-    };
-    if (namedArgs != nullptr) {
-      VecInit nameInit{namedArgs->size()};
-      VecInit valInit{namedArgs->size()};
+    auto const namedArgs = hhvm_get_frame_named_args(ar);
+    if (!namedArgs.isNull()) {
+      VecInit nameInit{size_t(namedArgs.size())};
+      VecInit valInit{size_t(namedArgs.size())};
       IterateKV(
-        namedArgs,
+        namedArgs.get(),
         [&](TypedValue name, TypedValue val) {
           nameInit.append(name);
           valInit.append(val);
