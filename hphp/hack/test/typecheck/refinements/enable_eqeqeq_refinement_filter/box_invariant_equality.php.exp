@@ -3,7 +3,7 @@ error: Typing[4110] Invalid argument [1]
 ->   via this generic `T` [3]
 -> But got `string` [1]
 
-box_invariant_equality.php:22:14
+box_invariant_equality.php:21:14
  8 |   }
  9 | 
 10 |   public function set(T $t): void {
@@ -11,14 +11,14 @@ box_invariant_equality.php:22:14
 11 |     $this->t = $t;
 12 |   }
    :
-18 | }
-19 | 
-20 | function bad(Box<int> $bi, Box<arraykey> $ba): void {
+17 | }
+18 | 
+19 | function bad(Box<int> $bi, Box<arraykey> $ba): void {
    |                  ^^^ [2]
-21 |   if ($bi === $ba) {
-22 |     $bi->set('str');
+20 |   if ($bi === $ba) {
+21 |     $bi->set('str');
    |              ^^^^^ [1]
-23 |   }
-24 | }
+22 |   }
+23 | }
 
 1 error found

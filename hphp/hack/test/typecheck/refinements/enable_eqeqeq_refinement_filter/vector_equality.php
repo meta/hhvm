@@ -1,6 +1,5 @@
 <?hh
 
-<<__Memoize>>
 function getter<T>(): Vector<T> {
   return Vector {};
 }

@@ -30,9 +30,6 @@ module Hhconfig = struct
 
   let auto_namespace_map = key "auto_namespace_map"
 
-  let ban_memoize_erased_generic_return =
-    key "ban_memoize_erased_generic_return"
-
   let ban_lsb_this_in_generic_classes = key "ban_lsb_this_in_generic_classes"
 
   let ban_this_in_non_lsb_static_shape_fields =

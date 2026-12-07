@@ -12,7 +12,6 @@ class Box<T> {
   }
 }
 
-<<__Memoize>>
 function getter<T>(): Box<T> {
   return new Box();
 }

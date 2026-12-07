@@ -606,8 +606,6 @@ let load_config (config : Config_file_common.t) (options : Global_options.t) :
          config)
     ?tco_missing_targs_as_fresh_generics:
       (bool_opt Config_keys.Hhconfig.missing_targs_as_fresh_generics config)
-    ?tco_ban_memoize_erased_generic_return:
-      (bool_opt Config_keys.Hhconfig.ban_memoize_erased_generic_return config)
     ?tco_ban_lsb_this_in_generic_classes:
       (bool_opt Config_keys.Hhconfig.ban_lsb_this_in_generic_classes config)
     ?tco_ban_this_in_non_lsb_static_shape_fields:

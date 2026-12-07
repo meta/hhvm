@@ -13,7 +13,6 @@ open Typing_env_types
 module Env = Typing_env
 module SN = Naming_special_names
 module MakeType = Typing_make_type
-module TCO = Typechecker_options
 
 let check_param : env -> Nast.fun_param -> unit =
  fun env { param_type_hint; param_pos; param_name; _ } ->
@@ -248,64 +247,61 @@ let check_erased_generics
     tparams
     (params : Nast.fun_param list)
     ret =
-  if TCO.ban_memoize_erased_generic_return (Env.get_tcopt env) then
-    let attr_pos =
-      Option.first_some
-        (Naming_attributes.mem_pos SN.UserAttributes.uaMemoize user_attributes)
-        (Naming_attributes.mem_pos
-           SN.UserAttributes.uaMemoizeLSB
-           user_attributes)
+  let attr_pos =
+    Option.first_some
+      (Naming_attributes.mem_pos SN.UserAttributes.uaMemoize user_attributes)
+      (Naming_attributes.mem_pos SN.UserAttributes.uaMemoizeLSB user_attributes)
+  in
+  match (attr_pos, hint_of_type_hint ret) with
+  | (Some attr_pos, Some hint) ->
+    let ret_ty = Decl_hint.hint env.decl_env hint in
+    let erased =
+      List.filter tparams ~f:(fun (tp : Nast.tparam) ->
+          match tp.tp_reified with
+          | Reified -> false
+          | Erased
+          | SoftReified ->
+            true)
     in
-    match (attr_pos, hint_of_type_hint ret) with
-    | (Some attr_pos, Some hint) ->
-      let ret_ty = Decl_hint.hint env.decl_env hint in
-      let erased =
-        List.filter tparams ~f:(fun (tp : Nast.tparam) ->
-            match tp.tp_reified with
-            | Reified -> false
-            | Erased
-            | SoftReified ->
-              true)
-      in
-      let (positive, negative) =
-        Typing_variance.get_positive_negative_generics
-          ~tracked:
-            (S_set.of_list
-               (List.map erased ~f:(fun (tp : Nast.tparam) -> snd tp.tp_name)))
-          ~is_mutable:false
-          env
-          (S_map.empty, S_map.empty)
-          ret_ty
-      in
-      List.iter erased ~f:(fun (tp : Nast.tparam) ->
-          let (pos, tparam_name) = tp.tp_name in
-          let report via_param =
-            Typing_error_utils.add_typing_error
-              ~env
-              Typing_error.(
-                primary
-                @@ Primary.Memoize_erased_generic_return
-                     { pos; tparam_name; attr_pos; via_param })
-          in
-          if S_map.mem tparam_name negative then
-            report None
-          else if S_map.mem tparam_name positive then
-            List.find_map params ~f:(fun param ->
-                Option.bind
-                  (hint_of_type_hint param.param_type_hint)
-                  ~f:(fun hint ->
-                    if
-                      under_instance_key
-                        env
-                        tparam_name
-                        ~fuel:10
-                        (Decl_hint.hint env.decl_env hint)
-                    then
-                      Some param.param_pos
-                    else
-                      None))
-            |> Option.iter ~f:(fun p -> report (Some p)))
-    | _ -> ()
+    let (positive, negative) =
+      Typing_variance.get_positive_negative_generics
+        ~tracked:
+          (S_set.of_list
+             (List.map erased ~f:(fun (tp : Nast.tparam) -> snd tp.tp_name)))
+        ~is_mutable:false
+        env
+        (S_map.empty, S_map.empty)
+        ret_ty
+    in
+    List.iter erased ~f:(fun (tp : Nast.tparam) ->
+        let (pos, tparam_name) = tp.tp_name in
+        let report via_param =
+          Typing_error_utils.add_typing_error
+            ~env
+            Typing_error.(
+              primary
+              @@ Primary.Memoize_erased_generic_return
+                   { pos; tparam_name; attr_pos; via_param })
+        in
+        if S_map.mem tparam_name negative then
+          report None
+        else if S_map.mem tparam_name positive then
+          List.find_map params ~f:(fun param ->
+              Option.bind
+                (hint_of_type_hint param.param_type_hint)
+                ~f:(fun hint ->
+                  if
+                    under_instance_key
+                      env
+                      tparam_name
+                      ~fuel:10
+                      (Decl_hint.hint env.decl_env hint)
+                  then
+                    Some param.param_pos
+                  else
+                    None))
+          |> Option.iter ~f:(fun p -> report (Some p)))
+  | _ -> ()
 
 let check_function : env -> Nast.fun_ -> unit =
  fun env { f_user_attributes; f_params; _ } ->

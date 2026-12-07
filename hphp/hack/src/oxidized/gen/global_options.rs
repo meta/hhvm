@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<dafb4443e177effbc7e4bb6001e799bf>>
+// @generated SignedSource<<970afa8996e0f726597cd2e1eeac28c5>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -406,8 +406,6 @@ pub struct GlobalOptions {
     pub tco_tests_bypass_visibility_static_properties: bool,
     /// Give a generic class named without type arguments in a `catch` clause or `C::class` fresh rigid type arguments, as `is C<_>` does, instead of inference variables.
     pub tco_missing_targs_as_fresh_generics: bool,
-    /// Error on `__Memoize`/`__MemoizeLSB` functions whose erased generics appear in an invariant or contravariant position of the return type, or appear in the return type and in the type arguments of an `IMemoizeParam` parameter: the memoization cache ignores erased generics.
-    pub tco_ban_memoize_erased_generic_return: bool,
     /// Reject a generic class whose `<<__LSB>>` static properties, including inherited ones, mention `this` outside a type constant access such as `this::T`. Every instantiation of the class shares the property, so a value stored as one instantiation's `this` could be read back as another's.
     pub tco_ban_lsb_this_in_generic_classes: bool,
     /// Reject `this` in the shape field types of a non-`<<__LSB>>` static property, as elsewhere in its type. Every subclass shares the property, so a value stored as one subclass's `this` could be read back as another's.

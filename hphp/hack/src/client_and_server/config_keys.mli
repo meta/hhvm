@@ -32,8 +32,6 @@ module Hhconfig : sig
 
   val auto_namespace_map : string
 
-  val ban_memoize_erased_generic_return : string
-
   val ban_lsb_this_in_generic_classes : string
 
   val ban_this_in_non_lsb_static_shape_fields : string

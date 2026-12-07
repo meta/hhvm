@@ -4,29 +4,29 @@ error: Typing[4110] Invalid argument [1]
 ->   via this generic `T` [4]
 -> But got `string` [1]
 
-box_factory_equality.php:25:16
+box_factory_equality.php:24:16
  8 |   }
  9 | 
 10 |   public function set(T $t): void {
    |                       ^ [4]
 11 |     $this->t = $t;
 12 |   }
-   :
+13 | }
+14 | 
 15 | class Factory {
-16 |   <<__Memoize>>
-17 |   public static function make<T>(): Box<T> {
+16 |   public static function make<T>(): Box<T> {
    |                                         ^ [3]
-18 |     return new Box();
-19 |   }
-20 | 
-21 |   public static function typed(): int {
-22 |     $bi = self::make<int>();
+17 |     return new Box();
+18 |   }
+19 | 
+20 |   public static function typed(): int {
+21 |     $bi = self::make<int>();
    |                      ^^^ [2]
-23 |     $ba = self::make<arraykey>();
-24 |     if ($bi === $ba) {
-25 |       $bi->set('str');
+22 |     $ba = self::make<arraykey>();
+23 |     if ($bi === $ba) {
+24 |       $bi->set('str');
    |                ^^^^^ [1]
-26 |     }
-27 |     return $bi->get();
+25 |     }
+26 |     return $bi->get();
 
 1 error found

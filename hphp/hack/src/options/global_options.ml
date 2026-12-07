@@ -192,7 +192,6 @@ type t = {
   tco_permits_bypassing_visibility: string list;
   tco_tests_bypass_visibility_static_properties: bool;
   tco_missing_targs_as_fresh_generics: bool;
-  tco_ban_memoize_erased_generic_return: bool;
   tco_ban_lsb_this_in_generic_classes: bool;
   tco_ban_this_in_non_lsb_static_shape_fields: bool;
   tco_ban_this_in_non_lsb_static_function_return_types: bool;
@@ -306,7 +305,6 @@ let default =
     tco_permits_bypassing_visibility = [];
     tco_tests_bypass_visibility_static_properties = false;
     tco_missing_targs_as_fresh_generics = false;
-    tco_ban_memoize_erased_generic_return = false;
     tco_ban_lsb_this_in_generic_classes = false;
     tco_ban_this_in_non_lsb_static_shape_fields = false;
     tco_ban_this_in_non_lsb_static_function_return_types = false;
@@ -417,7 +415,6 @@ let set
     ?tco_permits_bypassing_visibility
     ?tco_tests_bypass_visibility_static_properties
     ?tco_missing_targs_as_fresh_generics
-    ?tco_ban_memoize_erased_generic_return
     ?tco_ban_lsb_this_in_generic_classes
     ?tco_ban_this_in_non_lsb_static_shape_fields
     ?tco_ban_this_in_non_lsb_static_function_return_types
@@ -721,10 +718,6 @@ let set
       setting
         tco_missing_targs_as_fresh_generics
         options.tco_missing_targs_as_fresh_generics;
-    tco_ban_memoize_erased_generic_return =
-      setting
-        tco_ban_memoize_erased_generic_return
-        options.tco_ban_memoize_erased_generic_return;
     tco_ban_lsb_this_in_generic_classes =
       setting
         tco_ban_lsb_this_in_generic_classes

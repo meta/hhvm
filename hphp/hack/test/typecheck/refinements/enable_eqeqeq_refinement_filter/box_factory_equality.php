@@ -13,7 +13,6 @@ class Box<T> {
 }
 
 class Factory {
-  <<__Memoize>>
   public static function make<T>(): Box<T> {
     return new Box();
   }

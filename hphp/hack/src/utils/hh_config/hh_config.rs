@@ -596,10 +596,6 @@ impl HhConfig {
                 "missing_targs_as_fresh_generics",
                 default.tco_missing_targs_as_fresh_generics,
             )?,
-            tco_ban_memoize_erased_generic_return: hhconfig.get_bool_or(
-                "ban_memoize_erased_generic_return",
-                default.tco_ban_memoize_erased_generic_return,
-            )?,
             tco_ban_lsb_this_in_generic_classes: hhconfig.get_bool_or(
                 "ban_lsb_this_in_generic_classes",
                 default.tco_ban_lsb_this_in_generic_classes,
