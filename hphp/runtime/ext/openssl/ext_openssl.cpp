@@ -1053,19 +1053,22 @@ Variant HHVM_FUNCTION(openssl_csr_get_public_key, const Variant& csr) {
   auto pcsr = CSRequest::Get(csr);
   if (!pcsr) return false;
 
-  auto input_csr = pcsr->csr();
+  /* Since OpenSSL 1.1, a CSR created from a private key keeps that key as
+   * its public key, private part included. X509_REQ_dup() no longer strips
+   * it either: since OpenSSL 3.0 it copies the full EVP_PKEY. Round-trip
+   * the key through its SubjectPublicKeyInfo encoding to keep only the
+   * public part (as PHP's php_openssl_extract_public_key does). */
+  auto orig_key = X509_REQ_get_pubkey(pcsr->csr());
+  if (!orig_key) return false;
+  SCOPE_EXIT { EVP_PKEY_free(orig_key); };
 
-#if OPENSSL_VERSION_NUMBER >= 0x10100000
-  /* Due to changes in OpenSSL 1.1 related to locking when decoding CSR,
-   * the pub key is not changed after assigning. It means if we pass
-   * a private key, it will be returned including the private part.
-   * If we duplicate it, then we get just the public part which is
-   * the same behavior as for OpenSSL 1.0 */
-  input_csr = X509_REQ_dup(input_csr);
-  /* We need to free the CSR as it was duplicated */
-  SCOPE_EXIT { X509_REQ_free(input_csr); };
-#endif
-  auto pubkey = X509_REQ_get_pubkey(input_csr);
+  unsigned char* der = nullptr;
+  int len = i2d_PUBKEY(orig_key, &der);
+  if (len <= 0) return false;
+  SCOPE_EXIT { OPENSSL_free(der); };
+
+  const unsigned char* p = der;
+  auto pubkey = d2i_PUBKEY(nullptr, &p, len);
   if (!pubkey) return false;
   return Variant(req::make<Key>(pubkey));
 }
