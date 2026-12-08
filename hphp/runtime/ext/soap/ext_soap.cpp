@@ -1319,7 +1319,7 @@ static xmlDocPtr serialize_response_call(
         }
       }
     } else if (function && function->faults.size() == 1) {
-      fault = function->faults[0];
+      fault = function->faults.begin()->second;
       if (function->binding &&
           function->binding->bindingType == BINDING_SOAP &&
           fault->bindingAttributes) {
