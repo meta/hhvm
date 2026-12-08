@@ -430,6 +430,8 @@ class QueryResult {
                        boost::single_pass_traversal_tag,
                        const Row> {
    public:
+    Iterator() = default;
+
     Iterator(
         const std::vector<RowBlock>* row_block_vector,
         size_t block_number,
@@ -466,9 +468,9 @@ class QueryResult {
     }
 
    private:
-    const std::vector<RowBlock>* row_block_vector_;
-    size_t current_block_number_;
-    size_t current_row_in_block_;
+    const std::vector<RowBlock>* row_block_vector_{nullptr};
+    size_t current_block_number_{0};
+    size_t current_row_in_block_{0};
   };
 
   Iterator begin() const {

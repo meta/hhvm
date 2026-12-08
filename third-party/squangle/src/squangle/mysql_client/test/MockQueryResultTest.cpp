@@ -7,6 +7,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <range/v3/range/conversion.hpp>
+#include <range/v3/view/transform.hpp>
 
 #include <string>
 #include <string_view>
@@ -126,6 +128,35 @@ TEST(MockQueryResultTest, NextBlockSplitsRowsAcrossBlocks) {
 
   EXPECT_EQ(result.rows().size(), 2);
   EXPECT_EQ(result.numRows(), 2);
+}
+
+TEST(MockQueryResultTest, QueryResultPipesThroughRangeV3) {
+  const auto result = MockQueryResult::builder()
+                          .column("id", MYSQL_TYPE_LONG)
+                          .row({1})
+                          .row({2})
+                          .nextBlock()
+                          .row({3})
+                          .buildQueryResult();
+  ASSERT_EQ(result.numBlocks(), 2);
+
+  const auto ids = result | ::ranges::views::transform([](const Row& row) {
+                     return row.get<int64_t>("id");
+                   }) |
+      ::ranges::to<std::vector<int64_t>>();
+  EXPECT_EQ(ids, (std::vector<int64_t>{1, 2, 3}));
+}
+
+TEST(MockQueryResultTest, EmptyQueryResultPipesThroughRangeV3) {
+  const auto result = MockQueryResult::builder()
+                          .column("id", MYSQL_TYPE_LONG)
+                          .buildQueryResult();
+
+  const auto ids = result | ::ranges::views::transform([](const Row& row) {
+                     return row.get<int64_t>("id");
+                   }) |
+      ::ranges::to<std::vector<int64_t>>();
+  EXPECT_TRUE(ids.empty());
 }
 
 TEST(MockQueryResultTest, BuildsDbQueryResult) {
