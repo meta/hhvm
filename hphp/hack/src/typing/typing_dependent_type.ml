@@ -100,6 +100,12 @@ module ExprDepTy = struct
       | Dep_This -> (env, ty)
       | Dep_Expr id -> (env, mk (r_dep_ty, Tdependent (DTexpr id, ty)))
     in
+    let is_like_union ty =
+      match get_node ty with
+      | Tunion [left; right] ->
+        not (Bool.equal (is_dynamic left) (is_dynamic right))
+      | _ -> false
+    in
     let rec make ~seen env ty =
       let (env, ty) = Env.expand_type env ty in
       match deref ty with
@@ -148,6 +154,14 @@ module ExprDepTy = struct
       | (r, Toption ty) ->
         let (env, ty) = make ~seen env ty in
         (env, mk (r, Toption ty))
+      | (r, Tnewtype (n, [ty], _))
+        when String.equal n Naming_special_names.Classes.cSupportDyn
+             && is_like_union ty ->
+        (* Member lookup splits the like type after unwrapping supportdyn.
+         * Keep the receiver identity on its static arm without adding it to
+         * the competing static arms of an ordinary union. *)
+        let (env, ty) = make ~seen env ty in
+        (env, mk (r, Tnewtype (n, [ty], ty)))
       | (r, Tnewtype (n, p, ty)) ->
         let (env, ty) = make ~seen env ty in
         (env, mk (r, Tnewtype (n, p, ty)))

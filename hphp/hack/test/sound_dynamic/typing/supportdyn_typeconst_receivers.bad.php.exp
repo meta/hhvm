@@ -1,0 +1,64 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::T` [2]
+-> But got `<expr#3>::T as Box::T` [3]
+
+supportdyn_typeconst_receivers.bad.php:33:12
+ 4 | interface Box {
+ 5 |   abstract const type T as arraykey;
+ 6 |   public function get(): this::T;
+   |                          ^^^^^^^ [3]
+ 7 |   public function take(this::T $value): void;
+   |                        ^^^^^^^ [2]
+ 8 | }
+ 9 | 
+   :
+31 | 
+32 | function different_receivers(supportdyn<Box> $a, supportdyn<Box> $b): void {
+33 |   $a->take($b->get());
+   |            ^^^^^^^^^ [1]
+34 | }
+35 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::T` [2]
+-> But got `Box::T where \Box::T super <expr#2>::T, \Box::T super <expr#3>::T, \Box::T as arraykey` [3]
+
+supportdyn_typeconst_receivers.bad.php:33:12
+ 4 | interface Box {
+ 5 |   abstract const type T as arraykey;
+ 6 |   public function get(): this::T;
+   |                          ^^^^^^^ [3]
+ 7 |   public function take(this::T $value): void;
+   |                        ^^^^^^^ [2]
+ 8 | }
+ 9 | 
+   :
+31 | 
+32 | function different_receivers(supportdyn<Box> $a, supportdyn<Box> $b): void {
+33 |   $a->take($b->get());
+   |            ^^^^^^^^^ [1]
+34 | }
+35 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::T` [2]
+-> But got `arraykey` [3]
+
+supportdyn_typeconst_receivers.bad.php:33:12
+ 4 | interface Box {
+ 5 |   abstract const type T as arraykey;
+ 6 |   public function get(): this::T;
+   |                          ^^^^^^^ [3]
+ 7 |   public function take(this::T $value): void;
+   |                        ^^^^^^^ [2]
+ 8 | }
+ 9 | 
+   :
+31 | 
+32 | function different_receivers(supportdyn<Box> $a, supportdyn<Box> $b): void {
+33 |   $a->take($b->get());
+   |            ^^^^^^^^^ [1]
+34 | }
+35 | 
+
+3 errors found

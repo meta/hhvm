@@ -112,7 +112,7 @@ type recursive_access_info = {
   scope: recursive_access_scope;
 }
 
-let recursive_access_info this_ty =
+let rec recursive_access_info this_ty =
   match get_node this_ty with
   | Tdependent (DTexpr expr_id, _) ->
     Some { this_name = Expression_id.display expr_id; scope = Everywhere }
@@ -120,6 +120,9 @@ let recursive_access_info this_ty =
     Some { this_name = s; scope = Only_in_refinement }
   | Tgeneric s when DependentKind.is_generic_dep_ty s ->
     Some { this_name = s; scope = Everywhere }
+  | Tnewtype (name, _, bound)
+    when String.equal name Naming_special_names.Classes.cSupportDyn ->
+    recursive_access_info bound
   | _ -> None
 
 (** Recursive class refinements (the "fluent builder" pattern) introduce
@@ -635,6 +638,9 @@ let rec expand ctx env root =
         Exact
           (mk (get_reason root, Tnewtype (name ^ "::" ^ snd ctx.id, [], bound)))
       )
+    | Tnewtype (name, _, ty)
+      when String.equal name Naming_special_names.Classes.cSupportDyn ->
+      expand ctx env ty
     | Tnewtype (name, _, ty) ->
       let ctx =
         let base = Some (Option.value ctx.base ~default:root) in

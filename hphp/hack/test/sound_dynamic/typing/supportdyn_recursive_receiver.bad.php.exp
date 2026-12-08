@@ -1,0 +1,36 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `int` [2]
+-> But got `string` [1]
+
+supportdyn_recursive_receiver.bad.php:12:34
+ 6 |   };
+ 7 |   public function next(): this::TNext;
+ 8 |   public function save(int $value): void;
+   |                        ^^^ [2]
+ 9 | }
+10 | 
+11 | function invalid_argument(supportdyn<~Builder> $builder): void {
+12 |   $builder->next()->next()->save("wrong");
+   |                                  ^^^^^^^ [1]
+13 | }
+14 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `int` [2]
+-> But got `string` [1]
+
+supportdyn_recursive_receiver.bad.php:16:34
+ 6 |   };
+ 7 |   public function next(): this::TNext;
+ 8 |   public function save(int $value): void;
+   |                        ^^^ [2]
+ 9 | }
+10 | 
+   :
+14 | 
+15 | function invalid_plain_argument(supportdyn<Builder> $builder): void {
+16 |   $builder->next()->next()->save("wrong");
+   |                                  ^^^^^^^ [1]
+17 | }
+
+2 errors found
