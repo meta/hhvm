@@ -276,6 +276,143 @@ let test_reject_stale_saved_state_declaration () : bool =
     };
   true
 
+(** Rejecting a class cached from an unprocessed edit must not recover a
+    saved-state class that also disagrees with the expected old declaration.
+    The caller accepts both signatures, so its explicit check establishes
+    fanout independently of existing diagnostics. *)
+let test_reject_stale_remote_class_after_current_decl_rejected () : bool =
+  let saved_class =
+    {|<?hh
+class C {
+  public static function value(): int { return 1; }
+}
+|}
+  in
+  let changed_class =
+    String.substr_replace_all
+      saved_class
+      ~pattern:"value(): int"
+      ~with_:"value(): num"
+  in
+  run
+    ~initialization:Saved_state
+    ~remote_old_decls:[("Defs.php", saved_class)]
+    ~expected_diagnostics:[]
+    {
+      initial_files =
+        [
+          ("Defs.php", saved_class);
+          ("Use.php", "<?hh\nfunction use_value(): num { return C::value(); }\n");
+        ];
+      iterations =
+        [
+          {
+            default_iteration with
+            before_type_check = [Write_file ("Defs.php", changed_class)];
+            disk_needs_parsing = ["Defs.php"];
+            (* Naming and redeclaration observe num. Restore int after parsing
+               the class, before comparison invalidates its cached declaration.
+               Subsequent checking reloads int without indexing that edit. *)
+            after_redeclaring =
+              [("Defs.php", [Write_file ("Defs.php", saved_class)])];
+          };
+          {
+            default_iteration with
+            (* The expected old hash describes num, but both the cached current
+               class and the saved-state fixture describe int. Neither may be
+               used as old: doing so would compare int against itself and omit
+               Use.php from this explicit checking schedule. *)
+            disk_needs_parsing = ["Defs.php"];
+            type_check =
+              [
+                Check { file = "Defs.php"; after_check = [] };
+                Check { file = "Use.php"; after_check = [] };
+              ];
+          };
+        ];
+    };
+  true
+
+(** Rejected cached declarations recover remotely when the saved-state hashes
+    match naming. Genuine cache misses also recover the same remote fixture. *)
+let test_rejected_cached_declarations_recovered_remotely () : bool =
+  let definitions =
+    {|<?hh
+class CachedC {
+  public static function value(): int { return 1; }
+}
+function cached_f(): int { return 1; }
+|}
+  in
+  let unprocessed =
+    String.substr_replace_all definitions ~pattern:": int" ~with_:": num"
+  in
+  let loader =
+    {|<?hh
+function load_decls(): void { CachedC::value(); cached_f(); }
+|}
+  in
+  let initial_files =
+    [
+      ("Defs.php", definitions);
+      ("Loader.php", loader);
+      ( "UseClass.php",
+        {|<?hh
+function use_class(): num { return CachedC::value(); }
+|} );
+      ("UseFun.php", {|<?hh
+function use_fun(): num { return cached_f(); }
+|});
+    ]
+  in
+  let check iterations =
+    run
+      ~initialization:Saved_state
+      ~remote_old_decls:[("Defs.php", definitions)]
+      ~remote_old_decls_include_non_class:true
+      ~expected_diagnostics:[]
+      { initial_files; iterations }
+  in
+  let process_defs =
+    {
+      default_iteration with
+      before_type_check =
+        [Write_file ("Defs.php", definitions ^ "// comment-only edit\n")];
+      disk_needs_parsing = ["Defs.php"];
+      type_check = [Check { file = "Defs.php"; after_check = [] }];
+    }
+  in
+  (* Cold caches recover both declarations without checking any consumer. *)
+  check [process_defs];
+  check
+    [
+      {
+        default_iteration with
+        before_type_check =
+          [
+            Write_file
+              ("Loader.php", loader ^ "// load unprocessed declarations\n");
+          ];
+        disk_needs_parsing = ["Loader.php"];
+        after_indexing = [Write_file ("Defs.php", unprocessed)];
+        type_check =
+          [
+            Check
+              {
+                file = "Loader.php";
+                (* Restore disk while naming still describes int and the
+                   declaration cache now contains the unprocessed num values. *)
+                after_check = [Write_file ("Defs.php", definitions)];
+              };
+          ];
+      };
+      (* Naming, saved state, and current source all describe int. Rejected
+         cached num values must recover remote int, excluding the consumers
+         from checking just as in the cold-cache case. *)
+      process_defs;
+    ];
+  true
+
 (** Initialization must recover the unchanged function's old declaration using
     its saved hash, even when another declaration in the same file is removed.
     Checking only Defs.php proves the unchanged consumer was left out of fanout. *)
@@ -438,5 +575,9 @@ let () =
       ("local and remote declarations", test_local_and_remote_declarations);
       ( "reject stale saved-state declaration",
         test_reject_stale_saved_state_declaration );
+      ( "reject stale remote class after current decl rejected",
+        test_reject_stale_remote_class_after_current_decl_rejected );
+      ( "rejected cached declarations recovered remotely",
+        test_rejected_cached_declarations_recovered_remotely );
       ("non-class recovery during init", test_non_class_recovery_during_init);
     ]

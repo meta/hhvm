@@ -11,6 +11,7 @@ open Shallow_decl_defs
 val get_old_classes_batch :
   Provider_context.t ->
   during_init:bool ->
+  old_names:File_info.Old_names.t ->
   S_set.t ->
   shallow_class option S_map.t
 

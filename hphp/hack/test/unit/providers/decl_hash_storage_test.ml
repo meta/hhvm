@@ -261,6 +261,123 @@ let test_local_changes () : bool =
   in
   with_backend run
 
+let validation_context (backend : Rust_provider_backend.t) : Provider_context.t
+    =
+  Provider_backend.set_rust_backend backend;
+  let tcopt =
+    Global_options.set
+      ~tco_fetch_remote_old_decls:false
+      ~tco_validate_old_decl_hashes:true
+      Global_options.default
+  in
+  Provider_context.empty_for_tool
+    ~popt:Parser_options.default
+    ~tcopt
+    ~backend:(Provider_backend.get ())
+    ~deps_mode:(Typing_deps_mode.InMemoryMode None)
+
+let assert_validated_decls
+    (ctx : Provider_context.t)
+    (names : File_info.names)
+    (parsed : Direct_decl_parser.parsed_file_with_hashes)
+    ~(old_names : File_info.Old_names.t)
+    ~(present : bool) : unit =
+  let open Shallow_decl_defs in
+  let classes =
+    Old_decl_provider.get_old_classes_batch
+      ctx
+      ~during_init:false
+      ~old_names
+      names.n_classes
+  in
+  let (funs, typedefs, consts, modules) =
+    Old_decl_provider.get_old_non_classes_batch
+      ctx
+      ~during_init:false
+      ~old_names
+      ~funs:names.n_funs
+      ~types:names.n_types
+      ~consts:names.n_consts
+      ~modules:names.n_modules
+  in
+  let check (name, decl, _hash) =
+    (* S_map.find also establishes that rejection retains the requested key. *)
+    let actual =
+      match decl with
+      | Class _ -> Option.map (S_map.find name classes) ~f:(fun d -> Class d)
+      | Fun _ -> Option.map (S_map.find name funs) ~f:(fun d -> Fun d)
+      | Typedef _ ->
+        Option.map (S_map.find name typedefs) ~f:(fun d -> Typedef d)
+      | Const _ -> Option.map (S_map.find name consts) ~f:(fun d -> Const d)
+      | Module _ -> Option.map (S_map.find name modules) ~f:(fun d -> Module d)
+    in
+    let expected =
+      if present then
+        Some decl
+      else
+        None
+    in
+    Asserter.Bool_asserter.assert_equals
+      true
+      (Poly.equal expected actual)
+      ("old provider validates the declaration hash for " ^ name)
+  in
+  List.iter parsed.pfh_decls ~f:check
+
+(** With validation enabled, all five kinds accept matching hashes and reject
+    mismatched or unknown expectations. Disabling validation accepts mismatches. *)
+let test_old_decl_hash_validation () : bool =
+  let run { backend; path; parsed; names } =
+    let ctx = validation_context backend in
+    let info = Direct_decl_parser.decls_to_fileinfo path parsed in
+    let old_names = File_info.Old_names.of_ids info.File_info.ids in
+    (* Cache and oldify declarations whose hashes match the naming baseline. *)
+    let (_ : Direct_decl_parser.parsed_file_with_hashes) =
+      Rust_provider_backend.Decl.direct_decl_parse_and_cache
+        backend
+        path
+        (contents "int")
+    in
+    Rust_provider_backend.Decl.oldify_defs backend names;
+    assert_validated_decls ctx names parsed ~old_names ~present:true;
+    let mismatched =
+      let change hash =
+        File_info.Decl_hash.from_naming_table
+          (Stdlib.Int64.logxor
+             (File_info.Decl_hash.to_int64 hash)
+             Int64.min_value)
+      in
+      let change_hashes = S_map.map (Option.map ~f:change) in
+      File_info.Old_names.
+        {
+          n_funs = change_hashes old_names.n_funs;
+          n_classes = change_hashes old_names.n_classes;
+          n_types = change_hashes old_names.n_types;
+          n_consts = change_hashes old_names.n_consts;
+          n_modules = change_hashes old_names.n_modules;
+        }
+    in
+    assert_validated_decls ctx names parsed ~old_names:mismatched ~present:false;
+    assert_validated_decls
+      ctx
+      names
+      parsed
+      ~old_names:(File_info.Old_names.of_names names)
+      ~present:false;
+    let disabled_ctx =
+      Provider_context.map_tcopt
+        ctx
+        ~f:(Global_options.set ~tco_validate_old_decl_hashes:false)
+    in
+    assert_validated_decls
+      disabled_ctx
+      names
+      parsed
+      ~old_names:mismatched
+      ~present:true
+  in
+  with_backend run
+
 let () =
   let config =
     {
@@ -282,4 +399,5 @@ let () =
       ("direct insertion", test_direct_insertion);
       ("lazy insertion", test_lazy_insertion);
       ("local changes", test_local_changes);
+      ("old declaration hash validation", test_old_decl_hash_validation);
     ]

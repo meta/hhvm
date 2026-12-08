@@ -124,8 +124,9 @@ val expect_known_fanout_bug :
     Both runs use independent child processes started with [Daemon.spawn].
     Test binaries using this harness must call [Daemon.check_entry_point] before
     starting their tests. The runner uses real temporary files, the Rust provider
-    backend, embedded HHI files, and no worker processes. Source files are never
-    executed by HHVM.
+    backend, embedded HHI files, and no worker processes. Old declaration hash
+    validation and expected-hash population are always enabled. Source files
+    are never executed by HHVM.
 
     Raises [Internal_typechecker_error] if the baseline, any iteration, or the
     fresh check reports an internal typechecker error, including caught exceptions
@@ -151,7 +152,7 @@ val expect_known_fanout_bug :
     independent full check keeps remote old declarations disabled.
 
     [remote_old_decls_include_non_class] sets the non-class fetching feature flag.
-    Enabling it implies old declaration hash population. It defaults to [false].
+    It defaults to [false].
     Without a fixture, remote fetching stays disabled even when this flag is
     [true]. With a fixture, this flag also enables missing non-class recovery.
 

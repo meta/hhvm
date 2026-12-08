@@ -224,6 +224,7 @@ let setup
       ~tco_fetch_remote_old_decls:(Option.is_some remote_old_decls)
       ~tco_remote_old_decl_fetching_include_non_class:
         remote_old_decls_include_non_class
+      ~tco_validate_old_decl_hashes:true
       ~tco_only_fetch_remote_old_decl_during_init:false
       ~tco_disable_rust_provider_shallow_decl_invalidation:
         disable_rust_provider_shallow_decl_invalidation

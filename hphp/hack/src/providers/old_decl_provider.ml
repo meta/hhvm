@@ -9,71 +9,54 @@
 open Hh_prelude
 open Shallow_decl_defs
 
-let discard_hashes
+type 'a old_decl =
+  | Available of 'a
+  | Missing
+  | Rejected
+
+let old_decl_of_option (decl : 'a option) : 'a old_decl =
+  match decl with
+  | Some decl -> Available decl
+  | None -> Missing
+
+let old_decl_to_option (decl : 'a old_decl) : 'a option =
+  match decl with
+  | Available decl -> Some decl
+  | Missing
+  | Rejected ->
+    None
+
+(* When validation is enabled, we only use a cached old decl if its decl hash
+   matches the one we are expecting. *)
+let validate_old_decls
+    (ctx : Provider_context.t)
+    (expected_hashes : File_info.Decl_hash.t option S_map.t)
     (decls : 'a Rust_provider_backend.decl_with_hash option S_map.t) :
-    'a option S_map.t =
-  let get_decl { Rust_provider_backend.decl; hash = _ } = decl in
-  S_map.map (Option.map ~f:get_decl) decls
-
-let fetch_remote_old_decl_flag (ctx : Provider_context.t) =
-  Typechecker_options.fetch_remote_old_decls (Provider_context.get_tcopt ctx)
-
-let only_fetch_remote_old_decl_during_init (ctx : Provider_context.t) =
-  Typechecker_options.only_fetch_remote_old_decl_during_init
-    (Provider_context.get_tcopt ctx)
-
-let fetch_remote_old_decls ctx ~during_init =
-  fetch_remote_old_decl_flag ctx
-  && ((not (only_fetch_remote_old_decl_during_init ctx)) || during_init)
-
-let fetch_missing_old_classes_remotely ctx ~during_init old_classes =
-  if fetch_remote_old_decls ctx ~during_init then
-    let missing_old_classes =
-      S_map.filter (fun _key -> Option.is_none) old_classes
-      |> S_map.keys
-      |> List.map ~f:(fun name -> Typing_deps.Dep.Type name)
+    'a old_decl S_map.t =
+  if
+    Typechecker_options.validate_old_decl_hashes
+      (Provider_context.get_tcopt ctx)
+  then
+    let get_decl name stored_decl =
+      match
+        (stored_decl, Option.join (S_map.find_opt name expected_hashes))
+      with
+      | (None, _) -> Missing
+      | (Some { Rust_provider_backend.decl; hash }, Some expected_hash)
+        when File_info.Decl_hash_short.equal
+               hash
+               (File_info.Decl_hash_short.of_decl_hash expected_hash) ->
+        Available decl
+      | _ -> Rejected
     in
-    let add_remote_class acc decl =
-      match decl with
-      | NClass (name, cls) -> S_map.add name (Some cls) acc
-      | NFun _
-      | NTypedef _
-      | NConst _
-      | NModule _ ->
-        acc
-    in
-    let remote_old_classes =
-      List.fold
-        (Remote_old_decl_client.fetch_old_decls ~ctx missing_old_classes)
-        ~init:S_map.empty
-        ~f:add_remote_class
-    in
-    S_map.union old_classes remote_old_classes ~combine:(fun _key decl1 decl2 ->
-        Some (Option.first_some decl1 decl2))
+    S_map.mapi get_decl decls
   else
-    old_classes
-
-let get_old_classes_batch
-    (ctx : Provider_context.t) ~during_init (names : S_set.t) :
-    shallow_class option S_map.t =
-  match Provider_context.get_backend ctx with
-  | Provider_backend.Pessimised_shared_memory _
-  | Provider_backend.Analysis ->
-    failwith "invalid"
-  (* TODO(sf, 2022-10-20): Reduce duplication between the following two cases. *)
-  | Provider_backend.Rust_provider_backend be ->
-    let (old_classes, _funs, _typedefs, _consts, _modules) =
-      Rust_provider_backend.Decl.get_old_defs
-        be
-        File_info.{ empty_names with n_classes = names }
+    let get_decl stored_decl =
+      match stored_decl with
+      | Some { Rust_provider_backend.decl; hash = _ } -> Available decl
+      | None -> Missing
     in
-    let old_classes = discard_hashes old_classes in
-    fetch_missing_old_classes_remotely ctx ~during_init old_classes
-  | Provider_backend.Shared_memory ->
-    let old_classes = Shallow_classes_heap.Classes.get_old_batch names in
-    fetch_missing_old_classes_remotely ctx ~during_init old_classes
-  | Provider_backend.Local_memory _ ->
-    failwith "get_old_classes_batch not implemented for Local_memory"
+    S_map.map get_decl decls
 
 (** We only load a decl remotely if the hash we are expecting to have (per
     [VersionedNames]) matches the hash of the decl in the saved state. That's
@@ -99,19 +82,108 @@ let can_use_saved_state_decl
     false
   | _ -> false
 
+let fetch_remote_old_decl_flag (ctx : Provider_context.t) =
+  Typechecker_options.fetch_remote_old_decls (Provider_context.get_tcopt ctx)
+
+let only_fetch_remote_old_decl_during_init (ctx : Provider_context.t) =
+  Typechecker_options.only_fetch_remote_old_decl_during_init
+    (Provider_context.get_tcopt ctx)
+
+let fetch_remote_old_decls ctx ~during_init =
+  fetch_remote_old_decl_flag ctx
+  && ((not (only_fetch_remote_old_decl_during_init ctx)) || during_init)
+
+let fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes =
+  if fetch_remote_old_decls ctx ~during_init then
+    let should_fetch name old_class =
+      match old_class with
+      | Available _ -> false
+      | Missing -> true
+      | Rejected ->
+        let expected_hash =
+          Option.join
+            (S_map.find_opt name old_names.File_info.Old_names.n_classes)
+        in
+        can_use_saved_state_decl ctx (Typing_deps.Dep.Type name) expected_hash
+    in
+    let missing_old_classes =
+      S_map.filter should_fetch old_classes
+      |> S_map.keys
+      |> List.map ~f:(fun name -> Typing_deps.Dep.Type name)
+    in
+    let add_remote_class acc decl =
+      match decl with
+      | NClass (name, cls) -> S_map.add name (Available cls) acc
+      | NFun _
+      | NTypedef _
+      | NConst _
+      | NModule _ ->
+        acc
+    in
+    let remote_old_classes =
+      List.fold
+        (Remote_old_decl_client.fetch_old_decls ~ctx missing_old_classes)
+        ~init:S_map.empty
+        ~f:add_remote_class
+    in
+    let combine _name local remote =
+      match local with
+      | Missing
+      | Rejected ->
+        Some remote
+      | Available _ -> Some local
+    in
+    S_map.union old_classes remote_old_classes ~combine
+  else
+    old_classes
+
+let get_old_classes_batch
+    (ctx : Provider_context.t)
+    ~during_init
+    ~(old_names : File_info.Old_names.t)
+    (names : S_set.t) : shallow_class option S_map.t =
+  match Provider_context.get_backend ctx with
+  | Provider_backend.Pessimised_shared_memory _
+  | Provider_backend.Analysis ->
+    failwith "invalid"
+  (* TODO(sf, 2022-10-20): Reduce duplication between the following two cases. *)
+  | Provider_backend.Rust_provider_backend be ->
+    let (old_classes, _funs, _typedefs, _consts, _modules) =
+      Rust_provider_backend.Decl.get_old_defs
+        be
+        File_info.{ empty_names with n_classes = names }
+    in
+    let old_classes = validate_old_decls ctx old_names.n_classes old_classes in
+    let old_classes =
+      fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes
+    in
+    S_map.map old_decl_to_option old_classes
+  | Provider_backend.Shared_memory ->
+    let old_classes =
+      S_map.map
+        old_decl_of_option
+        (Shallow_classes_heap.Classes.get_old_batch names)
+    in
+    let old_classes =
+      fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes
+    in
+    S_map.map old_decl_to_option old_classes
+  | Provider_backend.Local_memory _ ->
+    failwith "get_old_classes_batch not implemented for Local_memory"
+
 let fetch_missing_old_non_classes_remotely
     (ctx : Provider_context.t)
     ~(during_init : bool)
     ~(old_names : File_info.Old_names.t)
     (old_decls :
-      fun_decl option S_map.t
-      * typedef_decl option S_map.t
-      * const_decl option S_map.t
-      * module_decl option S_map.t) :
-    fun_decl option S_map.t
-    * typedef_decl option S_map.t
-    * const_decl option S_map.t
-    * module_decl option S_map.t =
+      fun_decl old_decl S_map.t
+      * typedef_decl old_decl S_map.t
+      * const_decl old_decl S_map.t
+      * module_decl old_decl S_map.t) :
+    fun_decl old_decl S_map.t
+    * typedef_decl old_decl S_map.t
+    * const_decl old_decl S_map.t
+    * module_decl old_decl S_map.t =
   let (old_funs, old_types, old_consts, old_modules) = old_decls in
   if
     Typechecker_options.remote_old_decl_fetching_include_non_class
@@ -120,13 +192,16 @@ let fetch_missing_old_non_classes_remotely
   then
     let add_missing_deps make_dep old_hashes old_decls deps =
       let add_missing name decl deps =
-        let expected_hash = Option.join (S_map.find_opt name old_hashes) in
-        let dep = make_dep name in
-        if Option.is_none decl && can_use_saved_state_decl ctx dep expected_hash
-        then
-          dep :: deps
-        else
-          deps
+        match decl with
+        | Available _ -> deps
+        | Missing
+        | Rejected ->
+          let expected_hash = Option.join (S_map.find_opt name old_hashes) in
+          let dep = make_dep name in
+          if can_use_saved_state_decl ctx dep expected_hash then
+            dep :: deps
+          else
+            deps
       in
       S_map.fold add_missing old_decls deps
     in
@@ -162,13 +237,13 @@ let fetch_missing_old_non_classes_remotely
     let add_remote_old_decl (funs, types, consts, modules) decl =
       match decl with
       | NFun (name, decl) ->
-        (S_map.add name (Some decl) funs, types, consts, modules)
+        (S_map.add name (Available decl) funs, types, consts, modules)
       | NTypedef (name, decl) ->
-        (funs, S_map.add name (Some decl) types, consts, modules)
+        (funs, S_map.add name (Available decl) types, consts, modules)
       | NConst (name, decl) ->
-        (funs, types, S_map.add name (Some decl) consts, modules)
+        (funs, types, S_map.add name (Available decl) consts, modules)
       | NModule (name, decl) ->
-        (funs, types, consts, S_map.add name (Some decl) modules)
+        (funs, types, consts, S_map.add name (Available decl) modules)
       | NClass _ -> (funs, types, consts, modules)
     in
     let remote_old_decls =
@@ -206,17 +281,24 @@ let get_old_non_classes_batch
       let (_classes, old_funs, old_types, old_consts, old_modules) =
         Rust_provider_backend.Decl.get_old_defs be non_class_defs
       in
-      ( discard_hashes old_funs,
-        discard_hashes old_types,
-        discard_hashes old_consts,
-        discard_hashes old_modules )
+      ( validate_old_decls ctx old_names.n_funs old_funs,
+        validate_old_decls ctx old_names.n_types old_types,
+        validate_old_decls ctx old_names.n_consts old_consts,
+        validate_old_decls ctx old_names.n_modules old_modules )
     | _ ->
-      ( Decl_heap.Funs.get_old_batch funs,
-        Decl_heap.Typedefs.get_old_batch types,
-        Decl_heap.GConsts.get_old_batch consts,
-        Decl_heap.Modules.get_old_batch modules )
+      ( S_map.map old_decl_of_option (Decl_heap.Funs.get_old_batch funs),
+        S_map.map old_decl_of_option (Decl_heap.Typedefs.get_old_batch types),
+        S_map.map old_decl_of_option (Decl_heap.GConsts.get_old_batch consts),
+        S_map.map old_decl_of_option (Decl_heap.Modules.get_old_batch modules)
+      )
   in
-  fetch_missing_old_non_classes_remotely ctx ~during_init ~old_names old_decls
+  let (funs, types, consts, modules) =
+    fetch_missing_old_non_classes_remotely ctx ~during_init ~old_names old_decls
+  in
+  ( S_map.map old_decl_to_option funs,
+    S_map.map old_decl_to_option types,
+    S_map.map old_decl_to_option consts,
+    S_map.map old_decl_to_option modules )
 
 let oldify_classes_batch (ctx : Provider_context.t) (names : S_set.t) : unit =
   match Provider_context.get_backend ctx with

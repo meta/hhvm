@@ -6,9 +6,10 @@
  *)
 
 (* Lazy reads (loading declarations on demand from disk when they are not cached)
-   can cache declarations from unprocessed edits. Later oldification treats those
-   declarations as the baseline for earlier checks, so comparison sees the new
-   signature on both sides and misses the change those checks need to observe. *)
+   can cache declarations from unprocessed edits. Their hashes must be checked
+   against the indexed old declarations before using them as the baseline for
+   fanout. Otherwise comparison sees the new signature on both sides and misses
+   the change that earlier checks need to observe. *)
 
 let int_definition = {|<?hh
 function f(): int {
@@ -79,22 +80,19 @@ function g(): int {
             (* Second iteration: deliver the previously unprocessed A edit. *)
             {
               default_iteration with
-              (* 5. Index A and redeclare f. The buggy comparison oldifies the
-                 cached f(): string, then compares it with f(): string from
-                 disk. It misses the int-to-string change and B's fanout. *)
+              (* 5. Index A and redeclare f. The cached f(): string is oldified,
+                 but its hash differs from the indexed f(): int baseline. It
+                 must be rejected so missing-old-decl fanout selects B. *)
               disk_needs_parsing = ["A.php"];
               type_check = [Remaining];
             };
           ];
       }
   in
-  (* 6. A fresh full check reports B's incompatible return type. The bug leaves
-     incremental diagnostics empty. Require that documented difference. *)
-  Scheduled_fanout.run_expect_bug
-    ~bug:"T290084171: current declarations used as old"
-    ~expectation:
-      (Diagnostics
-         { incremental = []; full = [("B.php", 4110, "Invalid return type")] })
+  (* 6. Both incremental and fresh checks must report B's incompatible return
+     type, despite C having cached the new declaration before notification. *)
+  Scheduled_fanout.run
+    ~expected_diagnostics:[("B.php", 4110, "Invalid return type")]
     ~initialization:Saved_state
     scenario;
   true
@@ -173,25 +171,20 @@ class Superclass {
             (* Second iteration: process the parent's delayed notification. *)
             {
               default_iteration with
-              (* 4. Oldify the parent's cached shallow declaration, then compare
-                 it with the identical declaration from disk. The bug misses
-                 the method's int-to-string change and leaves Caller unchecked. *)
+              (* 4. Oldify the parent's cached shallow declaration. Its hash
+                 differs from the indexed baseline, so it must be rejected.
+                 Missing-old-class fanout must select Caller and invalidate
+                 folded declarations derived from the parent. *)
               disk_needs_parsing = ["parent.php"];
               type_check = [Remaining];
             };
           ];
       }
   in
-  (* 5. The fresh check reports Caller's invalid return type, while the bug
-     leaves incremental diagnostics empty. Require that documented difference. *)
-  Scheduled_fanout.run_expect_bug
-    ~bug:"T290084171: current declarations used as old"
-    ~expectation:
-      (Diagnostics
-         {
-           incremental = [];
-           full = [("caller.php", 4110, "Invalid return type")];
-         })
+  (* 5. Both incremental and fresh checks must report Caller's invalid return
+     type after rejecting the unprocessed parent declaration as the baseline. *)
+  Scheduled_fanout.run
+    ~expected_diagnostics:[("caller.php", 4110, "Invalid return type")]
     ~initialization:Saved_state
     scenario;
   true

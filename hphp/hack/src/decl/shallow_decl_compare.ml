@@ -33,8 +33,10 @@ let diff_class_in_changed_file
     Some (Major_change (MajorChange.Unknown New_decl_not_found))
 
 let compute_class_diffs
-    (ctx : Provider_context.t) ~during_init ~(class_names : VersionedSSet.diff)
-    : (string * Class_diff.t) list =
+    (ctx : Provider_context.t)
+    ~during_init
+    ~(old_names : File_info.Old_names.t)
+    ~(class_names : VersionedSSet.diff) : (string * Class_diff.t) list =
   let enable_annotation_agnostic_decl_diffing =
     Typechecker_options.enable_annotation_agnostic_decl_diffing
       (Provider_context.get_tcopt ctx)
@@ -54,7 +56,7 @@ let compute_class_diffs
       acc
   in
   let old_classes =
-    Old_decl_provider.get_old_classes_batch ctx ~during_init kept
+    Old_decl_provider.get_old_classes_batch ctx ~during_init ~old_names kept
   in
   let new_classes =
     S_set.fold
@@ -100,13 +102,16 @@ let log_changes (changes : (string * Class_diff.t) list) : unit =
   ()
 
 let compute_changes
-    (ctx : Provider_context.t) ~during_init ~(class_names : VersionedSSet.diff)
-    : Shallow_class_fanout.changed_class list =
+    (ctx : Provider_context.t)
+    ~during_init
+    ~(old_names : File_info.Old_names.t)
+    ~(class_names : VersionedSSet.diff) :
+    Shallow_class_fanout.changed_class list =
   Hh_logger.log
     "Detecting changes to %d classes"
     (VersionedSSet.diff_cardinal class_names);
 
-  let changes = compute_class_diffs ctx ~during_init ~class_names in
+  let changes = compute_class_diffs ctx ~during_init ~old_names ~class_names in
   log_changes changes;
   List.map changes ~f:(fun (class_name, diff) ->
       let class_dep = Dep.make (Dep.Type class_name) in

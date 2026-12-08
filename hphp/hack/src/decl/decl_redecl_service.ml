@@ -647,6 +647,7 @@ let redo_type_decl
       Shallow_decl_compare.compute_changes
         ctx
         ~during_init
+        ~old_names:all_defs.Decl_compare.VersionedNames.old_names
         ~class_names:
           (Decl_compare.VersionedSSet.get_classes all_defs
           |> Decl_compare.VersionedSSet.diff)
