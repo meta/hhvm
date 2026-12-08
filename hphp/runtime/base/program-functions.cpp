@@ -3040,6 +3040,9 @@ void hphp_session_init(Treadmill::SessionKind session_kind,
   g_context.getCheck();
   AsioSession::Init();
   Socket::clearLastError();
+  // rl_exit_code is an RDS local and outlives the request; without this reset,
+  // a request that never calls exit() reports an earlier request's exit code.
+  *rl_exit_code = 0;
   RI().onSessionInit(id, root_req_id);
   tl_heap->resetExternalStats();
   unitCacheClearSync();
