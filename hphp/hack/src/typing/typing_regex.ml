@@ -23,36 +23,39 @@ let internal_error s =
   failwith ("Something (internal) went wrong while typing a regex string: " ^ s)
 
 (*  bottom is non-inclusive *)
-let rec int_keys p top bottom acc_i =
+let rec int_keys env p top bottom acc_i =
   if top <= bottom then
     acc_i
   else
     int_keys
+      env
       p
       (top - 1)
       bottom
-      (TShapeField.make
+      (Typing_shape_key.make
+         env
          (TSFregex_group (Pos_or_decl.of_raw_pos p, string_of_int top))
       :: acc_i)
 
 (* Assumes that names_numbers is sorted in DECREASING order of numbers *)
-let rec keys_aux p top names_numbers acc =
+let rec keys_aux env p top names_numbers acc =
   match names_numbers with
-  | [] -> int_keys p top 0 [] @ acc
+  | [] -> int_keys env p top 0 [] @ acc
   | (name, number) :: t ->
     keys_aux
+      env
       p
       (number - 1)
       t
-      (TShapeField.make (TSFlit_str (Pos_or_decl.of_raw_pos p, name))
-      :: (int_keys p top number [] @ acc))
+      (Typing_shape_key.make env (TSFlit_str (Pos_or_decl.of_raw_pos p, name))
+      :: (int_keys env p top number [] @ acc))
 
 (*
  *  Any shape keys for our match type except 0. For re"Hel(\D)(?'o'\D)", this is
  * [ TSFregex_group (p, "1"); TSFlit_str (p, 'o') ].
  *
  *)
-let keys p s ~flags =
+let keys env p s ~flags =
   (* Compile `re`-prefixed string for use in Pcre functions *)
   let pattern = Pcre.regexp s ~flags in
   (* For re"Hel(\D)(?'o'\D)", this is 2. *)
@@ -76,12 +79,12 @@ let keys p s ~flags =
       ~compare:(fun nn1 nn2 -> ~-(Int.compare (snd nn1) (snd nn2)))
       names_numbers
   in
-  keys_aux p count names_numbers_sorted []
+  keys_aux env p count names_numbers_sorted []
 
-let type_match p s ~flags =
+let type_match env p s ~flags =
   let r = Reason.regex p in
   let sft = { sft_optional = false; sft_ty = MakeType.string r } in
-  let keys = keys p s ~flags in
+  let keys = keys env p s ~flags in
   let shape_map =
     List.fold_left
       ~f:(fun acc key -> TShapeMap.add key sft acc)
@@ -91,7 +94,9 @@ let type_match p s ~flags =
   (* Any Regex\Match will contain the entire matched substring at key 0 *)
   let shape_map =
     TShapeMap.add
-      (TShapeField.make (TSFregex_group (Pos_or_decl.of_raw_pos p, "0")))
+      (Typing_shape_key.make
+         env
+         (TSFregex_group (Pos_or_decl.of_raw_pos p, "0")))
       sft
       shape_map
   in
@@ -172,11 +177,11 @@ let check_and_strip_delimiters s =
     else
       raise Missing_delimiter
 
-let type_pattern (_, p, e_) =
+let type_pattern env (_, p, e_) =
   match e_ with
   | String s ->
     let (s, flags) = check_and_strip_delimiters s in
-    let match_type = type_match p s ~flags in
+    let match_type = type_match env p s ~flags in
     let r = Reason.regex p in
     mk
       ( r,

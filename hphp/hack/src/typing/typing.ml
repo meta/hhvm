@@ -3630,7 +3630,7 @@ end = struct
               env
               p
               (Aast.PrefixedString (n, te))
-              (Typing_regex.type_pattern e)
+              (Typing_regex.type_pattern env e)
           with
           | Pcre.Error (Pcre.BadPattern (s, i)) ->
             let reason = `bad_patt (s ^ " [" ^ string_of_int i ^ "]") in
@@ -4989,7 +4989,7 @@ end = struct
                ->
               match elem with
               | SF_field (k, e) ->
-                let tk = TShapeField.of_ast Pos_or_decl.of_raw_pos k in
+                let tk = Typing_shape_key.of_ast env Pos_or_decl.of_raw_pos k in
                 let expected =
                   if has_splat_to_right then
                     None
@@ -5172,7 +5172,7 @@ end = struct
             List.map_env
               env
               ~f:(fun env ((k, _) as ke) ->
-                let tk = TShapeField.of_ast Pos_or_decl.of_raw_pos k in
+                let tk = Typing_shape_key.of_ast env Pos_or_decl.of_raw_pos k in
                 match TShapeMap.find_opt tk expected_fdm with
                 | None -> expr_helper env ke
                 | Some sft ->
@@ -5186,7 +5186,7 @@ end = struct
         let fdm =
           List.fold_left
             ~f:(fun acc (k, _, ty) ->
-              let tk = TShapeField.of_ast Pos_or_decl.of_raw_pos k in
+              let tk = Typing_shape_key.of_ast env Pos_or_decl.of_raw_pos k in
               TShapeMap.add tk { sft_optional = false; sft_ty = ty } acc)
             ~init:TShapeMap.empty
             tfdm

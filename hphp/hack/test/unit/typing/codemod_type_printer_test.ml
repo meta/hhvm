@@ -7,6 +7,12 @@
  *)
 open Hh_prelude
 
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 let reason = Typing_reason.none
 
 let tint = Typing_make_type.int reason
@@ -18,7 +24,7 @@ let shape ~unknown fields =
   let fields =
     List.fold fields ~init:TShapeMap.empty ~f:(fun fields (name, ty) ->
         TShapeMap.add
-          (TShapeField.make (TSFlit_str (Pos_or_decl.none, name)))
+          (make_shape_key (TSFlit_str (Pos_or_decl.none, name)))
           { sft_optional = false; sft_ty = ty }
           fields)
   in

@@ -25,6 +25,13 @@
  *)
 
 open Hh_prelude
+
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 open OUnit2
 open Typing_defs
 module Env = Typing_env
@@ -48,7 +55,7 @@ let dummy_env () =
 
 let r = Reason.none
 
-let key name = TShapeField.make (TSFlit_str (Pos_or_decl.none, name))
+let key name = make_shape_key (TSFlit_str (Pos_or_decl.none, name))
 
 let test_pos line =
   let file = Relative_path.from_root ~suffix:"provenance.php" in
@@ -59,7 +66,7 @@ let test_pos line =
     ~pos_end:(line, offset, offset + 1)
 
 let positioned_key pos name =
-  TShapeField.make (TSFlit_str (Pos_or_decl.of_raw_pos pos, name))
+  make_shape_key (TSFlit_str (Pos_or_decl.of_raw_pos pos, name))
 
 let sset names =
   List.fold names ~init:TShapeSet.empty ~f:(fun acc n ->

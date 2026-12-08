@@ -18,6 +18,8 @@
  (libraries
   decl_provider
   hhbc_string_utils
+  provider_context
+  relative_path
   typechecker_options
   typing_defs
   typing_env

@@ -21,6 +21,8 @@ module type Env = sig
 end
 
 module Make (Env : Env) : sig
+  include module type of TShapeField.Make (Env)
+
   (** The runtime array key that [field] denotes, or [None] when it is not
       statically known: a missing class or constant, an abstract constant, or
       a constant without a recorded value. Records dependencies on the classes
@@ -28,6 +30,10 @@ module Make (Env : Env) : sig
   val runtime_value : Env.env -> tshape_field_name -> shape_key_value option
 end
 
-(** [Make] over [Typing_env]. *)
-val runtime_value :
-  Typing_env_types.env -> tshape_field_name -> shape_key_value option
+val make_with_ctx : Provider_context.t -> tshape_field_name -> TShapeField.t
+
+include module type of Make (struct
+  include Typing_env
+
+  type env = Typing_env_types.env
+end)

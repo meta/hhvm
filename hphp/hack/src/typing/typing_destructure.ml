@@ -458,7 +458,8 @@ and type_shape
                 dsf_target = typed_target;
               }
             ~shape_field_name:
-              (Typing_defs.TShapeField.of_ast
+              (Typing_shape_key.of_ast
+                 env
                  Pos_or_decl.of_raw_pos
                  shape_field.dsf_name)
             ~shape_field_type:

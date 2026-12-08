@@ -12,6 +12,10 @@ open Decl_defs
 open Shallow_decl_defs
 open Typing_defs
 
+module Shape_key = TShapeField.Make (struct
+  type env = unit
+end)
+
 (*****************************************************************************)
 (* Functor traversing a type, but applies a user defined function for
  * positions. Positions in errors (_decl_errors) are not mapped - entire
@@ -74,7 +78,8 @@ struct
   and ty_opt x = Option.map x ~f:ty
 
   and shape_field_name field =
-    TShapeField.make
+    Shape_key.make
+      ()
       (match TShapeField.declaration field with
       | Typing_defs.TSFregex_group (p, s) ->
         Typing_defs.TSFregex_group (pos_or_decl p, s)

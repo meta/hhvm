@@ -7,6 +7,13 @@
  *)
 
 open Hh_prelude
+
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 open OUnit2
 open Typing_defs_constraints
 module Eval = Custom_error_eval
@@ -334,11 +341,11 @@ let test_patt_tysub _ =
              s_fields =
                TShapeMap.of_list
                  [
-                   ( TShapeField.make (TSFlit_str (pod_none, "c")),
+                   ( make_shape_key (TSFlit_str (pod_none, "c")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
-                   ( TShapeField.make (TSFlit_str (pod_none, "a")),
+                   ( make_shape_key (TSFlit_str (pod_none, "a")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
-                   ( TShapeField.make (TSFlit_str (pod_none, "b")),
+                   ( make_shape_key (TSFlit_str (pod_none, "b")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
                  ];
            }))
@@ -432,11 +439,11 @@ let test_patt_tysub_or_pattern _ =
              s_fields =
                TShapeMap.of_list
                  [
-                   ( TShapeField.make (TSFlit_str (pod_none, "c")),
+                   ( make_shape_key (TSFlit_str (pod_none, "c")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
-                   ( TShapeField.make (TSFlit_str (pod_none, "a")),
+                   ( make_shape_key (TSFlit_str (pod_none, "a")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
-                   ( TShapeField.make (TSFlit_str (pod_none, "b")),
+                   ( make_shape_key (TSFlit_str (pod_none, "b")),
                      { sft_optional = false; sft_ty = mk_ty (Tdynamic None) } );
                  ];
            }))

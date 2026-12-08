@@ -630,7 +630,7 @@ let to_locl_ty
           in
           get_val "name" (field_json, keytrace) >>= fun (name, name_keytrace) ->
           field_name_of_json name ~keytrace:name_keytrace >>= fun declared ->
-          let shape_field_name = TShapeField.make declared in
+          let shape_field_name = Typing_shape_key.make_with_ctx ctx declared in
           (* Optional field may be absent for shape-like arrays. *)
           begin
             match get_val "optional" (field_json, keytrace) with

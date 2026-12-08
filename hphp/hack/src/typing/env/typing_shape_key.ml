@@ -22,6 +22,8 @@ module type Env = sig
 end
 
 module Make (Env : Env) = struct
+  include TShapeField.Make (Env)
+
   let runtime_value env (field : tshape_field_name) : shape_key_value option =
     match field with
     | TSFregex_group (_, literal) ->
@@ -47,9 +49,11 @@ module Make (Env : Env) = struct
 end
 
 include Make (struct
+  include Typing_env
+
   type env = Typing_env_types.env
-
-  let get_class = Typing_env.get_class
-
-  let get_const = Typing_env.get_const
 end)
+
+let make_with_ctx ctx =
+  let env = Typing_env_types.empty ctx Relative_path.default ~droot:None in
+  make env

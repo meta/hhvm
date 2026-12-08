@@ -74,21 +74,31 @@ type shape_key_value =
   | SKVString of Ast_defs.byte_string
 [@@deriving eq, ord, show]
 
+val tshape_field_name_of_ast :
+  (Pos.t -> Pos_or_decl.t) -> Ast_defs.shape_field_name -> tshape_field_name
+
 (** This is similar to Aast.ShapeField, but contains Pos_or_decl.t
     instead of Pos.t. Aast.ShapeField is used in shape expressions,
     while this is used in shape types. *)
 module TShapeField : sig
   type t [@@deriving show]
 
-  val make : tshape_field_name -> t
+  module Make (Env : sig
+    type env
+  end) : sig
+    val make : Env.env -> tshape_field_name -> t
+
+    (** Convert an AST field name using the supplied position conversion,
+        then construct a key in the supplied environment. *)
+    val of_ast :
+      Env.env -> (Pos.t -> Pos_or_decl.t) -> Ast_defs.shape_field_name -> t
+  end
 
   val declaration : t -> tshape_field_name
 
   val pos : t -> Pos_or_decl.t
 
   val name : t -> string
-
-  val of_ast : (Pos.t -> Pos_or_decl.t) -> Ast_defs.shape_field_name -> t
 
   (** Compare but ignore positions. *)
   val compare : t -> t -> int

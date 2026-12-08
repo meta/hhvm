@@ -18,6 +18,13 @@
 *)
 
 open Hh_prelude
+
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 open OUnit2
 open Typing_defs
 module Env = Typing_env
@@ -101,7 +108,7 @@ let simple_shape fields ~open_ =
              s_fields =
                List.fold fields ~init:TShapeMap.empty ~f:(fun acc (l, ty) ->
                    TShapeMap.add
-                     (TShapeField.make (TSFlit_str (Pos_or_decl.none, l)))
+                     (make_shape_key (TSFlit_str (Pos_or_decl.none, l)))
                      (field ty)
                      acc);
            }) )
@@ -116,7 +123,7 @@ let simple_shape_field name fd =
              s_unknown_value = MakeType.nothing r;
              s_fields =
                TShapeMap.singleton
-                 (TShapeField.make (TSFlit_str (Pos_or_decl.none, name)))
+                 (make_shape_key (TSFlit_str (Pos_or_decl.none, name)))
                  fd;
            }) )
 
@@ -128,8 +135,7 @@ let open_shape = simple_shape [] ~open_:true
    nobody wrote down. The second is a distinct path through the code and is where
    the first soundness bug in this area was found, so every check below runs over
    both. *)
-let labels =
-  [Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))); None]
+let labels = [Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))); None]
 
 let describe_label = function
   | None -> "the unnamed fields"
@@ -698,7 +704,7 @@ let params prefix count =
 let assignment_frontier_for_rows env sub super params =
   let live = Typing_corners.Splat_elem.Set.of_list params in
   let cache = Typing_corners.Cache.create () in
-  let label = Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))) in
+  let label = Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))) in
   let (_env, assignments) =
     Typing_corners.corner_assignments cache env live label r
   in
@@ -800,7 +806,7 @@ let neighbours =
                        MakeType.nothing r);
                    s_fields =
                      TShapeMap.singleton
-                       (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x")))
+                       (make_shape_key (TSFlit_str (Pos_or_decl.none, "x")))
                        { sft_optional = true; sft_ty = MakeType.int r };
                  }) );
       ])
@@ -859,7 +865,7 @@ let all_rows =
             match state with
             | None -> []
             | Some fd ->
-              [(TShapeField.make (TSFlit_str (Pos_or_decl.none, "x")), fd)]
+              [(make_shape_key (TSFlit_str (Pos_or_decl.none, "x")), fd)]
           in
           {
             s_origin = Missing_origin;
@@ -1496,7 +1502,7 @@ let multi_label_rows =
       s_fields =
         List.fold fields ~init:TShapeMap.empty ~f:(fun acc (n, fd) ->
             TShapeMap.add
-              (TShapeField.make (TSFlit_str (Pos_or_decl.none, n)))
+              (make_shape_key (TSFlit_str (Pos_or_decl.none, n)))
               fd
               acc);
     }
@@ -1743,7 +1749,7 @@ let cyclic_bound_projection_requires_an_assignment _ =
   let t1 = tgeneric "T1" and t2 = tgeneric "T2" in
   let env = Env.add_upper_bound (dummy_env ()) "T1" (splat [t2]) in
   let env = Env.add_upper_bound env "T2" (splat [t1]) in
-  let label = Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))) in
+  let label = Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))) in
   let (_env, bounds) =
     Typing_corners.field_bounds
       env
@@ -1773,7 +1779,7 @@ let unsupported_cycle_is_reported_before_projection _ =
       env
       ~sub:row
       ~super:row
-      (Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))))
+      (Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))))
       r
       ~init:(fun env -> (env, true))
       ~conj:(fun (env, left) next ->
@@ -1805,7 +1811,7 @@ let unsupported_cycle_is_not_an_empty_assignment_set _ =
       (Typing_corners.Cache.create ())
       env
       roots
-      (Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))))
+      (Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))))
       r
   in
   match expect_ok result with
@@ -1826,7 +1832,7 @@ let inconsistent_exact_bounds_are_empty _ =
       (Typing_corners.Cache.create ())
       env
       (Typing_corners.Splat_elem.Set.singleton key)
-      (Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))))
+      (Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))))
       r
   in
   match expect_ok result with
@@ -1847,7 +1853,7 @@ let proven_equal_parameters_share_each_assignment _ =
       (Typing_corners.Cache.create ())
       env
       (Typing_corners.Splat_elem.Set.singleton t1)
-      (Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))))
+      (Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))))
       r
   in
   let assignments = result |> expect_ok |> expect_computed in
@@ -1873,7 +1879,7 @@ let unsupported_cycles_widen_reads_and_preserve_right_masking _ =
     let x =
       Option.value_exn
         (TShapeMap.find_opt
-           (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x")))
+           (make_shape_key (TSFlit_str (Pos_or_decl.none, "x")))
            s_fields)
     in
     assert_bool "the explicit right field stays required" (not x.sft_optional);
@@ -1976,7 +1982,7 @@ let lower_bound_join_preserves_field_alternatives _ =
   let env =
     Env.add_lower_bound env "T" (simple_shape_field "x" (field only_b))
   in
-  let label = Some (TShapeField.make (TSFlit_str (Pos_or_decl.none, "x"))) in
+  let label = Some (make_shape_key (TSFlit_str (Pos_or_decl.none, "x"))) in
   let (_env, bounds) =
     Typing_corners.field_bounds
       env

@@ -13,6 +13,13 @@
  * against the same semantics. *)
 
 open Hh_prelude
+
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 open OUnit2
 open Typing_defs
 module Env = Typing_env
@@ -62,7 +69,7 @@ let tdynamic = MakeType.dynamic r
 
 let field ?(optional = false) ty = { sft_optional = optional; sft_ty = ty }
 
-let key name = TShapeField.make (TSFlit_str (Pos_or_decl.none, name))
+let key name = make_shape_key (TSFlit_str (Pos_or_decl.none, name))
 
 let mk_fields kvs =
   List.fold kvs ~init:TShapeMap.empty ~f:(fun acc (k, v) ->

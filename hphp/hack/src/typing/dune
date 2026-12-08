@@ -162,6 +162,7 @@
  (libraries
   derive_type_instantiation
   typing
+  typing_shape_key
   yojson)
  (preprocess
   (pps ppx_deriving.std)))
@@ -303,6 +304,7 @@
   typing_disposable
   typing_env
   typing_log
+  typing_shape_key
   typing_utils
   typing_visibility
   lru
@@ -441,7 +443,7 @@
  (wrapped false)
  (modules
   typing_json)
- (libraries decl_provider hackfmt typing_env_types typing_utils yojson)
+ (libraries decl_provider hackfmt typing_env_types typing_shape_key typing_utils yojson)
  (preprocess
   (pps ppx_deriving.std)))
 

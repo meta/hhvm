@@ -15,6 +15,10 @@ open Aast
 open Typing_defs
 module SN = Naming_special_names
 
+module Shape_key = TShapeField.Make (struct
+  type env = Decl_env.env
+end)
+
 let has_splats nsi_field_map =
   List.exists nsi_field_map ~f:(function
       | SE_splat _ -> true
@@ -395,7 +399,7 @@ and hint_ p env = function
         List.fold_left
           ~f:(fun acc i ->
             TShapeMap.add
-              (TShapeField.of_ast (Decl_env.make_decl_pos env) i.sfi_name)
+              (Shape_key.of_ast env (Decl_env.make_decl_pos env) i.sfi_name)
               (shape_field_info_to_shape_field_type env i)
               acc)
           ~init:TShapeMap.empty
@@ -479,7 +483,7 @@ and hint_ p env = function
       List.fold_left
         ~f:(fun acc i ->
           TShapeMap.add
-            (TShapeField.of_ast (Decl_env.make_decl_pos env) i.sfi_name)
+            (Shape_key.of_ast env (Decl_env.make_decl_pos env) i.sfi_name)
             (shape_field_info_to_shape_field_type env i)
             acc)
         ~init:TShapeMap.empty

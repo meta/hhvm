@@ -26,6 +26,13 @@
  * A mismatch (decision <> oracle) is either an oracle bug or a REAL subtyping bug. *)
 
 open Hh_prelude
+
+module Shape_key = Typing_defs_core.TShapeField.Make (struct
+  type env = unit
+end)
+
+let make_shape_key = Shape_key.make ()
+
 open OUnit2
 open Typing_defs
 module Env = Typing_env
@@ -235,7 +242,7 @@ let tint = MakeType.int r
 
 let tbool = MakeType.bool r
 
-let key name = TShapeField.make (TSFlit_str (Pos_or_decl.none, name))
+let key name = make_shape_key (TSFlit_str (Pos_or_decl.none, name))
 
 let rec hack_of_ty : ty -> locl_ty = function
   | TNothing -> MakeType.nothing r

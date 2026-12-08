@@ -6,6 +6,7 @@
  *
  *)
 open Hh_prelude
+module Shape_key = Typing_shape_key.Make (Tast_env)
 
 type shape_info = {
   shape_is_open: bool;
@@ -229,7 +230,8 @@ let check_missing_required_fields
           not
             (List.exists shape_pat.ds_fields ~f:(fun shape_field ->
                  Typing_defs.TShapeField.compare
-                   (Typing_defs.TShapeField.of_ast
+                   (Shape_key.of_ast
+                      env
                       Pos_or_decl.of_raw_pos
                       shape_field.dsf_name)
                    sf_name
@@ -256,9 +258,7 @@ let check_unknown_fields
     (info : shape_info) : unit =
   List.iter shape_pat.ds_fields ~f:(fun shape_field ->
       let sf_name =
-        Typing_defs.TShapeField.of_ast
-          Pos_or_decl.of_raw_pos
-          shape_field.dsf_name
+        Shape_key.of_ast env Pos_or_decl.of_raw_pos shape_field.dsf_name
       in
       let field_is_known =
         List.exists info.shape_all_fields ~f:(fun f ->

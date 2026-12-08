@@ -69,10 +69,25 @@ type shape_key_value =
   | SKVString of t_byte_string
 [@@deriving eq, hash, ord, show]
 
+let tshape_field_name_of_ast convert_pos = function
+  | Ast_defs.SFlit_str (p, s) -> TSFlit_str (convert_pos p, s)
+  | Ast_defs.SFclassname (p, cls) ->
+    TSFclass_const ((convert_pos p, cls), (convert_pos p, "class"))
+  | Ast_defs.SFclass_const ((pcls, cls), (pconst, const)) ->
+    TSFclass_const ((convert_pos pcls, cls), (convert_pos pconst, const))
+
 module TShapeField = struct
   type t = tshape_field_name [@@deriving hash, show { with_path = false }]
 
-  let make declared = declared
+  module Make (Env : sig
+    type env
+  end) =
+  struct
+    let make (_ : Env.env) declared = declared
+
+    let of_ast env convert_pos name =
+      make env (tshape_field_name_of_ast convert_pos name)
+  end
 
   let declaration field = field
 
@@ -88,15 +103,6 @@ module TShapeField = struct
     | TSFlit_str (_, s) ->
       s
     | TSFclass_const ((_, s1), (_, s2)) -> s1 ^ "::" ^ s2
-
-  let of_ast convert_pos name =
-    make
-      (match name with
-      | Ast_defs.SFlit_str (p, s) -> TSFlit_str (convert_pos p, s)
-      | Ast_defs.SFclassname (p, cls) ->
-        TSFclass_const ((convert_pos p, cls), (convert_pos p, "class"))
-      | Ast_defs.SFclass_const ((pcls, cls), (pconst, const)) ->
-        TSFclass_const ((convert_pos pcls, cls), (convert_pos pconst, const)))
 
   (* This ignores positions!
    * We include span information in tshape_field_name to improve error
