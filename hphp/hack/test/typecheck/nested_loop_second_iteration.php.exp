@@ -1,0 +1,21 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `null` [2]
+-> But got `?bool` [1]
+
+nested_loop_second_iteration.php:9:18
+7 |     $previous = null;
+8 |     foreach (vec[1] as $_) {
+9 |       takes_null($previous);
+  |                  ^^^^^^^^^ [1]
+10 |       $previous = true;
+11 |     }
+
+nested_loop_second_iteration.php:3:21
+1 | <?hh
+2 | 
+3 | function takes_null(null $_): void {}
+  |                     ^^^^ [2]
+4 | 
+5 | function nested_loop_second_iteration(): void {
+
+1 error found
