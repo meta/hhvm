@@ -109,7 +109,7 @@ DataStreamWrapper::open(const OptString& filename, const OptString& /*mode*/,
       }
       // there's a parameter
       if (semi) {
-        meta_len -= semi - data + 1;
+        meta_len -= semi - data;
         data = semi;
       } /* else, we're done with meta */
     }
