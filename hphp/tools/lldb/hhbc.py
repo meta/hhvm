@@ -158,6 +158,7 @@ def subop_to_name(
     # TODO Try and get the enum that the subop is
     # part of with this limited information.
     # Then we can use the rest of this function.
+    # pyrefly: ignore [unreachable]
     enum_type_name = None
 
     subop_names_and_table_starting_indices = {

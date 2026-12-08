@@ -57,6 +57,7 @@ def atomic_low_ptr_vector_at(
 
     if hasher:
         # TODO implement
+        # pyrefly: ignore [unreachable]
         raise NotImplementedError("hasher argument currently unused")
 
     size = utils.get(av, "m_size").unsigned

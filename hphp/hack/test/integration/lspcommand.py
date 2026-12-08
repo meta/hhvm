@@ -208,8 +208,12 @@ class LspCommandProcessor:
                 entry.received is None
                 # pyrefly: ignore [missing-attribute]
                 or entry.received.get("error") is None
-                # pyrefly: ignore [bad-index]
-                or entry.received["error"].get("message") is None
+                or entry.received[
+                    "error"
+                ].get(  # pyrefly: ignore [bad-index, missing-attribute]
+                    "message"
+                )  # pyrefly: ignore [bad-index, missing-attribute]
+                is None  # pyrefly: ignore [bad-index, missing-attribute]
             ):
                 return False
             else:
@@ -363,6 +367,7 @@ Transcript of all the messages we saw:
                 "jsonrpc": 2.0,
                 # pyrefly: ignore [bad-index, unsupported-operation]
                 "id": message["id"],
+                # pyrefly: ignore [bad-index]
                 "result": command["params"]["result"],
             }
             self.writer.write(response)
@@ -424,7 +429,9 @@ Transcript of all the messages we saw:
     def _write_to_disk(self, command: Json) -> None:
         # pyrefly: ignore [bad-index, unsupported-operation]
         params = command["params"]
+        # pyrefly: ignore [bad-index]
         path = urllib.parse.urlparse(params["uri"]).path
+        # pyrefly: ignore [bad-index]
         contents = params["contents"]
         if contents is not None:
             with open(path, "w") as f:
