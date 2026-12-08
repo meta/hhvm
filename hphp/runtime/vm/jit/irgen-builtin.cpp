@@ -778,25 +778,25 @@ SSATmp* opt_array_key_cast(IRGS& env, const ParamPrep& params) {
 SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
                                 bool getName, bool noThrow) {
   if (params.size() != 2) return nullptr;
-  auto const clsNameTmp = params[0].value;
-  auto const cnsNameTmp = params[1].value;
+  auto const clsOrObjTmp = params[0].value;
+  auto const typeCnsNameTmp = params[1].value;
 
-  if (!cnsNameTmp->hasConstVal(TStaticStr)) return nullptr;
-  auto const cnsName = cnsNameTmp->strVal();
+  if (!typeCnsNameTmp->hasConstVal(TStaticStr)) return nullptr;
+  auto const cnsName = typeCnsNameTmp->strVal();
   auto const checkByName =
-    clsNameTmp->isA(TStr) && mayReportStrictDynamicReference();
+    clsOrObjTmp->isA(TStr) && mayReportStrictDynamicReference();
   // The native's first non-builtin caller decides strict isolation, so a
   // builtin caller's load is left to the native.
   if (checkByName && curFunc(env)->isBuiltin()) return nullptr;
 
   auto const clsTmp = [&] () -> SSATmp* {
-    if (clsNameTmp->isA(TCls)) return clsNameTmp;
-    if (clsNameTmp->isA(TObj)) return gen(env, LdObjClass, clsNameTmp);
-    if (clsNameTmp->inst()->is(LdClsName)) {
-      return clsNameTmp->inst()->src(0);
+    if (clsOrObjTmp->isA(TCls)) return clsOrObjTmp;
+    if (clsOrObjTmp->isA(TObj)) return gen(env, LdObjClass, clsOrObjTmp);
+    if (clsOrObjTmp->inst()->is(LdClsName)) {
+      return clsOrObjTmp->inst()->src(0);
     }
-    if (clsNameTmp->type().subtypeOfAny(TStr, TLazyCls)) {
-      return ldCls(env, clsNameTmp);
+    if (clsOrObjTmp->type().subtypeOfAny(TStr, TLazyCls)) {
+      return ldCls(env, clsOrObjTmp);
     }
     return nullptr;
   }();
@@ -812,11 +812,11 @@ SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
   if (cnsSlot == kInvalidSlot) return nullptr;
 
   // If we do this earlier, we might raise multiple notices
-  if (Cfg::Eval::RaiseStrToClsConversionNoticeSampleRate > 0 && clsNameTmp->isA(TStr)) {
+  if (Cfg::Eval::RaiseStrToClsConversionNoticeSampleRate > 0 && clsOrObjTmp->isA(TStr)) {
     gen(env,
         RaiseStrToClassNotice,
         StrToClassData { StrToClassKind::TypeStructure },
-        clsNameTmp);
+        clsOrObjTmp);
   }
   if (checkByName) {
     emitStrictPackageDynamicReference(env, clsTmp, curFunc(env));
@@ -841,7 +841,7 @@ SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
           env,
           noThrow ? LdTypeCnsNoThrow : LdTypeCns,
           clsTmp,
-          cnsNameTmp
+          typeCnsNameTmp
         );
       }
     );
@@ -867,7 +867,7 @@ SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
         env,
         LdTypeCnsClsName,
         clsTmp,
-        cnsNameTmp
+        typeCnsNameTmp
       );
     }
   );
