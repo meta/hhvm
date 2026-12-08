@@ -1,0 +1,79 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#3>::TItem` [2]
+->   where `<expr#3>` is a reference to this expression [3]
+-> But got `<expr#2>::TItem as SourceForLiveLocalCleanup::TItem` [4]
+->   where `<expr#2>` is a reference to this expression [5]
+
+tpenv_cleanup_preserves_live_locals.php:64:19
+ 7 | interface SourceForLiveLocalCleanup {
+ 8 |   abstract const type TItem as ItemForLiveLocalCleanup;
+ 9 |   public function getItem(): this::TItem;
+   |                              ^^^^^^^^^^^ [4]
+10 |   public function consume(this::TItem $item): void;
+   |                           ^^^^^^^^^^^ [2]
+11 | }
+12 | 
+   :
+60 |   SourceForLiveLocalCleanup $other,
+61 | ): void {
+62 |   $item = $source->getItem();
+   |           ^^^^^^^ [5]
+63 |   consume_item_for_live_local_cleanup($item);
+64 |   $other->consume($item);
+   |   ^^^^^^ [3]
+   |                   ^^^^^ [1]
+65 | }
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#3>::TItem` [2]
+->   where `<expr#3>` is a reference to this expression [3]
+-> But got `ItemForLiveLocalCleanup` [4]
+->   where `<expr#2>` is a reference to this expression [5]
+
+tpenv_cleanup_preserves_live_locals.php:64:19
+ 7 | interface SourceForLiveLocalCleanup {
+ 8 |   abstract const type TItem as ItemForLiveLocalCleanup;
+ 9 |   public function getItem(): this::TItem;
+   |                              ^^^^^^^^^^^ [4]
+10 |   public function consume(this::TItem $item): void;
+   |                           ^^^^^^^^^^^ [2]
+11 | }
+12 | 
+   :
+60 |   SourceForLiveLocalCleanup $other,
+61 | ): void {
+62 |   $item = $source->getItem();
+   |           ^^^^^^^ [5]
+63 |   consume_item_for_live_local_cleanup($item);
+64 |   $other->consume($item);
+   |   ^^^^^^ [3]
+   |                   ^^^^^ [1]
+65 | }
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#3>::TItem` [2]
+->   where `<expr#3>` is a reference to this expression [3]
+-> But got `SourceForLiveLocalCleanup::TItem where \SourceForLiveLocalCleanup::TItem super <expr#2>::TItem, \SourceForLiveLocalCleanup::TItem super <expr#3>::TItem, \SourceForLiveLocalCleanup::TItem as ItemForLiveLocalCleanup` [4]
+->   where `<expr#2>` is a reference to this expression [5]
+
+tpenv_cleanup_preserves_live_locals.php:64:19
+ 7 | interface SourceForLiveLocalCleanup {
+ 8 |   abstract const type TItem as ItemForLiveLocalCleanup;
+ 9 |   public function getItem(): this::TItem;
+   |                              ^^^^^^^^^^^ [4]
+10 |   public function consume(this::TItem $item): void;
+   |                           ^^^^^^^^^^^ [2]
+11 | }
+12 | 
+   :
+60 |   SourceForLiveLocalCleanup $other,
+61 | ): void {
+62 |   $item = $source->getItem();
+   |           ^^^^^^^ [5]
+63 |   consume_item_for_live_local_cleanup($item);
+64 |   $other->consume($item);
+   |   ^^^^^^ [3]
+   |                   ^^^^^ [1]
+65 | }
+
+3 errors found

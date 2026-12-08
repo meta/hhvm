@@ -1,0 +1,188 @@
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TSelf` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `<expr#3>::TSelf where <expr#3>::TSelf as BuilderForSeparateRecursiveReceivers::TSelf, <expr#3>::TSelf as BuilderForSeparateRecursiveReceivers with { type TSelf = <expr#3>::TSelf }` [4]
+->   where `<expr#3>` is a reference to this expression [5]
+
+refinement_fixpoint_separate_receivers.php:57:17
+ 5 |     type TSelf = this::TSelf;
+ 6 |   };
+ 7 |   public function next(): this::TSelf;
+   |                           ^^^^^^^^^^^ [4]
+ 8 |   public function consume(this::TSelf $value): void;
+   |                           ^^^^^^^^^^^ [2]
+ 9 | }
+10 | 
+   :
+55 |   BuilderForSeparateRecursiveReceivers $two,
+56 | ): void {
+57 |   $one->consume($two->next());
+   |   ^^^^ [3]
+   |                 ^^^^^^^^^^^^ [1]
+   |                 ^^^^ [5]
+58 | }
+59 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TSelf` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `BuilderForSeparateRecursiveReceivers with { type TSelf = <expr#3>::TSelf } where <expr#3>::TSelf as BuilderForSeparateRecursiveReceivers::TSelf, <expr#3>::TSelf as BuilderForSeparateRecursiveReceivers with { type TSelf = <expr#3>::TSelf }` [4]
+->   where `<expr#3>` is a reference to this expression [5]
+
+refinement_fixpoint_separate_receivers.php:57:17
+ 5 |     type TSelf = this::TSelf;
+ 6 |   };
+ 7 |   public function next(): this::TSelf;
+   |                           ^^^^^^^^^^^ [4]
+ 8 |   public function consume(this::TSelf $value): void;
+   |                           ^^^^^^^^^^^ [2]
+ 9 | }
+10 | 
+   :
+55 |   BuilderForSeparateRecursiveReceivers $two,
+56 | ): void {
+57 |   $one->consume($two->next());
+   |   ^^^^ [3]
+   |                 ^^^^^^^^^^^^ [1]
+   |                 ^^^^ [5]
+58 | }
+59 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TSelf` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `BuilderForSeparateRecursiveReceivers::TSelf super <expr#3>::TSelf` [4]
+->   where `<expr#3>` is a reference to this expression [5]
+
+refinement_fixpoint_separate_receivers.php:57:17
+ 5 |     type TSelf = this::TSelf;
+ 6 |   };
+ 7 |   public function next(): this::TSelf;
+   |                           ^^^^^^^^^^^ [4]
+ 8 |   public function consume(this::TSelf $value): void;
+   |                           ^^^^^^^^^^^ [2]
+ 9 | }
+10 | 
+   :
+55 |   BuilderForSeparateRecursiveReceivers $two,
+56 | ): void {
+57 |   $one->consume($two->next());
+   |   ^^^^ [3]
+   |                 ^^^^^^^^^^^^ [1]
+   |                 ^^^^ [5]
+58 | }
+59 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TSelf` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `mixed` [4]
+->   where `<expr#3>` is a reference to this expression [5]
+
+refinement_fixpoint_separate_receivers.php:57:17
+ 5 |     type TSelf = this::TSelf;
+ 6 |   };
+ 7 |   public function next(): this::TSelf;
+   |                           ^^^^^^^^^^^ [4]
+ 8 |   public function consume(this::TSelf $value): void;
+   |                           ^^^^^^^^^^^ [2]
+ 9 | }
+10 | 
+   :
+55 |   BuilderForSeparateRecursiveReceivers $two,
+56 | ): void {
+57 |   $one->consume($two->next());
+   |   ^^^^ [3]
+   |                 ^^^^^^^^^^^^ [1]
+   |                 ^^^^ [5]
+58 | }
+59 | 
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TID` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `<expr#3>::TID as BuilderWithAdditionalRecursiveRefinement::TID` [4]
+->   resulting from expanding the type constant `<expr#3> as BuilderWithAdditionalRecursiveRefinement::TID` [5]
+->   where `<expr#3>` is a reference to this expression [6]
+
+refinement_fixpoint_separate_receivers.php:64:19
+37 |   abstract const type TSelf as BuilderWithAdditionalRecursiveRefinement with {
+38 |     type TSelf = this::TSelf;
+39 |     type TID = this::TID;
+   |                ^^^^^^^^^ [5]
+40 |   };
+41 |   public function next(): this::TSelf;
+42 |   public function getID(): this::TID;
+   |                            ^^^^^^^^^ [4]
+43 |   public function consumeID(this::TID $value): void;
+   |                             ^^^^^^^^^ [2]
+44 | }
+45 | 
+   :
+62 |   BuilderWithAdditionalRecursiveRefinement $two,
+63 | ): void {
+64 |   $one->consumeID($two->next()->getID());
+   |   ^^^^ [3]
+   |                   ^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                   ^^^^ [6]
+65 | }
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TID` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `BuilderWithAdditionalRecursiveRefinement::TID where \BuilderWithAdditionalRecursiveRefinement::TID super <expr#3>::TID, \BuilderWithAdditionalRecursiveRefinement::TID as arraykey` [4]
+->   resulting from expanding the type constant `<expr#3> as BuilderWithAdditionalRecursiveRefinement::TID` [5]
+->   where `<expr#3>` is a reference to this expression [6]
+
+refinement_fixpoint_separate_receivers.php:64:19
+37 |   abstract const type TSelf as BuilderWithAdditionalRecursiveRefinement with {
+38 |     type TSelf = this::TSelf;
+39 |     type TID = this::TID;
+   |                ^^^^^^^^^ [5]
+40 |   };
+41 |   public function next(): this::TSelf;
+42 |   public function getID(): this::TID;
+   |                            ^^^^^^^^^ [4]
+43 |   public function consumeID(this::TID $value): void;
+   |                             ^^^^^^^^^ [2]
+44 | }
+45 | 
+   :
+62 |   BuilderWithAdditionalRecursiveRefinement $two,
+63 | ): void {
+64 |   $one->consumeID($two->next()->getID());
+   |   ^^^^ [3]
+   |                   ^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                   ^^^^ [6]
+65 | }
+
+error: Typing[4110] Invalid argument [1]
+-> Expected `<expr#2>::TID` [2]
+->   where `<expr#2>` is a reference to this expression [3]
+-> But got `arraykey` [4]
+->   resulting from expanding the type constant `<expr#3> as BuilderWithAdditionalRecursiveRefinement::TID` [5]
+->   where `<expr#3>` is a reference to this expression [6]
+
+refinement_fixpoint_separate_receivers.php:64:19
+37 |   abstract const type TSelf as BuilderWithAdditionalRecursiveRefinement with {
+38 |     type TSelf = this::TSelf;
+39 |     type TID = this::TID;
+   |                ^^^^^^^^^ [5]
+40 |   };
+41 |   public function next(): this::TSelf;
+42 |   public function getID(): this::TID;
+   |                            ^^^^^^^^^ [4]
+43 |   public function consumeID(this::TID $value): void;
+   |                             ^^^^^^^^^ [2]
+44 | }
+45 | 
+   :
+62 |   BuilderWithAdditionalRecursiveRefinement $two,
+63 | ): void {
+64 |   $one->consumeID($two->next()->getID());
+   |   ^^^^ [3]
+   |                   ^^^^^^^^^^^^^^^^^^^^^ [1]
+   |                   ^^^^ [6]
+65 | }
+
+7 errors found

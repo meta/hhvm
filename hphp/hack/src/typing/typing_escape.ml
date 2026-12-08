@@ -161,6 +161,33 @@ let is_bogus_taccess tp =
      TODO(T91765587): kill bogus type access generics *)
   String.is_substring ~substring:"::" tp && Char.(tp.[0] <> '<')
 
+let without_exact_refinements ~p ty =
+  match get_node ty with
+  | Tclass (cls, Nonexact { cr_consts }, tyl) ->
+    let cr_consts' =
+      S_map.filter
+        (fun _ { rc_bound; rc_is_ctx } ->
+          match rc_bound with
+          | TRexact bound when not rc_is_ctx ->
+            Option.is_none (find_locl_ty bound ~p)
+          | _ -> true)
+        cr_consts
+    in
+    if S_map.equal phys_equal cr_consts cr_consts' then
+      ty
+    else
+      mk (get_reason ty, Tclass (cls, Nonexact { cr_consts = cr_consts' }, tyl))
+  | _ -> ty
+
+let can_eliminate_recursive_bound ~generic_name ty =
+  let p ty =
+    match get_node ty with
+    | Tgeneric name -> String.equal name generic_name
+    | _ -> false
+  in
+  let ty' = without_exact_refinements ~p ty in
+  (not (phys_equal ty ty')) && Option.is_none (find_locl_ty ty' ~p)
+
 let rec eliminate ~ty_orig ~rtv_pos ~name ~ubs ~lbs renv v =
   let r =
     let (what, wpos) = renv.scope_kind in
@@ -181,6 +208,14 @@ let rec eliminate ~ty_orig ~rtv_pos ~name ~ubs ~lbs renv v =
     (renv, lbty, Elim (rtv_pos, name))
   | Ast_defs.Covariant ->
     let ubs = TySet.elements ubs in
+    let p ty =
+      match get_node ty with
+      | Tgeneric name -> Option.is_some (renv.remove (Rtv_tparam name))
+      | Tdependent (DTexpr id, _) ->
+        Option.is_some (renv.remove (Rtv_dependent id))
+      | _ -> false
+    in
+    let ubs = List.map ubs ~f:(without_exact_refinements ~p) in
     let (env, ubty) = Typing_intersection.intersect_list renv.env r ubs in
     let elim_bogus_taccess = renv.elim_bogus_taccess in
     let renv = { renv with env; elim_bogus_taccess = true } in

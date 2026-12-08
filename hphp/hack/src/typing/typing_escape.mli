@@ -5,6 +5,10 @@ type snapshot
 
 type escaping_rigid_tvars
 
+(** Whether removing exact refinements mentioning [generic_name] from an upper
+    bound eliminates every occurrence. Returns false for non-recursive bounds. *)
+val can_eliminate_recursive_bound : generic_name:string -> locl_ty -> bool
+
 val snapshot_env : env -> snapshot
 
 val escaping_from_snapshot :

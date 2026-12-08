@@ -1,6 +1,6 @@
 error: Typing[4110] Invalid argument [1]
 -> Expected `Banana` [2]
--> But got `IBuilder with { type TChainable = this::T } where this::T as Repro::T` [3]
+-> But got `IBuilder with { type TChainable = this::T } where this::T as Repro::T, this::T as IBuilder with { type TChainable = this::T }` [3]
 ->   resulting from expanding the type constant `this::T::TChainable` [4]
 
 refinement_fixpoint_cross_owner.php:24:19
@@ -32,7 +32,7 @@ refinement_fixpoint_cross_owner.php:24:19
 
 error: Typing[4110] Invalid argument [1]
 -> Expected `Banana` [2]
--> But got `Repro::T where \Repro::T super this::T, \Repro::T as IBuilder with { type TChainable = this::T }` [3]
+-> But got `Repro::T super this::T` [3]
 ->   resulting from expanding the type constant `this::T::TChainable` [4]
 
 refinement_fixpoint_cross_owner.php:24:19
@@ -64,7 +64,7 @@ refinement_fixpoint_cross_owner.php:24:19
 
 error: Typing[4110] Invalid argument [1]
 -> Expected `Banana` [2]
--> But got `this::T as Repro::T` [3]
+-> But got `mixed` [3]
 ->   resulting from expanding the type constant `this::T::TChainable` [4]
 
 refinement_fixpoint_cross_owner.php:24:19
@@ -94,4 +94,36 @@ refinement_fixpoint_cross_owner.php:24:19
 25 |   }
 26 | }
 
-3 errors found
+error: Typing[4110] Invalid argument [1]
+-> Expected `Banana` [2]
+-> But got `this::T where this::T as Repro::T, this::T as IBuilder with { type TChainable = this::T }` [3]
+->   resulting from expanding the type constant `this::T::TChainable` [4]
+
+refinement_fixpoint_cross_owner.php:24:19
+ 3 | abstract class Banana {}
+ 4 | 
+ 5 | function take_a_banana(Banana $_): void {}
+   |                        ^^^^^^ [2]
+ 6 | 
+ 7 | interface IBuilder {
+ 8 |   abstract const type TChainable as IBuilder;
+ 9 | 
+10 |   public function chain(): this::TChainable;
+   |                            ^^^^^^^^^^^^^^^^ [4]
+11 | }
+12 | 
+13 | abstract class Repro {
+14 |   abstract const type T as IBuilder with {
+15 |     type TChainable = this::T;
+   |                       ^^^^^^^ [3]
+16 |   };
+17 | 
+   :
+22 |     $chainable = $builder->chain();
+23 |     $not_a_banana = $chainable->chain();
+24 |     take_a_banana($not_a_banana);
+   |                   ^^^^^^^^^^^^^ [1]
+25 |   }
+26 | }
+
+4 errors found

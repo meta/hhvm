@@ -61,7 +61,8 @@ type context = {
   - Exact ty means that the expansion results precisely in 'ty'
   - Abstract (n0, [n1, n2, n3], lower_bound, upper_bound) means that the result is a
     generic with name n0::T such that:
-    n0::T as n1::T as n2::T as n3::T as upper_bound super lower_bound *)
+    n0::T as upper_bound super lower_bound, and
+    n0::T as n1::T as n2::T as n3::T *)
 type result =
   | Missing of Typing_error.t option
   | Exact of locl_ty
@@ -551,6 +552,14 @@ let rec type_of_result ~ignore_errors ctx env root res =
   match res with
   | Exact ty -> ((env, None), ty)
   | Abstract { name; names = name' :: namel; lower_bounds; upper_bounds } ->
+    let generic_name = tp_name name ctx.id in
+    let (recursive_bounds, upper_bounds) =
+      TySet.partition
+        (fun bound ->
+          TySet.is_empty lower_bounds
+          && Typing_escape.can_eliminate_recursive_bound ~generic_name bound)
+        upper_bounds
+    in
     let res' =
       Abstract { name = name'; names = namel; lower_bounds; upper_bounds }
     in
@@ -563,7 +572,7 @@ let rec type_of_result ~ignore_errors ctx env root res =
         None
         name
         ~lower_bounds
-        ~upper_bounds:(TySet.singleton ty)
+        ~upper_bounds:(TySet.add ty recursive_bounds)
     in
     ((env, ty_err_opt), ty)
   | Abstract { name; names = []; lower_bounds; upper_bounds } ->

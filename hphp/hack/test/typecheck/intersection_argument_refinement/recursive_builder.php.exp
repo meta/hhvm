@@ -1,0 +1,20 @@
+warning: Warn[12011] This `as` assertion will always succeed and hence is redundant. The expression on the left has a type `string` which is a subtype of `nonnull`. [1]
+
+recursive_builder.php:28:3
+26 |   $next = $builder->setString('a')->setString('b');
+27 |   $next->setString($value as nonnull);
+28 |   $value as nonnull;
+   |   ^^^^^^^^^^^^^^^^^ [1]
+29 | }
+30 | 
+
+warning: Warn[12011] This `as` assertion will always succeed and hence is redundant. The expression on the left has a type `string` which is a subtype of `nonnull`. [1]
+
+recursive_builder.php:36:20
+34 | ): void {
+35 |   $next = $builder->setString('a')->setString('b');
+36 |   $next->setString($value as nonnull);
+   |                    ^^^^^^^^^^^^^^^^^ [1]
+37 | }
+
+2 errors found
