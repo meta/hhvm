@@ -85,6 +85,8 @@ class MysqlConnection : public InternalConnection {
 
   [[nodiscard]] std::string getTlsVersion() const override;
 
+  [[nodiscard]] std::string getTlsGroup() const override;
+
   // Returns the raw SSL* handle (as void*), or nullptr if not an SSL
   // connection. Useful for testing TLS-level operations like KeyUpdate.
   [[nodiscard]] void* FOLLY_NULLABLE getSSLHandle() const;

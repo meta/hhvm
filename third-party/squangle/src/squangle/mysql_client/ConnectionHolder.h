@@ -182,6 +182,10 @@ class ConnectionHolder : public InternalConnection {
     return internalConn_->getTlsVersion();
   }
 
+  [[nodiscard]] std::string getTlsGroup() const override {
+    return internalConn_->getTlsGroup();
+  }
+
   [[nodiscard]] unsigned int warningCount() const override {
     return internalConn_->warningCount();
   }

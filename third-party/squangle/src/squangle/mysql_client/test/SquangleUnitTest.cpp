@@ -34,6 +34,7 @@
 #include <span>
 #include <unordered_map>
 #include <vector>
+#include "squangle/logger/DBEventCounter.h"
 
 #include "squangle/base/Base.h"
 #include "squangle/mysql_client/FetchOperation.h"
@@ -3186,6 +3187,32 @@ TEST(FetchOperationTest, RejectsMatchedRowCountOutsideMysqlInfoRange) {
       FetchOperationImpl::parseRowsMatchedFromMysqlInfo(
           "Rows matched: 9223372036854775808  Changed: 0  Warnings: 0"),
       std::nullopt);
+}
+
+TEST(ConnectionContextBaseTest, EmitsSslGroupOnlyWhenNonEmpty) {
+  db::ConnectionContextBase ctx;
+  ctx.isSslConnection = true;
+  ctx.sslVersion = "TLSv1.3";
+
+  folly::F14FastMap<std::string, std::string> normals;
+  ctx.collectValues(
+      [](folly::StringPiece, int64_t) {},
+      [&](folly::StringPiece k, folly::StringPiece v) {
+        normals.emplace(k.str(), v.str());
+      });
+  EXPECT_EQ(normals.count("ssl_group"), 0);
+  EXPECT_FALSE(ctx.getNormalValue("ssl_group").hasValue());
+
+  ctx.sslGroup = "X25519MLKEM768";
+  normals.clear();
+  ctx.collectValues(
+      [](folly::StringPiece, int64_t) {},
+      [&](folly::StringPiece k, folly::StringPiece v) {
+        normals.emplace(k.str(), v.str());
+      });
+  ASSERT_EQ(normals.count("ssl_group"), 1);
+  EXPECT_EQ(normals.at("ssl_group"), "X25519MLKEM768");
+  EXPECT_EQ(ctx.getNormalValue("ssl_group"), "X25519MLKEM768");
 }
 
 } // namespace facebook::common::mysql_client::test

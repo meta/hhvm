@@ -266,6 +266,7 @@ void MysqlConnectOperationImpl::logConnectCompleted(OperationResult result) {
   if (result == OperationResult::Succeeded) {
     withOptionalConnectionContext([&](auto& context) {
       context.sslVersion = getMysqlConnection()->getTlsVersion();
+      context.sslGroup = getMysqlConnection()->getTlsGroup();
     });
     client().logConnectionSuccess(
         db::CommonLoggingData(

@@ -28,6 +28,9 @@ void ConnectionContextBase::collectValues(
   if (!sslVersion.empty()) {
     addNormal("ssl_version", sslVersion);
   }
+  if (!sslGroup.empty()) {
+    addNormal("ssl_group", sslGroup);
+  }
   if (sslCertCn.hasValue()) {
     addNormal("ssl_server_cert_cn", sslCertCn.value());
   }
@@ -52,6 +55,8 @@ folly::Optional<std::string> ConnectionContextBase::getNormalValue(
     return folly::to<std::string>(sslSessionReused);
   } else if (key == "ssl_version" && !sslVersion.empty()) {
     return sslVersion;
+  } else if (key == "ssl_group" && !sslGroup.empty()) {
+    return sslGroup;
   } else if (key == "ssl_server_cert_cn") {
     return sslCertCn;
   } else if (key == "ssl_server_cert_san") {

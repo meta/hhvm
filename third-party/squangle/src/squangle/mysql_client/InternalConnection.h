@@ -138,6 +138,10 @@ class InternalConnection {
     return "";
   }
 
+  [[nodiscard]] virtual std::string getTlsGroup() const {
+    return "";
+  }
+
   virtual unsigned int warningCount() const = 0;
 
   // `quote` is the character the caller wraps the escaped value in. It only

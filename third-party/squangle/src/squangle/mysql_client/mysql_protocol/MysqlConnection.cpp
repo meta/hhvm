@@ -97,6 +97,18 @@ std::string MysqlConnection::getTlsVersion() const {
   return "";
 }
 
+std::string MysqlConnection::getTlsGroup() const {
+  CHECK_THROW(mysql_ != nullptr, db::InvalidConnectionException);
+#if OPENSSL_VERSION_NUMBER >= 0x30200000L
+  if (auto* ssl = static_cast<SSL*>(getSSLHandle())) {
+    if (const char* group = SSL_get0_group_name(ssl); group != nullptr) {
+      return std::string(group);
+    }
+  }
+#endif
+  return "";
+}
+
 void* FOLLY_NULLABLE MysqlConnection::getSSLHandle() const {
   CHECK_THROW(mysql_ != nullptr, db::InvalidConnectionException);
   if (mysql_->net.vio) {

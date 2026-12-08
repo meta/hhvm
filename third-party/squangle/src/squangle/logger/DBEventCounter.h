@@ -54,6 +54,7 @@ class ConnectionContextBase {
   bool isSslConnection = false;
   bool sslSessionReused = false;
   std::string sslVersion;
+  std::string sslGroup;
   folly::Optional<std::string> sslCertCn;
   folly::Optional<std::vector<std::string>> sslCertSan;
   folly::Optional<std::vector<std::string>> sslCertIdentities;
