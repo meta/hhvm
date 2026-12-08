@@ -2254,11 +2254,12 @@ ReqBindJmp and CallFuncEntry.
   raise a warning or throw an exception indicating that the class specified in
   S0 was constructed dynamically (and should not be).
 
-| CheckStrictPackageDynamicReference, ND, S(Cls), NF
+| CheckStrictPackageDynamicReference<func>, ND, S(Cls), NF
 
-  Apply strict-package dynamic-reference policy to the provided class. This may
-  raise an exception or a sampled notice for any class in a strict package,
-  regardless of its `<<__DynamicallyReferenced>>` attribute.
+  Apply strict-package dynamic-reference policy to the provided class, loaded by
+  name in the bytecode of `func`, which isn't defined under a strict_isolation
+  loader path. This may raise an exception or a sampled notice for any class in
+  a strict package, regardless of its `<<__DynamicallyReferenced>>` attribute.
 
 | RaiseMissingDynamicallyReferenced, ND, S(Cls), NF
 

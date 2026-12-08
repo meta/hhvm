@@ -142,11 +142,11 @@ void emitClassGetC(IRGS& env, ClassGetCMode mode) {
               StrToClassData { StrToClassKind::Expression },
               name);
         }
-        emitStrictPackageDynamicReference(env, cls);
+        emitStrictPackageDynamicReference(env, cls, curFunc(env));
         break;
       case ClassGetCMode::ExplicitConversion:
         emitMissingDynamicallyReferenced();
-        emitStrictPackageDynamicReference(env, cls);
+        emitStrictPackageDynamicReference(env, cls, curFunc(env));
         break;
       case ClassGetCMode::UnsafeBackdoor:
         break;

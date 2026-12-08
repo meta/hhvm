@@ -975,7 +975,9 @@ static inline Class* classnameToClass(
           !class_->isDynamicallyReferenced()) {
         raiseMissingDynamicallyReferenced(class_);
       }
-      if (checks.inStrictPackage) checkStrictPackageDynamicReference(class_);
+      if (checks.inStrictPackage) {
+        checkStrictPackageDynamicReference(class_, vmfp()->func());
+      }
       return class_;
     }
     explicitFail("string", name->data());
@@ -1001,7 +1003,7 @@ static inline Class* lookupClsRef(TypedValue* input, jit::StrToClassKind kind) {
     auto const name = input->m_data.pstr;
     if (Class* class_ = Class::resolve(name, vmfp()->func())) {
       raise_str_to_class_notice(name, kind);
-      checkStrictPackageDynamicReference(class_);
+      checkStrictPackageDynamicReference(class_, vmfp()->func());
       return class_;
     }
     raise_error(Strings::UNKNOWN_CLASS, name->data());

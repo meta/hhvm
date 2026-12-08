@@ -1347,9 +1347,10 @@ ClassGetC <mode>                   [C]  ->  [C:Class]
   Checks if $1 is a string, class, or lazy class; objects are not admitted and
   classes pointers are pushed unchanged. When $1 is a string, we check whether
   the target class has the <<__DynamicallyReferenced>> attribute and raise a
-  sampled notice otherwise. A string target in a strict package is always
-  subject to that package's dynamic-reference policy, regardless of the
-  attribute. If the target class fails to load, we throw a catchable
+  sampled notice otherwise. A string target in a strict package is subject to
+  that package's dynamic-reference policy, regardless of the attribute, unless
+  the function containing this instruction is defined under a strict_isolation
+  loader path. If the target class fails to load, we throw a catchable
   InvalidArgumentException.
 
   UnsafeBackdoor mode:

@@ -1,5 +1,5 @@
 ordinary
-error: Class StrictBackdoor\Target was loaded from a string, but classes in strict packages cannot be dynamically referenced
+error: Class StrictBackdoor\Target was loaded from a string by Closure$main#2 (%s/test.php), but it is in strict package strict
 strict-isolation-backdoor
 called target
 ok

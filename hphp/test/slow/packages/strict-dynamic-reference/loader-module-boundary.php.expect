@@ -1,0 +1,1 @@
+error: Accessing internal class StrictInternalTarget in module strict_internal from the default module is not allowed

@@ -1,0 +1,62 @@
+notice:new
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#2 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:new-constant-string
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#3 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:constant
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#4 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:property
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#5 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:method
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#6 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:soft-method
+notice: Class StrictNotice\Soft was loaded from a string by Closure$bytecodes_main#7 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:allowed-method
+notice: Class StrictNotice\Allowed was loaded from a string by Closure$bytecodes_main#8 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:method-constant-string
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#9 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:classname
+notice: Class StrictNotice\Target was loaded from a string, but it is missing the __DynamicallyReferenced attribute
+notice: Class StrictNotice\Target was loaded from a string by Closure$bytecodes_main#10 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:allowed-classname
+notice: Class StrictNotice\Allowed was loaded from a string by Closure$bytecodes_main#11 (%s/bytecodes.php), but it is in strict package notice
+ok
+notice:soft-classname
+notice: Class StrictNotice\Soft was loaded from a string, but it is marked soft __DynamicallyReferenced (sampled at rate 1 in 1)
+notice: Class StrictNotice\Soft was loaded from a string by Closure$bytecodes_main#12 (%s/bytecodes.php), but it is in strict package notice
+ok
+enforced:new
+error: Class StrictEnforced\Target was loaded from a string by Closure$bytecodes_main#13 (%s/bytecodes.php), but it is in strict package enforced
+enforced:constant
+error: Class StrictEnforced\Target was loaded from a string by Closure$bytecodes_main#14 (%s/bytecodes.php), but it is in strict package enforced
+enforced:property
+error: Class StrictEnforced\Target was loaded from a string by Closure$bytecodes_main#15 (%s/bytecodes.php), but it is in strict package enforced
+enforced:method
+error: Class StrictEnforced\Target was loaded from a string by Closure$bytecodes_main#16 (%s/bytecodes.php), but it is in strict package enforced
+enforced:classname
+notice: Class StrictEnforced\Target was loaded from a string, but it is missing the __DynamicallyReferenced attribute
+error: Class StrictEnforced\Target was loaded from a string by Closure$bytecodes_main#17 (%s/bytecodes.php), but it is in strict package enforced
+enforced:allowed
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$bytecodes_main#18 (%s/bytecodes.php), but it is in strict package enforced
+enforced:allowed-classname
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$bytecodes_main#19 (%s/bytecodes.php), but it is in strict package enforced
+enforced:same-package-classname
+error: Class StrictEnforced\Allowed was loaded from a string by StrictEnforced\same_package_classname_to_class (%s/enforced/Targets.inc.php) in strict package enforced, but it is in strict package enforced
+enforced:soft-method
+error: Class StrictEnforced\Soft was loaded from a string by Closure$bytecodes_main#21 (%s/bytecodes.php), but it is in strict package enforced
+enforced:soft-classname
+notice: Class StrictEnforced\Soft was loaded from a string, but it is marked soft __DynamicallyReferenced (sampled at rate 1 in 1)
+error: Class StrictEnforced\Soft was loaded from a string by Closure$bytecodes_main#22 (%s/bytecodes.php), but it is in strict package enforced
+implicit:method
+notice: Class ImplicitMember\Target was loaded from a string by Closure$bytecodes_main#23 (%s/bytecodes.php), but it is in strict package implicit.member
+ok
+loose:method
+ok

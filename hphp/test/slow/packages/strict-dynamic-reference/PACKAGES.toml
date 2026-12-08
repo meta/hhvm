@@ -17,3 +17,6 @@ include_paths = ["//loose/"]
 [implicit_packages.implicit]
 path = "//families/implicit/"
 raise_dynamic_class_load_error = false
+
+[strict_isolation]
+loader_paths = ["//loader/", "//loose/LoaderFile.inc.php"]

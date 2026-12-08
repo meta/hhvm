@@ -1,0 +1,33 @@
+loader:new
+ok
+loader:new-constant-string
+ok
+loader:method
+ok
+loader:implicit-method
+ok
+loader:classname
+ok
+loader:closure
+ok
+loader:literal
+ok
+loader:dynamic-class-meth
+ok
+loader:type-structure
+ok
+loader-file:classname
+ok
+loader-trait:outside-user
+ok
+outside-helper:called-by-loader
+error: Class StrictEnforced\Allowed was loaded from a string by Loose\classname_to_class (%s/loose/Helpers.inc.php), but it is in strict package enforced
+outside-closure:called-by-loader
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$loader_paths_main#14 (%s/loader-paths.php), but it is in strict package enforced
+outside:literal
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$loader_paths_main#16 (%s/loader-paths.php), but it is in strict package enforced
+outside-trait:loader-user
+error: Class StrictEnforced\Allowed was loaded from a string by StrictLoader\NonLoaderTraitUser::nonLoaderTraitClassnameToClass (%s/loose/TNotLoader.inc.php), but it is in strict package enforced
+implicit:other-member
+notice: Class ImplicitMember\Target was loaded from a string by ImplicitOther\load_member_target (%s/families/implicit/other/Target.inc.php) in strict package implicit.other, but it is in strict package implicit.member
+ok

@@ -219,7 +219,7 @@ void cgCheckStrictPackageDynamicReference(IRLS& env,
     CallSpec::direct(checkStrictPackageDynamicReference),
     callDest(env, inst),
     SyncOptions::Sync,
-    argGroup(env, inst).ssa(0)
+    argGroup(env, inst).ssa(0).imm(inst->extra<FuncData>()->func)
   );
 }
 

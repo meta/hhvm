@@ -592,34 +592,87 @@ void raiseMissingDynamicallyReferenced(const Class* cls) {
   }
 }
 
-NEVER_INLINE void checkStrictPackageDynamicReference(const Class* cls) {
-  if (Cfg::Repo::Authoritative &&
-      !Cfg::Eval::CanReportStrictDynamicReference) {
-    return;
-  }
-  if (!cls->isInStrictPackage()) return;
+bool mayReportStrictDynamicReference() {
+  return !Cfg::Repo::Authoritative ||
+         Cfg::Eval::CanReportStrictDynamicReference;
+}
 
-  if (cls->preClass()->unit()
-        ->shouldRaiseStrictPackageDynamicClassLoadError()) {
-    std::string msg;
-    string_printf(
-      msg,
-      Strings::STRICT_PACKAGE_DYNAMIC_REFERENCE,
-      cls->name()->data()
-    );
-    throw_invalid_operation_exception(makeStaticString(msg));
-  }
+namespace {
 
-  if (Cfg::Eval::StrictPackageDynamicReferenceNoticeSampleRate > 0 &&
-      folly::Random::oneIn(
-        Cfg::Eval::StrictPackageDynamicReferenceNoticeSampleRate,
-        threadLocalRng64()
-      )) {
-    raise_notice(
-      Strings::STRICT_PACKAGE_DYNAMIC_REFERENCE,
-      cls->name()->data()
-    );
+// The deciding function and its file, or "unknown code".
+std::string describeDecider(const Func* func) {
+  if (!func) return "unknown code";
+  auto const name = func->fullNameWithClosureName().toCppString();
+  auto const file = func->filename();
+  auto const where =
+    file->empty() ? name : fmt::format("{} ({})", name, file->slice());
+  auto const package = func->strictPackage();
+  if (!package) return where;
+  return fmt::format("{} in strict package {}", where, package->slice());
+}
+
+// Whether the deciding function may load strict classes by name.
+bool deciderMayLoad(const Func* decider) {
+  return decider && decider->isStrictPackageLoader();
+}
+
+enum class StrictReport { None, Notice, Raise };
+
+// How a load of cls by name is reported unless its decider may load it.
+StrictReport strictDynamicReferenceReport(const Class* cls) {
+  if (!mayReportStrictDynamicReference()) return StrictReport::None;
+  if (!cls->isInStrictPackage()) return StrictReport::None;
+  auto const unit = cls->preClass()->unit();
+  if (unit->shouldRaiseStrictPackageDynamicClassLoadError()) {
+    return StrictReport::Raise;
   }
+  auto const rate = Cfg::Eval::StrictPackageDynamicReferenceNoticeSampleRate;
+  return rate > 0 && folly::Random::oneIn(rate, threadLocalRng64())
+    ? StrictReport::Notice
+    : StrictReport::None;
+}
+
+void reportStrictDynamicReference(const Class* cls, const Func* decider,
+                                  StrictReport report) {
+  assertx(report != StrictReport::None);
+  auto const package = cls->preClass()->unit()->strictPackage();
+  assertx(package);
+  std::string msg;
+  string_printf(
+    msg,
+    Strings::STRICT_PACKAGE_DYNAMIC_REFERENCE,
+    cls->name()->data(),
+    describeDecider(decider).c_str(),
+    package->data()
+  );
+  if (report == StrictReport::Raise) {
+    throw_invalid_operation_exception(String(msg).get());
+  }
+  raise_notice(msg);
+}
+
+}
+
+NEVER_INLINE void checkStrictPackageDynamicReference(const Class* cls,
+                                                     const Func* func) {
+  // The decider is known, and cheaper to check than the sample.
+  if (deciderMayLoad(func)) return;
+  auto const report = strictDynamicReferenceReport(cls);
+  if (report == StrictReport::None) return;
+  reportStrictDynamicReference(cls, func, report);
+}
+
+NEVER_INLINE void checkStrictPackageDynamicReferenceFromNative(
+    const Class* cls) {
+  // Finding the decider walks the stack, so sample first.
+  auto const report = strictDynamicReferenceReport(cls);
+  if (report == StrictReport::None) return;
+  auto const decider = fromCaller(
+    [] (const BTFrame& frm) { return frm.func(); },
+    [] (const BTFrame& frm) { return !frm.func()->isBuiltin(); }
+  );
+  if (deciderMayLoad(decider)) return;
+  reportStrictDynamicReference(cls, decider, report);
 }
 
 //////////////////////////////////////////////////////////////////////

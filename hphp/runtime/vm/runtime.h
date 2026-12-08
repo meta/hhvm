@@ -113,7 +113,15 @@ void raiseModulePropertyViolation(const Class* cls,
  * resolved Class* at runtime to determine the sample rate for the notice.
  */
 void raiseMissingDynamicallyReferenced(const Class* cls);
-void checkStrictPackageDynamicReference(const Class* cls);
+
+// False in repo builds whose active deployment has no strict package.
+bool mayReportStrictDynamicReference();
+
+// Apply cls's strict-package policy to a load by name in func's bytecode.
+void checkStrictPackageDynamicReference(const Class* cls, const Func* func);
+// The same for a load by a native, which its first non-builtin caller decides;
+// without one, no load is allowed.
+void checkStrictPackageDynamicReferenceFromNative(const Class* cls);
 
 inline Iter*
 frame_iter(const ActRec* fp, int i) {

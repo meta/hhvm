@@ -683,7 +683,7 @@ Array implTypeStructure(TypedValue cls_or_obj,
         auto const c = Class::load(n);
         if (c) {
           raise_str_to_class_notice(n, jit::StrToClassKind::TypeStructure);
-          checkStrictPackageDynamicReference(c);
+          checkStrictPackageDynamicReferenceFromNative(c);
         } else {
           raise_error("Class undefined: %s", n->data());
         }

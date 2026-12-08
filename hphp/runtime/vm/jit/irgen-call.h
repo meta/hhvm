@@ -68,7 +68,9 @@ void emitModuleBoundaryCheckKnown(IRGS&, const Func* symbol);
 void emitModuleBoundaryCheckKnown(IRGS&, const Class::Prop* symbol);
 void emitModuleBoundaryCheckKnown(IRGS&, const Class::SProp* symbol);
 
-void emitStrictPackageDynamicReference(IRGS&, SSATmp* cls);
+// Applies strict isolation to cls, loaded by name in decider's bytecode.
+void emitStrictPackageDynamicReference(IRGS&, SSATmp* cls,
+                                       const Func* decider);
 //////////////////////////////////////////////////////////////////////
 
 

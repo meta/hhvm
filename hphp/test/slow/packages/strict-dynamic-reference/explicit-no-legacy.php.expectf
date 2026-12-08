@@ -1,0 +1,2 @@
+notice: Class StrictNotice\Target was loaded from a string by main (%s/explicit-no-legacy.php), but it is in strict package notice
+ok

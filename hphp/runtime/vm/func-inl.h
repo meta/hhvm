@@ -568,6 +568,10 @@ inline const StringData* Func::strictPackage() const {
   return unit()->strictPackage();
 }
 
+inline bool Func::isStrictPackageLoader() const {
+  return m_attrs & AttrLoadStrictPackages;
+}
+
 inline bool Func::isStatic() const {
   return m_attrs & AttrStatic;
 }

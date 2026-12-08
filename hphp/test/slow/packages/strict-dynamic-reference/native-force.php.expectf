@@ -1,0 +1,2 @@
+notice: Class StrictNotice\Target was loaded from a string by native_force_main (%s/native-force.php), but it is in strict package notice
+ok

@@ -767,6 +767,12 @@ struct Func final {
   const StringData* strictPackage() const;
 
   /*
+   * Was this function defined under a [strict_isolation] loader path, so that
+   * it may load classes in strict packages by name?
+   */
+  bool isStrictPackageLoader() const;
+
+  /*
    * Whether a function is called non-statically. Generally this means
    * isStatic(), but eg static closures are still called with a valid
    * this pointer.

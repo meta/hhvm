@@ -1,0 +1,58 @@
+dynamic:notice
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#2 (%s/native-apis.php), but it is in strict package notice
+ok
+dynamic:constant-string
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#3 (%s/native-apis.php), but it is in strict package notice
+ok
+dynamic:enforced
+error: Class StrictEnforced\Target was loaded from a string by Closure$native_apis_main#4 (%s/native-apis.php), but it is in strict package enforced
+dynamic:allowed
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$native_apis_main#5 (%s/native-apis.php), but it is in strict package enforced
+dynamic:soft
+error: Class StrictEnforced\Soft was loaded from a string by Closure$native_apis_main#6 (%s/native-apis.php), but it is in strict package enforced
+dynamic:implicit
+notice: Class ImplicitMember\Target was loaded from a string by Closure$native_apis_main#7 (%s/native-apis.php), but it is in strict package implicit.member
+ok
+dynamic:loose
+ok
+dynamic:lazy-class
+ok
+dynamic:class
+ok
+dynamic:unknown
+error: Unable to find class MissingClass
+type-structure:notice
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#12 (%s/native-apis.php), but it is in strict package notice
+ok
+type-structure:constant-string
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#13 (%s/native-apis.php), but it is in strict package notice
+ok
+type-structure-no-throw:notice
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#14 (%s/native-apis.php), but it is in strict package notice
+ok
+type-structure-classname:notice
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#15 (%s/native-apis.php), but it is in strict package notice
+ok
+type-structure-class:notice
+notice: Class StrictNotice\Target was loaded from a string by Closure$native_apis_main#16 (%s/native-apis.php), but it is in strict package notice
+ok
+type-structure:enforced
+error: Class StrictEnforced\Target was loaded from a string by Closure$native_apis_main#17 (%s/native-apis.php), but it is in strict package enforced
+type-structure-no-throw:enforced
+error: Class StrictEnforced\Target was loaded from a string by Closure$native_apis_main#18 (%s/native-apis.php), but it is in strict package enforced
+type-structure-classname:enforced
+error: Class StrictEnforced\Target was loaded from a string by Closure$native_apis_main#19 (%s/native-apis.php), but it is in strict package enforced
+type-structure-class:enforced
+error: Class StrictEnforced\Target was loaded from a string by Closure$native_apis_main#20 (%s/native-apis.php), but it is in strict package enforced
+type-structure:soft
+error: Class StrictEnforced\Soft was loaded from a string by Closure$native_apis_main#21 (%s/native-apis.php), but it is in strict package enforced
+type-structure:allowed
+error: Class StrictEnforced\Allowed was loaded from a string by Closure$native_apis_main#22 (%s/native-apis.php), but it is in strict package enforced
+type-structure:lazy-class
+ok
+type-structure:class
+ok
+type-structure:object
+ok
+type-structure:alias
+ok

@@ -2590,7 +2590,8 @@ void in(ISS& env, const bc::ClassGetC& op) {
           case ClassGetCMode::ExplicitConversion:
             return
               rcls->mightCareAboutDynamicallyReferenced() ||
-              rcls->mightBeInStrictPackage();
+              (rcls->mightBeInStrictPackage() &&
+               !(env.ctx.func->attrs & AttrLoadStrictPackages));
           case ClassGetCMode::UnsafeBackdoor:
           case ClassGetCMode::StrictIsolationBackdoor:
             return rcls->mightCareAboutDynamicallyReferenced();

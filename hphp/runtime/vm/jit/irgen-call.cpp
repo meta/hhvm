@@ -1584,27 +1584,27 @@ void emitModuleBoundaryCheck(IRGS& env, SSATmp* symbol, bool func /* = true */) 
   }
 }
 
-void emitStrictPackageDynamicReference(IRGS& env, SSATmp* cls) {
-  if (Cfg::Repo::Authoritative &&
-      !Cfg::Eval::CanReportStrictDynamicReference) {
-    return;
-  }
+void emitStrictPackageDynamicReference(IRGS& env, SSATmp* cls,
+                                       const Func* decider) {
+  if (!mayReportStrictDynamicReference()) return;
+  if (decider->isStrictPackageLoader()) return;
+  auto const data = FuncData { decider };
 
-  if (cls->hasConstVal()) {
-    if (!cls->clsVal()->isInStrictPackage()) return;
-    gen(env, CheckStrictPackageDynamicReference, cls);
+  if (auto const known = cls->type().clsSpec().exactCls()) {
+    if (!known->isInStrictPackage()) return;
+    gen(env, CheckStrictPackageDynamicReference, data, cls);
     return;
   }
 
   ifThen(
     env,
     [&] (Block* taken) {
-      auto const data = AttrData { AttrInStrictPackage };
-      gen(env, JmpNZero, taken, gen(env, ClassHasAttr, data, cls));
+      auto const attr = AttrData { AttrInStrictPackage };
+      gen(env, JmpNZero, taken, gen(env, ClassHasAttr, attr, cls));
     },
     [&] {
       hint(env, Block::Hint::Unlikely);
-      gen(env, CheckStrictPackageDynamicReference, cls);
+      gen(env, CheckStrictPackageDynamicReference, data, cls);
     }
   );
 }
@@ -2424,7 +2424,7 @@ void emitFCallClsMethodM(IRGS& env, FCallArgs fca, const StringData* clsHint,
             StrToClassData { StrToClassKind::StaticMethod },
             name);
       }
-      emitStrictPackageDynamicReference(env, ret);
+      emitStrictPackageDynamicReference(env, ret, curFunc(env));
     }
     decRef(env, name);
     return ret;

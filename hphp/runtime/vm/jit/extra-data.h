@@ -3282,6 +3282,8 @@ X(LdObjMethodS,                 FuncNameCtxData);
 X(LdObjMethodD,                 OptClassAndFuncData);
 X(ThrowMissingArg,              FuncArgData);
 X(RaiseTooManyArg,              FuncData);
+X(CheckStrictPackageDynamicReference,
+                                FuncData);
 X(RaiseCoeffectsCallViolation,  FuncData);
 X(RaiseCoeffectsFunParamTypeViolation,
                                 ParamData);

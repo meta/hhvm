@@ -92,6 +92,7 @@
 #include "hphp/runtime/base/type-variant.h"
 #include "hphp/runtime/base/string-buffer.h"
 #include "hphp/runtime/vm/func.h"
+#include "hphp/runtime/vm/runtime.h"
 #include "hphp/runtime/vm/vm-regs.h"
 
 #include "hphp/runtime/vm/jit/analysis.h"
@@ -782,6 +783,11 @@ SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
 
   if (!cnsNameTmp->hasConstVal(TStaticStr)) return nullptr;
   auto const cnsName = cnsNameTmp->strVal();
+  auto const checkByName =
+    clsNameTmp->isA(TStr) && mayReportStrictDynamicReference();
+  // The native's first non-builtin caller decides strict isolation, so a
+  // builtin caller's load is left to the native.
+  if (checkByName && curFunc(env)->isBuiltin()) return nullptr;
 
   auto const clsTmp = [&] () -> SSATmp* {
     if (clsNameTmp->isA(TCls)) return clsNameTmp;
@@ -812,8 +818,8 @@ SSATmp* impl_opt_type_structure(IRGS& env, const ParamPrep& params,
         StrToClassData { StrToClassKind::TypeStructure },
         clsNameTmp);
   }
-  if (clsNameTmp->isA(TStr)) {
-    emitStrictPackageDynamicReference(env, clsTmp);
+  if (checkByName) {
+    emitStrictPackageDynamicReference(env, clsTmp, curFunc(env));
   }
 
   if (!getName) {

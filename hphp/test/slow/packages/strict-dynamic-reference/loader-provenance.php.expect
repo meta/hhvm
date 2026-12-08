@@ -1,0 +1,11 @@
+escaped-closure
+ok
+inlined-loader:outside-caller
+ok
+inlined-outside:loader-caller
+rejected
+type-structure:inlined-loader:outside-caller
+ok
+type-structure:inlined-outside:loader-caller
+notice
+ok
