@@ -83,6 +83,27 @@ TEST(PoolKeyTest, DifferentAttributesGiveDifferentKeys) {
   EXPECT_TRUE(keyFor(one) != keyFor(other));
 }
 
+TEST(PoolKeyTest, OpenConnectionSnapshotCountsKeysAndSurvivesRemoval) {
+  auto pool = SyncConnectionPool::makePool(std::make_shared<SyncMysqlClient>());
+  const auto first = keyFor(optionsWithAttributes());
+  const auto second = keyFor(ConnectionOptions());
+  pool->addOpenConnection(first);
+  pool->addOpenConnection(first);
+  pool->addOpenConnection(second);
+
+  auto snapshot = pool->getOpenConnectionCounts();
+  const decltype(snapshot) expected{{first, 2}, {second, 1}};
+  EXPECT_TRUE(snapshot == expected);
+
+  pool->removeOpenConnection(first);
+  pool->removeOpenConnection(first);
+  const decltype(snapshot) remaining{{second, 1}};
+  EXPECT_TRUE(pool->getOpenConnectionCounts() == remaining);
+  EXPECT_TRUE(snapshot == expected);
+  pool->removeOpenConnection(second);
+  EXPECT_TRUE(pool->getOpenConnectionCounts().empty());
+}
+
 TEST(PoolKeyTest, CryptoAuthTokensMustMatchExactly) {
   auto withTokens = [](const std::string& tokens) {
     return keyFor(optionsWithAttributes().setCryptoAuthTokenList(tokens));

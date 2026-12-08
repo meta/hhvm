@@ -168,4 +168,9 @@ PoolKeyStats ConnectionPoolBase::getPoolKeyStats(
   });
 }
 
+folly::F14FastMap<PoolKey, uint64_t, PoolKeyHash>
+ConnectionPoolBase::getOpenConnectionCounts() const {
+  return counters_.rlock()->open_connections;
+}
+
 } // namespace facebook::common::mysql_client

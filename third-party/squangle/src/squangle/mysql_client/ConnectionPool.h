@@ -296,6 +296,11 @@ class ConnectionPoolBase {
 
   PoolKeyStats getPoolKeyStats(const PoolKey& key) const;
 
+  // Copies only keys with open connections; the counts include idle
+  // connections.
+  folly::F14FastMap<PoolKey, uint64_t, PoolKeyHash> getOpenConnectionCounts()
+      const;
+
   [[nodiscard]] size_t perKeyLimit() const noexcept {
     return pool_options_.rlock()->getPerKeyLimit();
   }
