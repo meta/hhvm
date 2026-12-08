@@ -954,14 +954,7 @@ void checkModuleBoundaryViolation(const Class& cls) {
 
 } // namespace
 
-struct ClassnameToClassChecks {
-  bool dynamicallyReferenced{false};
-  bool inStrictPackage{false};
-};
-
-static inline Class* classnameToClass(
-    TypedValue* input,
-    ClassnameToClassChecks checks) {
+static inline Class* classnameToClass(TypedValue* input, ClassGetCMode mode) {
   auto const explicitFail = [&](const char* k, const char* n) {
     std::string msg;
     string_printf(msg, Strings::CLASSNAME_TO_CLASS_NOEXIST_EXCEPTION, k, n);
@@ -971,12 +964,17 @@ static inline Class* classnameToClass(
   if (tvIsString(input)) {
     auto const name = input->m_data.pstr;
     if (Class* class_ = Class::resolve(name, vmfp()->func())) {
-      if (checks.dynamicallyReferenced &&
-          !class_->isDynamicallyReferenced()) {
-        raiseMissingDynamicallyReferenced(class_);
-      }
-      if (checks.inStrictPackage) {
-        checkStrictPackageDynamicReference(class_, vmfp()->func());
+      switch (mode) {
+        case ClassGetCMode::ExplicitConversion:
+          if (!class_->isDynamicallyReferenced()) {
+            raiseMissingDynamicallyReferenced(class_);
+          }
+          checkStrictPackageDynamicReference(class_, vmfp()->func());
+          break;
+        case ClassGetCMode::UnsafeBackdoor:
+          break;
+        case ClassGetCMode::Normal:
+          not_reached();
       }
       return class_;
     }
@@ -2349,17 +2347,10 @@ OPTBLD_INLINE void iopClassGetC(ClassGetCMode mode) {
       case ClassGetCMode::Normal:
         return lookupClsRef(cell, jit::StrToClassKind::Expression);
       case ClassGetCMode::ExplicitConversion:
-        return classnameToClass(cell, {
-          .dynamicallyReferenced = true,
-          .inStrictPackage = true,
-        });
+        return classnameToClass(cell, mode);
       case ClassGetCMode::UnsafeBackdoor:
         assertx(!Cfg::Repo::Authoritative);
-        return classnameToClass(cell, {});
-      case ClassGetCMode::StrictIsolationBackdoor:
-        return classnameToClass(cell, {
-          .dynamicallyReferenced = true,
-        });
+        return classnameToClass(cell, mode);
     }
   }();
   vmStack().popC();

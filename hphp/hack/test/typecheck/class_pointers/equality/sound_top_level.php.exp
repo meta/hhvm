@@ -80,7 +80,7 @@ sound_top_level.php:49:15
 50 |   }
 51 | }
 
-classname.hhi:64:72
+classname.hhi:56:72
 12 |    */
 13 |   <<__NoAutoDynamic>>
 14 |   newtype typename<+T> as string = string;
@@ -95,11 +95,11 @@ classname.hhi:64:72
 22 | 
 23 |   /**
    :
-62 |    * to eliminate implicit coercions to strings e.g. `$mydict[$c]`
-63 |    */
-64 |   function class_to_classname<T>(readonly class_or_classname<T> $c)[]: classname<T>;
+54 |    * to eliminate implicit coercions to strings e.g. `$mydict[$c]`
+55 |    */
+56 |   function class_to_classname<T>(readonly class_or_classname<T> $c)[]: classname<T>;
    |                                                                        ^^^^^^^^^^^^ [3]
-65 | } // namespace HH
+57 | } // namespace HH
 
 error: Typing[4110] Invalid argument [1]
 -> Expected `class<C1>` [2]
