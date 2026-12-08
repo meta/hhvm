@@ -28,6 +28,8 @@ outside:literal
 error: Class StrictEnforced\Allowed was loaded from a string by Closure$loader_paths_main#16 (%s/loader-paths.php), but it is in strict package enforced
 outside-trait:loader-user
 error: Class StrictEnforced\Allowed was loaded from a string by StrictLoader\NonLoaderTraitUser::nonLoaderTraitClassnameToClass (%s/loose/TNotLoader.inc.php), but it is in strict package enforced
+strict-trait:outside-user
+ok
 implicit:other-member
 notice: Class ImplicitMember\Target was loaded from a string by ImplicitOther\load_member_target (%s/families/implicit/other/Target.inc.php) in strict package implicit.other, but it is in strict package implicit.member
 ok

@@ -611,9 +611,13 @@ std::string describeDecider(const Func* func) {
   return fmt::format("{} in strict package {}", where, package->slice());
 }
 
-// Whether the deciding function may load strict classes by name.
-bool deciderMayLoad(const Func* decider) {
-  return decider && decider->isStrictPackageLoader();
+// Whether the deciding function may load cls by name: it is a loader, or in
+// cls's strict package.
+bool deciderMayLoad(const Func* decider, const Class* cls) {
+  if (!decider) return false;
+  if (decider->isStrictPackageLoader()) return true;
+  auto const package = decider->strictPackage();
+  return package && package == cls->preClass()->unit()->strictPackage();
 }
 
 enum class StrictReport { None, Notice, Raise };
@@ -656,7 +660,7 @@ void reportStrictDynamicReference(const Class* cls, const Func* decider,
 NEVER_INLINE void checkStrictPackageDynamicReference(const Class* cls,
                                                      const Func* func) {
   // The decider is known, and cheaper to check than the sample.
-  if (deciderMayLoad(func)) return;
+  if (deciderMayLoad(func, cls)) return;
   auto const report = strictDynamicReferenceReport(cls);
   if (report == StrictReport::None) return;
   reportStrictDynamicReference(cls, func, report);
@@ -671,7 +675,7 @@ NEVER_INLINE void checkStrictPackageDynamicReferenceFromNative(
     [] (const BTFrame& frm) { return frm.func(); },
     [] (const BTFrame& frm) { return !frm.func()->isBuiltin(); }
   );
-  if (deciderMayLoad(decider)) return;
+  if (deciderMayLoad(decider, cls)) return;
   reportStrictDynamicReference(cls, decider, report);
 }
 

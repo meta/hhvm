@@ -2258,8 +2258,9 @@ ReqBindJmp and CallFuncEntry.
 
   Apply strict-package dynamic-reference policy to the provided class, loaded by
   name in the bytecode of `func`, which isn't defined under a strict_isolation
-  loader path. This may raise an exception or a sampled notice for any class in
-  a strict package, regardless of its `<<__DynamicallyReferenced>>` attribute.
+  loader path. Unless `func` is in the class's own package, this may raise an
+  exception or a sampled notice for any class in a strict package, regardless
+  of its `<<__DynamicallyReferenced>>` attribute.
 
 | RaiseMissingDynamicallyReferenced, ND, S(Cls), NF
 

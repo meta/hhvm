@@ -26,6 +26,8 @@ function loader_paths_main(): void {
   require_once __DIR__."/loose/TNotLoader.inc.php";
   require_once __DIR__."/loose/LoaderTraitUser.inc.php";
   require_once __DIR__."/loader/NonLoaderTraitUser.inc.php";
+  require_once __DIR__."/enforced/TOwnPackage.inc.php";
+  require_once __DIR__."/loose/OwnPackageTraitUser.inc.php";
 
   set_error_handler((int $_errno, string $message) ==> {
     echo "notice: ".$message."\n";
@@ -91,6 +93,10 @@ function loader_paths_main(): void {
     () ==> StrictLoader\NonLoaderTraitUser::nonLoaderTraitClassnameToClass(
       $allowed,
     ),
+  );
+  loader_attempt(
+    "strict-trait:outside-user",
+    () ==> Loose\OwnPackageTraitUser::ownPackageClassnameToClass($allowed),
   );
   loader_attempt(
     "implicit:other-member",

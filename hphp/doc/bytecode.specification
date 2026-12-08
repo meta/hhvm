@@ -1350,8 +1350,8 @@ ClassGetC <mode>                   [C]  ->  [C:Class]
   sampled notice otherwise. A string target in a strict package is subject to
   that package's dynamic-reference policy, regardless of the attribute, unless
   the function containing this instruction is defined under a strict_isolation
-  loader path. If the target class fails to load, we throw a catchable
-  InvalidArgumentException.
+  loader path or in the target's own package. If the target class fails to
+  load, we throw a catchable InvalidArgumentException.
 
   UnsafeBackdoor mode:
   Same class-loading behavior as the last mode but skips both the

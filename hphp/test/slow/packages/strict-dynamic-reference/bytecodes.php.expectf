@@ -49,7 +49,7 @@ error: Class StrictEnforced\Allowed was loaded from a string by Closure$bytecode
 enforced:allowed-classname
 error: Class StrictEnforced\Allowed was loaded from a string by Closure$bytecodes_main#19 (%s/bytecodes.php), but it is in strict package enforced
 enforced:same-package-classname
-error: Class StrictEnforced\Allowed was loaded from a string by StrictEnforced\same_package_classname_to_class (%s/enforced/Targets.inc.php) in strict package enforced, but it is in strict package enforced
+ok
 enforced:soft-method
 error: Class StrictEnforced\Soft was loaded from a string by Closure$bytecodes_main#21 (%s/bytecodes.php), but it is in strict package enforced
 enforced:soft-classname

@@ -1592,6 +1592,10 @@ void emitStrictPackageDynamicReference(IRGS& env, SSATmp* cls,
 
   if (auto const known = cls->type().clsSpec().exactCls()) {
     if (!known->isInStrictPackage()) return;
+    if (known->preClass()->unit()->strictPackage() ==
+        decider->strictPackage()) {
+      return;
+    }
     gen(env, CheckStrictPackageDynamicReference, data, cls);
     return;
   }
