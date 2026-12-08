@@ -546,6 +546,8 @@ module Hhconf = struct
 
   let populate_old_decl_hashes = hhconf_key "populate_old_decl_hashes"
 
+  let validate_old_decl_hashes = hhconf_key "validate_old_decl_hashes"
+
   let disable_rust_provider_shallow_decl_invalidation =
     hhconf_key "disable_rust_provider_shallow_decl_invalidation"
 

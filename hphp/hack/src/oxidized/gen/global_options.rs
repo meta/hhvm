@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<970afa8996e0f726597cd2e1eeac28c5>>
+// @generated SignedSource<<755c84728e6c353f5027aa428cab4e2a>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -216,8 +216,11 @@ pub struct GlobalOptions {
     pub tco_remote_old_decl_fetching_include_non_class: bool,
     /// Independently request old declaration hash population. Use
     /// [Typechecker_options.must_populate_old_decl_hashes] for the effective
-    /// behavior, which also includes non-class remote old decl fetching.
+    /// behavior, which also includes validation and non-class remote fetching.
     pub tco_populate_old_decl_hashes: bool,
+    /// Validate cached old Rust declarations against their expected hashes.
+    /// Enabling this also requires old declaration hash population.
+    pub tco_validate_old_decl_hashes: bool,
     /// Preserve Rust shallow decls when invalidating folded decls.
     pub tco_disable_rust_provider_shallow_decl_invalidation: bool,
     /// Ignore user-defined class attributes when computing fanout.

@@ -116,7 +116,10 @@ type t = {
   tco_populate_old_decl_hashes: bool;
       (** Independently request old declaration hash population. Use
           [Typechecker_options.must_populate_old_decl_hashes] for the effective
-          behavior, which also includes non-class remote old decl fetching. *)
+          behavior, which also includes validation and non-class remote fetching. *)
+  tco_validate_old_decl_hashes: bool;
+      (** Validate cached old Rust declarations against their expected hashes.
+          Enabling this also requires old declaration hash population. *)
   tco_disable_rust_provider_shallow_decl_invalidation: bool;
       (** Preserve Rust shallow decls when invalidating folded decls. *)
   tco_enable_annotation_agnostic_decl_diffing: bool;
@@ -326,6 +329,7 @@ val set :
   ?tco_only_fetch_remote_old_decl_during_init:bool ->
   ?tco_remote_old_decl_fetching_include_non_class:bool ->
   ?tco_populate_old_decl_hashes:bool ->
+  ?tco_validate_old_decl_hashes:bool ->
   ?tco_disable_rust_provider_shallow_decl_invalidation:bool ->
   ?tco_enable_annotation_agnostic_decl_diffing:bool ->
   ?tco_populate_member_heaps:bool ->

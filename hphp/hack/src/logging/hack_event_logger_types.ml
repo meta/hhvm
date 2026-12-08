@@ -82,7 +82,9 @@ type rollout_flags = {
   remote_old_decl_fetching_include_non_class: bool;
       (** Include non-class declarations in remote old decl fetching. *)
   populate_old_decl_hashes: bool;
-      (** Configured value before applying the non-class remote fetching requirement. *)
+      (** Configured value before applying validation and remote fetching requirements. *)
+  validate_old_decl_hashes: bool;
+      (** Whether cached old Rust declaration hashes are validated. *)
   disable_rust_provider_shallow_decl_invalidation: bool;
       (** POC: @mojpc2, preserve Rust shallow decls when invalidating folded decls *)
   enable_annotation_agnostic_decl_diffing: bool;

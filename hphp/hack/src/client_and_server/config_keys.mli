@@ -489,6 +489,8 @@ module Hhconf : sig
 
   val populate_old_decl_hashes : string
 
+  val validate_old_decl_hashes : string
+
   val disable_rust_provider_shallow_decl_invalidation : string
 
   val enable_annotation_agnostic_decl_diffing : string
