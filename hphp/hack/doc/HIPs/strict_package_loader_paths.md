@@ -32,8 +32,8 @@ package or under a loader path. The proposal:
   the per-file lint ledger;
 - routes every by-name class resolution, including reflection, unserialize and
   Facts, through the same check;
-- adds no cost to loader code: the grant is one bit per unit, so the JIT drops
-  the check there;
+- adds no cost to loader code: the grant is one bit on each function, so the
+  JIT drops the check there;
 - puts loader paths under mandatory steward review, since code there holds the
   grant;
 - needs no new syntax and leaves modules and `__PackageOverride` unconstrained.
@@ -116,9 +116,9 @@ until they do:
    per-class or per-package registration.
 4. Modules and `__PackageOverride` are unconstrained.
 5. Every by-name class resolution follows the same rule.
-6. No hot-path cost: whether a function may load must follow from its unit
-   alone, so the JIT and HHBBC can decide it at translation time. Compatible
-   with RepoAuthoritative builds.
+6. No hot-path cost: whether a function may load must follow from the file that
+   defines it alone, so the JIT and HHBBC can decide it at translation time.
+   Compatible with RepoAuthoritative builds.
 
 ### Non-goals
 
@@ -268,33 +268,45 @@ None. There is no new syntax and no new typechecker error.
 
 ### HHVM
 
-- **Unit attributes.** `UnitEmitterAttributes` holds the `strictPackage` and
-  `raiseDynamicClassLoadError` bits today. Add two fields, computed from the
-  physical path at unit emission alongside
-  `strictDynamicReferencePolicyForPath`:
-  - a *loader* bit, set when the path is under a loader path;
-  - the unit's strict package identity (for an implicit family, its member),
-    for the same-package rule.
-- **Serialization.** Both fields join the unit cache key and round-trip through
-  repo serialization and HHBBC like the existing attributes. No runtime path
-  loads `PackageInfo`, preserving the runtime design's constraint.
+- **Unit attributes.** `UnitEmitterAttributes` holds what HHVM derives from a
+  file's physical path through `PackageInfo::strictIsolationForPath`. It is
+  computed before compilation, since the unit cache key needs it:
+  - the file's strict package (for an implicit family, its member), if any;
+  - that package's `raiseDynamicClassLoadError`;
+  - a *loader* bit, set when the path is under a loader path, which a file in a
+    strict package never gets.
+- **Compilation.** Every compile path applies the attributes once, and caches
+  and repos serialize the result, so no runtime path loads `PackageInfo`,
+  preserving the runtime design's constraint:
+  - every function under a loader path, methods and closure bodies included,
+    gets `AttrLoadStrictPackages`;
+  - the unit records its package and error policy, and each function its
+    package;
+  - classes other than closures get `AttrInStrictPackage`;
+  - the attributes are mixed into the bytecode hash, so a unit compiled under
+    other attributes is never reused.
+- **Copied functions.** HHBBC copies a trait's methods, and the closures in
+  them, into each using class's unit. A copy keeps its attribute, and
+  `Func::strictPackage()` keeps the defining unit's package in the copy's
+  extended shared data, deferring to the unit for every other function, so
+  repo and non-repo builds judge it alike. Closure classes are never in a
+  strict package, since HHBBC clones them into other units.
 - **Check.** `checkStrictPackageDynamicReference(cls)` becomes
-  `checkStrictPackageDynamicReference(cls, decidingFunc)`. It returns early
-  when the deciding function's unit is a loader or in the target's package, and
-  otherwise applies the target's policy. Interpreter call sites already have
+  `checkStrictPackageDynamicReference(cls, decider)`. It returns early when the
+  deciding function is a loader or in the target's package, and otherwise
+  applies the policy of the target's unit. Interpreter call sites already have
   the frame, which they pass for module checks
   (`Class::resolve(name, vmfp()->func())`); native APIs use `fromCaller`. The
-  notice adds the deciding function and its file.
+  error and notice name the deciding function and its file.
 - **JIT.** Today the JIT emits an inline `ClassHasAttr(AttrInStrictPackage)`
-  test with an unlikely branch to the helper. The deciding function, and so its
-  unit's attributes, are known at translation time, including in inlined code:
-  - in a loader unit, emit nothing;
-  - in a unit outside every strict package, emit today's check unchanged;
-  - in a strict-package unit, compare the target's package with the unit's, a
-    translation-time constant, on the unlikely branch before calling the
-    helper.
+  test with an unlikely branch to the helper. The deciding function is known at
+  translation time, including in inlined code:
+  - in a loader function, emit nothing;
+  - for a target known at translation time, emit nothing when it is outside
+    every strict package or in the function's own;
+  - otherwise, emit today's check, passing the function to the helper.
 - **HHBBC.** An explicit `ClassGetC` conversion counts as possibly raising when
-  the class `mightBeInStrictPackage()`. Drop that term in loader units;
+  the class `mightBeInStrictPackage()`. Drop that term in loader functions;
   elsewhere stay conservative, as today.
 - **Gaps.** Route the reflection, `hphp_create_object*`, unserialize and Facts
   paths through the same check.
@@ -358,18 +370,19 @@ The grant needs an identity the code's author can't assign themselves:
 
 The other choices follow from the goals:
 
-- **One global list.** Whether a function may load is then a property of its
-  unit, fixed at emission. The JIT drops the check from loader code entirely
-  and keeps today's target-only check in all other code outside strict
-  packages. The loaders are generic: GraphQL, Ent and routing load whichever classes
-  register, from any package, so per-package lists would repeat the same paths.
+- **One global list.** Whether a function may load is then a property of the
+  file that defines it, fixed at compilation. The JIT drops the check from
+  loader code entirely and keeps today's target-only check in all other code
+  outside strict packages. The loaders are generic: GraphQL, Ent and routing
+  load whichever classes register, from any package, so per-package lists would
+  repeat the same paths.
   See [Per-package loader lists](#per-package-loader-lists).
 - **One frame.** Checking only the deciding function avoids a stack walk and
   lets the JIT and HHBBC resolve the caller side statically. The cost is that
   frameworks must convert directly instead of through shared wrappers.
-- **Config, not syntax.** The implementation is parser validation, per-unit
-  attributes and one caller-aware check. With no new syntax, www needs no
-  HHVM-version gating.
+- **Config, not syntax.** The implementation is parser validation, attributes
+  applied at compilation and one caller-aware check. With no new syntax, www
+  needs no HHVM-version gating.
 
 ### Alternatives considered
 
@@ -386,14 +399,14 @@ dynamically_loadable_from = ["//flib/graphql/core/", "//flib/entity/core/", ...]
 This gives each package least privilege, and a new strict package would start
 closed to every loader. It was rejected because:
 
-- **It would almost certainly regress loader code.** Each unit would carry the
-  set of packages it may load, and every conversion into a strict package from
-  loader code would test the target's package against that set. The target is
-  a runtime value, so the JIT can't fold the test, and in loader code those
-  conversions are routine rather than the rare case the unlikely branch
-  assumes. The check is live in `prod` and `intern` builds, so the cost would reach
-  production. A global list makes the grant one bit per unit, which the JIT
-  resolves at translation time.
+- **It would almost certainly regress loader code.** Each loader function would
+  carry the set of packages it may load, and every conversion into a strict
+  package from loader code would test the target's package against that set.
+  The target is a runtime value, so the JIT can't fold the test, and in loader
+  code those conversions are routine rather than the rare case the unlikely
+  branch assumes. The check is live in `prod` and `intern` builds, so the cost
+  would reach production. A global list makes the grant one bit on each
+  function, which the JIT resolves at translation time.
 - **The lists would be identical.** The loaders discover plugins generically,
   so each of the four strict families would carry the same paths, and every new
   strict package would copy them.
@@ -409,8 +422,8 @@ loader_modules = ["graphql", "ent", "meta_cli", "www_test", "alite_routing"]
 
 A conversion into P succeeds if the deciding function's file is in P or
 declares a listed module. HHVM already records each function's module for
-`internal` checks (`Func::moduleName()`), so the grant can be computed at unit
-emission like the path grant. The direct-conversion lint and the 12 wrapper
+`internal` checks (`Func::moduleName()`), so the grant can be computed at
+compilation like the path grant. The direct-conversion lint and the 12 wrapper
 rewrites are unchanged.
 
 41 of the 53 ledger files are already in a listed module. The other 12 would
@@ -542,7 +555,7 @@ existing package syntax: where a package already covers a framework's loading
 code, `loader_paths` needn't repeat its paths. To keep [goal 2](#goals),
 membership must be path-derived, as HHVM already computes it for strict
 packages, so `__PackageOverride` can't confer the flag. HHVM would set the same
-per-unit loader bit at emission, leaving the runtime unchanged. Strict packages
+loader bit at compilation, leaving the runtime unchanged. Strict packages
 couldn't carry the flag.
 
 ### Package-local generated manifests
