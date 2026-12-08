@@ -341,6 +341,9 @@ std::pair<int, double> tvGetSize(TypedValue tv, ObjprofState& env, unsigned int 
   }
 
   auto const cnt = tv.m_data.pcnt;
+  if (isMaybeCountableType(tv.m_type) && !cnt->isRefCounted()) {
+    return std::make_pair(size, sized);
+  }
   auto const start = tl_heap->find(cnt);
   if (!start) {
     FTRACE(3, " Skipping tv pointing outside heap {}\n", cnt);
