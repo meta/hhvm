@@ -17,6 +17,7 @@ crate-type = ["lib", "staticlib"]
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 deps_rust = { path = "../../../deps/cargo/deps_rust" }
 file_info = { path = "../../../deps/rust/file_info" }
+hh24_types = { path = "../../../utils/hh24_types" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 ocamlrep_custom = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 ocamlrep_ocamlpool = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

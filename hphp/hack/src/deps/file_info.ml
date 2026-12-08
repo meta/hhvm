@@ -120,6 +120,18 @@ end = struct
   let to_int64 (hash : t) : Int64.t = hash
 end
 
+module Decl_hash_short : sig
+  type t [@@deriving eq, show]
+
+  val of_decl_hash : Decl_hash.t -> t
+end = struct
+  type t = int [@@deriving eq, show]
+
+  let of_decl_hash (hash : Decl_hash.t) : t =
+    let full_hash = Decl_hash.to_int64 hash in
+    Stdlib.Int64.to_int (Stdlib.Int64.shift_right_logical full_hash 2)
+end
+
 (** An id contains a pos, name and a optional decl hash. The decl hash is None
  * only in the case when we didn't compute it for performance reasons
  *)

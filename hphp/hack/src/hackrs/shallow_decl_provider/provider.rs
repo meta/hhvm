@@ -21,6 +21,7 @@ use ty::decl::ModuleDecl;
 use ty::decl::ShallowClass;
 use ty::decl::TypedefDecl;
 use ty::decl::shallow::NamedDecl;
+use ty::decl::shallow::NamedDeclWithHash;
 use ty::reason::Reason;
 
 use super::Error;
@@ -68,7 +69,7 @@ impl<R: Reason> LazyShallowDeclProvider<R> {
     pub fn dedup_and_add_decls(
         &self,
         path: RelativePath,
-        decls: impl IntoIterator<Item = NamedDecl<R>>,
+        decls: impl IntoIterator<Item = NamedDeclWithHash<R>>,
     ) -> Result<()> {
         let mut seen_classes = HashSet::new();
         // Dedup same-kind decls, taking the decl which was declared first
@@ -77,8 +78,8 @@ impl<R: Reason> LazyShallowDeclProvider<R> {
         // class is still needed so it can be folded.
         let decls = decls
             .into_iter()
-            .unique_by(|decl| (decl.name(), decl.name_kind()))
-            .filter(|decl| match decl {
+            .unique_by(|NamedDeclWithHash { decl, .. }| (decl.name(), decl.name_kind()))
+            .filter(|NamedDeclWithHash { decl, .. }| match decl {
                 NamedDecl::Class(name, _) => {
                     seen_classes.insert(name.as_symbol());
                     true
@@ -102,11 +103,11 @@ impl<R: Reason> LazyShallowDeclProvider<R> {
     fn remove_naming_conflict_losers(
         &self,
         path: RelativePath,
-        decls: impl Iterator<Item = NamedDecl<R>>,
-    ) -> Result<Vec<NamedDecl<R>>> {
+        decls: impl Iterator<Item = NamedDeclWithHash<R>>,
+    ) -> Result<Vec<NamedDeclWithHash<R>>> {
         let mut winners = vec![];
-        for decl in decls {
-            let path_opt = match decl {
+        for hashed_decl in decls {
+            let path_opt = match hashed_decl.decl {
                 NamedDecl::Class(name, _) | NamedDecl::Typedef(name, _) => {
                     self.naming_provider.get_type_path(name)?
                 }
@@ -115,7 +116,7 @@ impl<R: Reason> LazyShallowDeclProvider<R> {
                 NamedDecl::Module(name, _) => self.naming_provider.get_module_path(name)?,
             };
             if path_opt.map_or(true, |p| p == path) {
-                winners.push(decl)
+                winners.push(hashed_decl)
             }
         }
         Ok(winners)

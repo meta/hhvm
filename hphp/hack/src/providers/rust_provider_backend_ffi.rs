@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use hh24_types::DeclWithHash;
 use ocamlrep::FromOcamlRep;
 use ocamlrep::ToOcamlRep;
 use ocamlrep::ptr::UnsafeOcamlPtr;
@@ -160,11 +161,11 @@ ocaml_ffi! {
         backend: Backend,
         names: file_info::Names,
     ) -> (
-        BTreeMap<pos::TypeName, Option<Arc<decl::ShallowClass<BReason>>>>,
-        BTreeMap<pos::FunName, Option<Arc<decl::FunDecl<BReason>>>>,
-        BTreeMap<pos::TypeName, Option<Arc<decl::TypedefDecl<BReason>>>>,
-        BTreeMap<pos::ConstName, Option<Arc<decl::ConstDecl<BReason>>>>,
-        BTreeMap<pos::ModuleName, Option<Arc<decl::ModuleDecl<BReason>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::ShallowClass<BReason>>>>>,
+        BTreeMap<pos::FunName, Option<DeclWithHash<Arc<decl::FunDecl<BReason>>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::TypedefDecl<BReason>>>>>,
+        BTreeMap<pos::ConstName, Option<DeclWithHash<Arc<decl::ConstDecl<BReason>>>>>,
+        BTreeMap<pos::ModuleName, Option<DeclWithHash<Arc<decl::ModuleDecl<BReason>>>>>,
     ) {
         backend.get_old_defs(&names)
     }

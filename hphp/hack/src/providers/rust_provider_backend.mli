@@ -8,6 +8,12 @@
 
 type t
 
+(** Layout matches Rust [DeclWithHash]: the declaration is field zero. *)
+type 'a decl_with_hash = {
+  decl: 'a;
+  hash: File_info.Decl_hash_short.t;
+}
+
 (** Initialize with a given [Rust_provider_backend.t] value (constructed on the
     Rust side) instead of the default backend constructed by [make]. *)
 val set : t -> unit
@@ -57,14 +63,15 @@ module Decl : sig
 
   val declare_folded_class : t -> ctx_proxy option -> string -> unit
 
+  (** Old declarations with the upper 62 bits of their position-sensitive naming-table hashes. *)
   val get_old_defs :
     t ->
     File_info.names ->
-    Shallow_decl_defs.class_decl option S_map.t
-    * Shallow_decl_defs.fun_decl option S_map.t
-    * Shallow_decl_defs.typedef_decl option S_map.t
-    * Shallow_decl_defs.const_decl option S_map.t
-    * Shallow_decl_defs.module_decl option S_map.t
+    Shallow_decl_defs.class_decl decl_with_hash option S_map.t
+    * Shallow_decl_defs.fun_decl decl_with_hash option S_map.t
+    * Shallow_decl_defs.typedef_decl decl_with_hash option S_map.t
+    * Shallow_decl_defs.const_decl decl_with_hash option S_map.t
+    * Shallow_decl_defs.module_decl decl_with_hash option S_map.t
 
   val oldify_defs : t -> File_info.names -> unit
 

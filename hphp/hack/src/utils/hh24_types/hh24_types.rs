@@ -5,6 +5,8 @@
 
 //! Common types used in the HH24 Hack typechecker rearchitecture.
 
+use ocamlrep::ptr::UnsafeOcamlPtr;
+
 // Common impls for types which wrap a hash value represented by u64.
 macro_rules! u64_hash_wrapper_impls {
     ($name:ident) => {
@@ -508,6 +510,54 @@ u64_hash_wrapper_impls! { FileDeclsHash }
 #[derive(derive_more::UpperHex, derive_more::LowerHex)]
 pub struct DeclHash(u64);
 u64_hash_wrapper_impls! { DeclHash }
+
+/// The upper 62 bits of a `DeclHash`, stored with declarations so the hash fits
+/// in a nonnegative OCaml immediate integer. Naming tables retain `DeclHash`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(serde::Deserialize, serde::Serialize)]
+#[derive(ocamlrep::FromOcamlRep, ocamlrep::ToOcamlRep)]
+pub struct DeclHashShort(u64);
+
+impl From<DeclHash> for DeclHashShort {
+    fn from(hash: DeclHash) -> Self {
+        Self(hash.as_u64() >> 2)
+    }
+}
+
+/// A stored declaration and its shortened, position-sensitive hash.
+/// Matches OCaml's `Rust_provider_backend.decl_with_hash` record. The derived
+/// OCaml representation places `decl` at field zero and `hash` at field one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, serde::Serialize)]
+#[derive(ocamlrep::FromOcamlRep, ocamlrep::ToOcamlRep)]
+pub struct DeclWithHash<T> {
+    pub decl: T,
+    pub hash: DeclHashShort,
+}
+
+impl<T> DeclWithHash<T> {
+    pub fn into_decl(self) -> T {
+        self.decl
+    }
+
+    /// Project `decl` from this type's OCaml representation. Only reads the
+    /// record's header and field zero; does not allocate or call the OCaml runtime.
+    ///
+    /// # Safety
+    /// `value` must point to a valid OCaml representation of `Self` for this
+    /// call. The returned pointer is unrooted and must not be retained across
+    /// an OCaml GC or destruction of the memory backing `value`.
+    pub unsafe fn project_ocaml_decl(value: UnsafeOcamlPtr) -> UnsafeOcamlPtr {
+        // SAFETY: The input record remains valid for this call, and reading its
+        // header and fields cannot allocate on the OCaml heap or trigger a GC.
+        let value = unsafe { value.as_value() };
+        let record = ocamlrep::from::expect_tuple(value, 2)
+            .expect("DeclWithHash is represented by a two-field OCaml record");
+        // SAFETY: The derived representation places the declaration at field
+        // zero. No GC ran, and the returned pointer shares the input's lifetime.
+        unsafe { UnsafeOcamlPtr::new(record[0].to_bits()) }
+    }
+}
 
 /// This type is for serializing an anyhow error. What you get out will print with
 /// the same information as the original anyhow, but won't look quite as pretty

@@ -11,8 +11,8 @@ use names::FileSummary;
 pub use oxidized::decl_parser_options::DeclParserOptions;
 use oxidized::direct_decl_parser::ParsedFileWithHashes;
 use pos::RelativePath;
-use ty::decl::shallow;
 use ty::decl::shallow::NamedDecl;
+use ty::decl::shallow::NamedDeclWithHash;
 use ty::reason::Reason;
 
 #[derive(Debug, Clone)]
@@ -34,7 +34,7 @@ impl<R: Reason> DeclParser<R> {
         }
     }
 
-    pub fn parse(&self, path: RelativePath) -> anyhow::Result<Vec<shallow::NamedDecl<R>>> {
+    pub fn parse(&self, path: RelativePath) -> anyhow::Result<Vec<NamedDeclWithHash<R>>> {
         let text = self.file_provider.get(path)?;
         self.parse_with_text(path, &text)
     }
@@ -43,24 +43,26 @@ impl<R: Reason> DeclParser<R> {
         &self,
         path: RelativePath,
         text: &[u8],
-    ) -> anyhow::Result<Vec<shallow::NamedDecl<R>>> {
+    ) -> anyhow::Result<Vec<NamedDeclWithHash<R>>> {
         let hashed_file = self.parse_impl(path, text);
-        Ok(hashed_file
-            .into_iter()
-            .map(|(name, decl, _)| NamedDecl::from((name, decl)))
-            .collect())
+        let with_hash = |(name, decl, hash)| NamedDeclWithHash {
+            decl: NamedDecl::from((name, decl)),
+            hash,
+        };
+        Ok(hashed_file.into_iter().map(with_hash).collect())
     }
     pub fn parse_and_summarize(
         &self,
         path: RelativePath,
-    ) -> anyhow::Result<(Vec<shallow::NamedDecl<R>>, FileSummary)> {
+    ) -> anyhow::Result<(Vec<NamedDeclWithHash<R>>, FileSummary)> {
         let text = self.file_provider.get(path)?;
         let hashed_file = self.parse_impl(path, &text);
         let summary = names::FileSummary::new(&hashed_file);
-        let decls = hashed_file
-            .into_iter()
-            .map(|(name, decl, _)| NamedDecl::from((name, decl)))
-            .collect();
+        let with_hash = |(name, decl, hash)| NamedDeclWithHash {
+            decl: NamedDecl::from((name, decl)),
+            hash,
+        };
+        let decls = hashed_file.into_iter().map(with_hash).collect();
         Ok((decls, summary))
     }
 

@@ -22,6 +22,8 @@ deps_rust = { path = "../../deps/cargo/deps_rust" }
 file_info = { path = "../../deps/rust/file_info" }
 file_provider = { path = "../../hackrs/file_provider/cargo/file_provider" }
 folded_decl_provider = { path = "../../hackrs/folded_decl_provider/cargo/folded_decl_provider" }
+hh24_types = { path = "../../utils/hh24_types" }
+hh_hash = { path = "../../utils/hh_hash" }
 naming_provider = { path = "../../hackrs/naming_provider/cargo/naming_provider" }
 naming_table = { package = "naming_table_rust", path = "../../naming/cargo/naming_table_rust" }
 ocaml_runtime = { path = "../../utils/ocaml_runtime" }

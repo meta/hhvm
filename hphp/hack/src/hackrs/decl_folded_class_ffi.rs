@@ -109,8 +109,8 @@ ocaml_ffi! {
             let decls = decl_parser
                 .parse(filename)
                 .map_err(|e| format!("Failed to parse {:?}: {:?}", filename, e))?;
-            for decl in decls.clone().into_iter() {
-                match decl {
+            for hashed_decl in decls.clone().into_iter() {
+                match hashed_decl.decl {
                     shallow::NamedDecl::Class(_, decl)   => verify_to_ocamlrep(decl),
                     shallow::NamedDecl::Fun(_, decl)     => verify_to_ocamlrep(decl),
                     shallow::NamedDecl::Typedef(_, decl) => verify_to_ocamlrep(decl),
@@ -120,6 +120,7 @@ ocaml_ffi! {
             }
             let classes: Vec<TypeName> = decls
                 .into_iter()
+                .map(|hashed_decl| hashed_decl.decl)
                 .filter_map(|decl: ty::decl::shallow::NamedDecl<BReason>| match decl {
                     shallow::NamedDecl::Class(name, _) => Some(name),
                     _ => None,

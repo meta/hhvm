@@ -9,6 +9,12 @@
 open Hh_prelude
 open Shallow_decl_defs
 
+let discard_hashes
+    (decls : 'a Rust_provider_backend.decl_with_hash option S_map.t) :
+    'a option S_map.t =
+  let get_decl { Rust_provider_backend.decl; hash = _ } = decl in
+  S_map.map (Option.map ~f:get_decl) decls
+
 let fetch_remote_old_decl_flag (ctx : Provider_context.t) =
   Typechecker_options.fetch_remote_old_decls (Provider_context.get_tcopt ctx)
 
@@ -61,6 +67,7 @@ let get_old_classes_batch
         be
         File_info.{ empty_names with n_classes = names }
     in
+    let old_classes = discard_hashes old_classes in
     fetch_missing_old_classes_remotely ctx ~during_init old_classes
   | Provider_backend.Shared_memory ->
     let old_classes = Shallow_classes_heap.Classes.get_old_batch names in
@@ -199,7 +206,10 @@ let get_old_non_classes_batch
       let (_classes, old_funs, old_types, old_consts, old_modules) =
         Rust_provider_backend.Decl.get_old_defs be non_class_defs
       in
-      (old_funs, old_types, old_consts, old_modules)
+      ( discard_hashes old_funs,
+        discard_hashes old_types,
+        discard_hashes old_consts,
+        discard_hashes old_modules )
     | _ ->
       ( Decl_heap.Funs.get_old_batch funs,
         Decl_heap.Typedefs.get_old_batch types,

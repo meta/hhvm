@@ -8,6 +8,11 @@
 
 type t
 
+type 'a decl_with_hash = {
+  decl: 'a;
+  hash: File_info.Decl_hash_short.t;
+}
+
 let set _ : unit = failwith "unimplemented"
 
 let push_local_changes _ : unit = failwith "unimplemented"

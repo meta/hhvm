@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use datastore::Store;
+use hh24_types::DeclHashShort;
+use hh24_types::DeclWithHash;
 use pos::ConstName;
 use pos::FunName;
 use pos::MethodName;
@@ -20,6 +22,7 @@ use ty::decl::Ty;
 use ty::decl::TypedefDecl;
 use ty::decl::shallow::ModuleDecl;
 use ty::decl::shallow::NamedDecl;
+use ty::decl::shallow::NamedDeclWithHash;
 use ty::reason::Reason;
 
 /// A datastore for shallow declarations (i.e., the information we get from
@@ -33,11 +36,11 @@ use ty::reason::Reason;
 /// the entire `ShallowClass` containing that method declaration.
 #[derive(Debug)]
 pub struct ShallowDeclStore<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
-    typedefs: Arc<dyn Store<TypeName, Arc<TypedefDecl<R>>>>,
-    funs: Arc<dyn Store<FunName, Arc<FunDecl<R>>>>,
-    consts: Arc<dyn Store<ConstName, Arc<ConstDecl<R>>>>,
-    modules: Arc<dyn Store<ModuleName, Arc<ModuleDecl<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
+    typedefs: Arc<dyn Store<TypeName, DeclWithHash<Arc<TypedefDecl<R>>>>>,
+    funs: Arc<dyn Store<FunName, DeclWithHash<Arc<FunDecl<R>>>>>,
+    consts: Arc<dyn Store<ConstName, DeclWithHash<Arc<ConstDecl<R>>>>>,
+    modules: Arc<dyn Store<ModuleName, DeclWithHash<Arc<ModuleDecl<R>>>>>,
 
     // The below tables are intended to be index tables for information stored
     // in the `classes` table (the underlying data is shared via the `Hc` in
@@ -52,11 +55,11 @@ pub struct ShallowDeclStore<R: Reason> {
 
 impl<R: Reason> ShallowDeclStore<R> {
     pub fn new(
-        classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
-        typedefs: Arc<dyn Store<TypeName, Arc<TypedefDecl<R>>>>,
-        funs: Arc<dyn Store<FunName, Arc<FunDecl<R>>>>,
-        consts: Arc<dyn Store<ConstName, Arc<ConstDecl<R>>>>,
-        modules: Arc<dyn Store<ModuleName, Arc<ModuleDecl<R>>>>,
+        classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
+        typedefs: Arc<dyn Store<TypeName, DeclWithHash<Arc<TypedefDecl<R>>>>>,
+        funs: Arc<dyn Store<FunName, DeclWithHash<Arc<FunDecl<R>>>>>,
+        consts: Arc<dyn Store<ConstName, DeclWithHash<Arc<ConstDecl<R>>>>>,
+        modules: Arc<dyn Store<ModuleName, DeclWithHash<Arc<ModuleDecl<R>>>>>,
         properties: Arc<dyn Store<(TypeName, PropName), Ty<R>>>,
         static_properties: Arc<dyn Store<(TypeName, PropName), Ty<R>>>,
         methods: Arc<dyn Store<(TypeName, MethodName), Ty<R>>>,
@@ -84,11 +87,11 @@ impl<R: Reason> ShallowDeclStore<R> {
     /// serialized format), so that looking up individual members doesn't
     /// involve deserializing an entire `ShallowClass`.
     pub fn with_no_member_stores(
-        classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
-        typedefs: Arc<dyn Store<TypeName, Arc<TypedefDecl<R>>>>,
-        funs: Arc<dyn Store<FunName, Arc<FunDecl<R>>>>,
-        consts: Arc<dyn Store<ConstName, Arc<ConstDecl<R>>>>,
-        modules: Arc<dyn Store<ModuleName, Arc<ModuleDecl<R>>>>,
+        classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
+        typedefs: Arc<dyn Store<TypeName, DeclWithHash<Arc<TypedefDecl<R>>>>>,
+        funs: Arc<dyn Store<FunName, DeclWithHash<Arc<FunDecl<R>>>>>,
+        consts: Arc<dyn Store<ConstName, DeclWithHash<Arc<ConstDecl<R>>>>>,
+        modules: Arc<dyn Store<ModuleName, DeclWithHash<Arc<ModuleDecl<R>>>>>,
     ) -> Self {
         Self {
             properties: Arc::new(PropFinder {
@@ -115,37 +118,62 @@ impl<R: Reason> ShallowDeclStore<R> {
         }
     }
 
-    pub fn add_decls(&self, decls: impl IntoIterator<Item = NamedDecl<R>>) -> Result<()> {
-        for decl in decls.into_iter() {
+    pub fn add_decls(&self, decls: impl IntoIterator<Item = NamedDeclWithHash<R>>) -> Result<()> {
+        for NamedDeclWithHash { decl, hash } in decls.into_iter() {
+            let hash = DeclHashShort::from(hash);
             match decl {
-                NamedDecl::Class(name, decl) => self.add_class(name, Arc::new(decl))?,
-                NamedDecl::Fun(name, decl) => self.funs.insert(name, Arc::new(decl))?,
-                NamedDecl::Typedef(name, decl) => self.typedefs.insert(name, Arc::new(decl))?,
-                NamedDecl::Const(name, decl) => self.consts.insert(name, Arc::new(decl))?,
-                NamedDecl::Module(name, decl) => self.modules.insert(name, Arc::new(decl))?,
+                NamedDecl::Class(name, decl) => self.add_class(name, Arc::new(decl), hash)?,
+                NamedDecl::Fun(name, decl) => self.funs.insert(
+                    name,
+                    DeclWithHash {
+                        decl: Arc::new(decl),
+                        hash,
+                    },
+                )?,
+                NamedDecl::Typedef(name, decl) => self.typedefs.insert(
+                    name,
+                    DeclWithHash {
+                        decl: Arc::new(decl),
+                        hash,
+                    },
+                )?,
+                NamedDecl::Const(name, decl) => self.consts.insert(
+                    name,
+                    DeclWithHash {
+                        decl: Arc::new(decl),
+                        hash,
+                    },
+                )?,
+                NamedDecl::Module(name, decl) => self.modules.insert(
+                    name,
+                    DeclWithHash {
+                        decl: Arc::new(decl),
+                        hash,
+                    },
+                )?,
             }
         }
         Ok(())
     }
 
     pub fn get_fun(&self, name: FunName) -> Result<Option<Arc<FunDecl<R>>>> {
-        self.funs.get(name)
+        Ok(self.funs.get(name)?.map(DeclWithHash::into_decl))
     }
 
     pub fn get_const(&self, name: ConstName) -> Result<Option<Arc<ConstDecl<R>>>> {
-        self.consts.get(name)
+        Ok(self.consts.get(name)?.map(DeclWithHash::into_decl))
     }
 
     pub fn get_module(&self, name: ModuleName) -> Result<Option<Arc<ModuleDecl<R>>>> {
-        self.modules.get(name)
+        Ok(self.modules.get(name)?.map(DeclWithHash::into_decl))
     }
 
     pub fn get_class(&self, name: TypeName) -> Result<Option<Arc<ShallowClass<R>>>> {
-        self.classes.get(name)
+        Ok(self.classes.get(name)?.map(DeclWithHash::into_decl))
     }
 
     pub fn get_typedef(&self, name: TypeName) -> Result<Option<Arc<TypedefDecl<R>>>> {
-        self.typedefs.get(name)
+        Ok(self.typedefs.get(name)?.map(DeclWithHash::into_decl))
     }
 
     pub fn get_property_type(
@@ -184,7 +212,12 @@ impl<R: Reason> ShallowDeclStore<R> {
         self.constructors.get(class_name)
     }
 
-    fn add_class(&self, name: TypeName, cls: Arc<ShallowClass<R>>) -> Result<()> {
+    fn add_class(
+        &self,
+        name: TypeName,
+        cls: Arc<ShallowClass<R>>,
+        hash: DeclHashShort,
+    ) -> Result<()> {
         let cid = cls.name.id();
         for prop in cls.props.iter().rev() {
             self.properties
@@ -205,7 +238,8 @@ impl<R: Reason> ShallowDeclStore<R> {
         if let Some(constructor) = &cls.constructor {
             self.constructors.insert(cid, constructor.ty.clone())?
         }
-        self.classes.insert(name, cls)?;
+        self.classes
+            .insert(name, DeclWithHash { decl: cls, hash })?;
         Ok(())
     }
 }
@@ -213,20 +247,24 @@ impl<R: Reason> ShallowDeclStore<R> {
 /// Looks up props from the `classes` Store instead of storing them separately.
 #[derive(Debug)]
 struct PropFinder<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
 }
 
 impl<R: Reason> Store<(TypeName, PropName), Ty<R>> for PropFinder<R> {
     fn get(&self, (class_name, property_name): (TypeName, PropName)) -> Result<Option<Ty<R>>> {
-        Ok(self.classes.get(class_name)?.and_then(|cls| {
-            cls.props.iter().rev().find_map(|prop| {
-                if prop.name.id() == property_name {
-                    Some(prop.ty.clone())
-                } else {
-                    None
-                }
-            })
-        }))
+        Ok(self
+            .classes
+            .get(class_name)?
+            .map(DeclWithHash::into_decl)
+            .and_then(|cls| {
+                cls.props.iter().rev().find_map(|prop| {
+                    if prop.name.id() == property_name {
+                        Some(prop.ty.clone())
+                    } else {
+                        None
+                    }
+                })
+            }))
     }
     fn insert(&self, _: (TypeName, PropName), _: Ty<R>) -> Result<()> {
         Ok(())
@@ -239,20 +277,24 @@ impl<R: Reason> Store<(TypeName, PropName), Ty<R>> for PropFinder<R> {
 /// Looks up props from the `classes` Store instead of storing them separately.
 #[derive(Debug)]
 struct StaticPropFinder<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
 }
 
 impl<R: Reason> Store<(TypeName, PropName), Ty<R>> for StaticPropFinder<R> {
     fn get(&self, (class_name, property_name): (TypeName, PropName)) -> Result<Option<Ty<R>>> {
-        Ok(self.classes.get(class_name)?.and_then(|cls| {
-            cls.static_props.iter().rev().find_map(|prop| {
-                if prop.name.id() == property_name {
-                    Some(prop.ty.clone())
-                } else {
-                    None
-                }
-            })
-        }))
+        Ok(self
+            .classes
+            .get(class_name)?
+            .map(DeclWithHash::into_decl)
+            .and_then(|cls| {
+                cls.static_props.iter().rev().find_map(|prop| {
+                    if prop.name.id() == property_name {
+                        Some(prop.ty.clone())
+                    } else {
+                        None
+                    }
+                })
+            }))
     }
     fn insert(&self, _: (TypeName, PropName), _: Ty<R>) -> Result<()> {
         Ok(())
@@ -265,20 +307,24 @@ impl<R: Reason> Store<(TypeName, PropName), Ty<R>> for StaticPropFinder<R> {
 /// Looks up methods from the `classes` Store instead of storing them separately.
 #[derive(Debug)]
 struct MethodFinder<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
 }
 
 impl<R: Reason> Store<(TypeName, MethodName), Ty<R>> for MethodFinder<R> {
     fn get(&self, (class_name, method_name): (TypeName, MethodName)) -> Result<Option<Ty<R>>> {
-        Ok(self.classes.get(class_name)?.and_then(|cls| {
-            cls.methods.iter().rev().find_map(|meth| {
-                if meth.name.id() == method_name {
-                    Some(meth.ty.clone())
-                } else {
-                    None
-                }
-            })
-        }))
+        Ok(self
+            .classes
+            .get(class_name)?
+            .map(DeclWithHash::into_decl)
+            .and_then(|cls| {
+                cls.methods.iter().rev().find_map(|meth| {
+                    if meth.name.id() == method_name {
+                        Some(meth.ty.clone())
+                    } else {
+                        None
+                    }
+                })
+            }))
     }
     fn insert(&self, _: (TypeName, MethodName), _: Ty<R>) -> Result<()> {
         Ok(())
@@ -291,20 +337,24 @@ impl<R: Reason> Store<(TypeName, MethodName), Ty<R>> for MethodFinder<R> {
 /// Looks up methods from the `classes` Store instead of storing them separately.
 #[derive(Debug)]
 struct StaticMethodFinder<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
 }
 
 impl<R: Reason> Store<(TypeName, MethodName), Ty<R>> for StaticMethodFinder<R> {
     fn get(&self, (class_name, method_name): (TypeName, MethodName)) -> Result<Option<Ty<R>>> {
-        Ok(self.classes.get(class_name)?.and_then(|cls| {
-            cls.static_methods.iter().rev().find_map(|meth| {
-                if meth.name.id() == method_name {
-                    Some(meth.ty.clone())
-                } else {
-                    None
-                }
-            })
-        }))
+        Ok(self
+            .classes
+            .get(class_name)?
+            .map(DeclWithHash::into_decl)
+            .and_then(|cls| {
+                cls.static_methods.iter().rev().find_map(|meth| {
+                    if meth.name.id() == method_name {
+                        Some(meth.ty.clone())
+                    } else {
+                        None
+                    }
+                })
+            }))
     }
     fn insert(&self, _: (TypeName, MethodName), _: Ty<R>) -> Result<()> {
         Ok(())
@@ -317,7 +367,7 @@ impl<R: Reason> Store<(TypeName, MethodName), Ty<R>> for StaticMethodFinder<R> {
 /// Looks up constructors from the `classes` Store instead of storing them separately.
 #[derive(Debug)]
 struct ConstructorFinder<R: Reason> {
-    classes: Arc<dyn Store<TypeName, Arc<ShallowClass<R>>>>,
+    classes: Arc<dyn Store<TypeName, DeclWithHash<Arc<ShallowClass<R>>>>>,
 }
 
 impl<R: Reason> Store<TypeName, Ty<R>> for ConstructorFinder<R> {
@@ -325,6 +375,7 @@ impl<R: Reason> Store<TypeName, Ty<R>> for ConstructorFinder<R> {
         Ok(self
             .classes
             .get(class_name)?
+            .map(DeclWithHash::into_decl)
             .and_then(|cls| cls.constructor.as_ref().map(|meth| meth.ty.clone())))
     }
     fn insert(&self, _: TypeName, _: Ty<R>) -> Result<()> {

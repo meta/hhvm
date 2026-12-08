@@ -14,6 +14,7 @@ path = "../../shallow_decl_provider.rs"
 anyhow = "1.0.104"
 datastore = { path = "../../../datastore" }
 decl_parser = { path = "../../../decl_parser/cargo/decl_parser" }
+hh24_types = { path = "../../../../utils/hh24_types" }
 itertools = "0.15.0"
 naming_provider = { path = "../../../naming_provider/cargo/naming_provider" }
 oxidized = { path = "../../../../oxidized" }

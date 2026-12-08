@@ -17,6 +17,7 @@ bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 deps_rust = { path = "../../../deps/cargo/deps_rust" }
 file_info = { path = "../../../deps/rust/file_info" }
 file_provider = { path = "../../../hackrs/file_provider/cargo/file_provider" }
+hh24_types = { path = "../../../utils/hh24_types" }
 naming_provider = { path = "../../../hackrs/naming_provider/cargo/naming_provider" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 ocamlrep_ocamlpool = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

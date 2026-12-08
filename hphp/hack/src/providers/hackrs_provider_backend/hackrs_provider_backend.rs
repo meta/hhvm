@@ -19,6 +19,8 @@ use file_provider::DiskProvider;
 use file_provider::FileProvider;
 use folded_decl_provider::FoldedDeclProvider;
 use folded_decl_provider::LazyFoldedDeclProvider;
+use hh24_types::DeclHash;
+use hh24_types::DeclWithHash;
 use naming_provider::NamingProvider;
 use naming_table::NamingTable;
 use ocamlrep::FromOcamlRep;
@@ -38,6 +40,7 @@ use shm_store::OcamlShmStore;
 use ty::decl;
 use ty::decl::folded::FoldedClass;
 use ty::decl::shallow::NamedDecl;
+use ty::decl::shallow::NamedDeclWithHash;
 use ty::reason::BReason as BR;
 
 pub struct HhServerProviderBackend {
@@ -170,18 +173,29 @@ impl HhServerProviderBackend {
         text: &[u8],
     ) -> Result<oxidized::direct_decl_parser::ParsedFileWithHashes> {
         let hashed_file = self.decl_parser.parse_impl(path, text);
-        self.lazy_shallow_decl_provider.dedup_and_add_decls(
-            path,
-            (hashed_file.iter())
-                .map(|(name, decl, _)| NamedDecl::from((name.clone(), decl.clone()))),
-        )?;
+        let with_hash =
+            |(name, decl, hash): &(String, oxidized::shallow_decl_defs::Decl, DeclHash)| {
+                NamedDeclWithHash {
+                    decl: NamedDecl::from((name.clone(), decl.clone())),
+                    hash: *hash,
+                }
+            };
+        self.lazy_shallow_decl_provider
+            .dedup_and_add_decls(path, hashed_file.iter().map(with_hash))?;
         Ok(hashed_file)
     }
     /// Directly add the given decls to the shallow decl store (without removing
     /// php_stdlib decls, deduping, or removing naming conflict losers).
     fn add_decls(&self, decls: Vec<(String, oxidized::shallow_decl_defs::Decl)>) -> Result<()> {
+        let with_hash = |(name, decl): (String, oxidized::shallow_decl_defs::Decl)| {
+            let hash = DeclHash::from_u64(hh_hash::hash(&decl));
+            NamedDeclWithHash {
+                decl: NamedDecl::from((name, decl)),
+                hash,
+            }
+        };
         self.shallow_decl_store
-            .add_decls(decls.into_iter().map(Into::into))
+            .add_decls(decls.into_iter().map(with_hash))
     }
 }
 
@@ -427,11 +441,11 @@ impl rust_provider_backend_ffi::ProviderBackendFfi for HhServerProviderBackend {
         &self,
         names: &Names,
     ) -> (
-        BTreeMap<pos::TypeName, Option<Arc<decl::ShallowClass<BR>>>>,
-        BTreeMap<pos::FunName, Option<Arc<decl::FunDecl<BR>>>>,
-        BTreeMap<pos::TypeName, Option<Arc<decl::TypedefDecl<BR>>>>,
-        BTreeMap<pos::ConstName, Option<Arc<decl::ConstDecl<BR>>>>,
-        BTreeMap<pos::ModuleName, Option<Arc<decl::ModuleDecl<BR>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::ShallowClass<BR>>>>>,
+        BTreeMap<pos::FunName, Option<DeclWithHash<Arc<decl::FunDecl<BR>>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::TypedefDecl<BR>>>>>,
+        BTreeMap<pos::ConstName, Option<DeclWithHash<Arc<decl::ConstDecl<BR>>>>>,
+        BTreeMap<pos::ModuleName, Option<DeclWithHash<Arc<decl::ModuleDecl<BR>>>>>,
     ) {
         self.shallow_decl_changes_store.get_old_defs(names).unwrap()
     }
@@ -522,23 +536,38 @@ impl HhServerProviderBackend {
     /// triggered after this method returns.
     pub unsafe fn get_ocaml_shallow_class(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
         if self.shallow_decl_changes_store.classes.has_local_changes() { None }
-        else { self.shallow_decl_changes_store.classes_shm.get_ocaml_by_byte_string(name) }
+        else {
+            self.shallow_decl_changes_store.classes_shm.get_ocaml_by_byte_string(name)
+                .map(|value| DeclWithHash::<Arc<decl::ShallowClass<BR>>>::project_ocaml_decl(value))
+        }
     }}
     pub unsafe fn get_ocaml_typedef(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
         if self.shallow_decl_changes_store.typedefs.has_local_changes() { None }
-        else { self.shallow_decl_changes_store.typedefs_shm.get_ocaml_by_byte_string(name) }
+        else {
+            self.shallow_decl_changes_store.typedefs_shm.get_ocaml_by_byte_string(name)
+                .map(|value| DeclWithHash::<Arc<decl::TypedefDecl<BR>>>::project_ocaml_decl(value))
+        }
     }}
     pub unsafe fn get_ocaml_fun(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
         if self.shallow_decl_changes_store.funs.has_local_changes() { None }
-        else { self.shallow_decl_changes_store.funs_shm.get_ocaml_by_byte_string(name) }
+        else {
+            self.shallow_decl_changes_store.funs_shm.get_ocaml_by_byte_string(name)
+                .map(|value| DeclWithHash::<Arc<decl::FunDecl<BR>>>::project_ocaml_decl(value))
+        }
     }}
     pub unsafe fn get_ocaml_const(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
         if self.shallow_decl_changes_store.consts.has_local_changes() { None }
-        else { self.shallow_decl_changes_store.consts_shm.get_ocaml_by_byte_string(name) }
+        else {
+            self.shallow_decl_changes_store.consts_shm.get_ocaml_by_byte_string(name)
+                .map(|value| DeclWithHash::<Arc<decl::ConstDecl<BR>>>::project_ocaml_decl(value))
+        }
     }}
     pub unsafe fn get_ocaml_module(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
         if self.shallow_decl_changes_store.modules.has_local_changes() { None }
-        else { self.shallow_decl_changes_store.modules_shm.get_ocaml_by_byte_string(name) }
+        else {
+            self.shallow_decl_changes_store.modules_shm.get_ocaml_by_byte_string(name)
+                .map(|value| DeclWithHash::<Arc<decl::ModuleDecl<BR>>>::project_ocaml_decl(value))
+        }
     }}
 
     pub unsafe fn get_ocaml_folded_class(&self, name: &[u8]) -> Option<UnsafeOcamlPtr> { unsafe {
@@ -570,16 +599,16 @@ impl HhServerProviderBackend {
 
 #[rustfmt::skip]
 struct ShallowStoreWithChanges {
-    classes:      Arc<ChangesStore <TypeName, Arc<decl::ShallowClass<BR>>>>,
-    classes_shm:  Arc<OcamlShmStore<TypeName, Arc<decl::ShallowClass<BR>>>>,
-    typedefs:     Arc<ChangesStore <TypeName, Arc<decl::TypedefDecl<BR>>>>,
-    typedefs_shm: Arc<OcamlShmStore<TypeName, Arc<decl::TypedefDecl<BR>>>>,
-    funs:         Arc<ChangesStore <pos::FunName, Arc<decl::FunDecl<BR>>>>,
-    funs_shm:     Arc<OcamlShmStore<pos::FunName, Arc<decl::FunDecl<BR>>>>,
-    consts:       Arc<ChangesStore <pos::ConstName, Arc<decl::ConstDecl<BR>>>>,
-    consts_shm:   Arc<OcamlShmStore<pos::ConstName, Arc<decl::ConstDecl<BR>>>>,
-    modules:      Arc<ChangesStore <pos::ModuleName, Arc<decl::ModuleDecl<BR>>>>,
-    modules_shm:  Arc<OcamlShmStore<pos::ModuleName, Arc<decl::ModuleDecl<BR>>>>,
+    classes:      Arc<ChangesStore <TypeName, DeclWithHash<Arc<decl::ShallowClass<BR>>>>>,
+    classes_shm:  Arc<OcamlShmStore<TypeName, DeclWithHash<Arc<decl::ShallowClass<BR>>>>>,
+    typedefs:     Arc<ChangesStore <TypeName, DeclWithHash<Arc<decl::TypedefDecl<BR>>>>>,
+    typedefs_shm: Arc<OcamlShmStore<TypeName, DeclWithHash<Arc<decl::TypedefDecl<BR>>>>>,
+    funs:         Arc<ChangesStore <pos::FunName, DeclWithHash<Arc<decl::FunDecl<BR>>>>>,
+    funs_shm:     Arc<OcamlShmStore<pos::FunName, DeclWithHash<Arc<decl::FunDecl<BR>>>>>,
+    consts:       Arc<ChangesStore <pos::ConstName, DeclWithHash<Arc<decl::ConstDecl<BR>>>>>,
+    consts_shm:   Arc<OcamlShmStore<pos::ConstName, DeclWithHash<Arc<decl::ConstDecl<BR>>>>>,
+    modules:      Arc<ChangesStore <pos::ModuleName, DeclWithHash<Arc<decl::ModuleDecl<BR>>>>>,
+    modules_shm:  Arc<OcamlShmStore<pos::ModuleName, DeclWithHash<Arc<decl::ModuleDecl<BR>>>>>,
     store_view: Arc<ShallowDeclStore<BR>>,
 }
 
@@ -734,11 +763,11 @@ impl ShallowStoreWithChanges {
         &self,
         names: &Names,
     ) -> Result<(
-        BTreeMap<pos::TypeName, Option<Arc<decl::ShallowClass<BR>>>>,
-        BTreeMap<pos::FunName, Option<Arc<decl::FunDecl<BR>>>>,
-        BTreeMap<pos::TypeName, Option<Arc<decl::TypedefDecl<BR>>>>,
-        BTreeMap<pos::ConstName, Option<Arc<decl::ConstDecl<BR>>>>,
-        BTreeMap<pos::ModuleName, Option<Arc<decl::ModuleDecl<BR>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::ShallowClass<BR>>>>>,
+        BTreeMap<pos::FunName, Option<DeclWithHash<Arc<decl::FunDecl<BR>>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::TypedefDecl<BR>>>>>,
+        BTreeMap<pos::ConstName, Option<DeclWithHash<Arc<decl::ConstDecl<BR>>>>>,
+        BTreeMap<pos::ModuleName, Option<DeclWithHash<Arc<decl::ModuleDecl<BR>>>>>,
     )> {
         Ok((
             self.get_old(&*self.classes,  &mut names.classes.iter().map(Into::into))?,

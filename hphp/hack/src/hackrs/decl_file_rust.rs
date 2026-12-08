@@ -117,8 +117,8 @@ fn decl_files<R: Reason>(opts: &CliOptions) {
     let mut saw_err = false;
 
     for path in filenames {
-        for decl in decl_parser.parse(path).unwrap() {
-            match decl {
+        for hashed_decl in decl_parser.parse(path).unwrap() {
+            match hashed_decl.decl {
                 shallow::NamedDecl::Class(name, decl) => {
                     if opts.shallow {
                         println!("{:#?}", decl);

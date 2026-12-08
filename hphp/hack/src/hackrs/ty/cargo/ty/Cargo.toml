@@ -14,6 +14,7 @@ path = "../../ty.rs"
 eq_modulo_pos = { path = "../../../../utils/eq_modulo_pos" }
 hash = { path = "../../../../utils/hash" }
 hcons = { path = "../../../../hcons" }
+hh24_types = { path = "../../../../utils/hh24_types" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 oxidized = { path = "../../../../oxidized" }
 pos = { path = "../../../pos/cargo/pos" }

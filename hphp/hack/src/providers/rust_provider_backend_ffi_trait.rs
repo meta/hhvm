@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+use hh24_types::DeclWithHash;
 use ocamlrep::ToOcamlRep;
 use ocamlrep::ptr::UnsafeOcamlPtr;
 use oxidized::naming_types;
@@ -168,11 +169,11 @@ pub trait ProviderBackendFfi {
         &self,
         _names: &file_info::Names,
     ) -> (
-        BTreeMap<pos::TypeName, Option<Arc<decl::ShallowClass<BReason>>>>,
-        BTreeMap<pos::FunName, Option<Arc<decl::FunDecl<BReason>>>>,
-        BTreeMap<pos::TypeName, Option<Arc<decl::TypedefDecl<BReason>>>>,
-        BTreeMap<pos::ConstName, Option<Arc<decl::ConstDecl<BReason>>>>,
-        BTreeMap<pos::ModuleName, Option<Arc<decl::ModuleDecl<BReason>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::ShallowClass<BReason>>>>>,
+        BTreeMap<pos::FunName, Option<DeclWithHash<Arc<decl::FunDecl<BReason>>>>>,
+        BTreeMap<pos::TypeName, Option<DeclWithHash<Arc<decl::TypedefDecl<BReason>>>>>,
+        BTreeMap<pos::ConstName, Option<DeclWithHash<Arc<decl::ConstDecl<BReason>>>>>,
+        BTreeMap<pos::ModuleName, Option<DeclWithHash<Arc<decl::ModuleDecl<BReason>>>>>,
     ) {
         unimplemented!("ProviderBackendFfi::get_old_defs: {UNIMPLEMENTED_MESSAGE}")
     }

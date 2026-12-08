@@ -103,6 +103,14 @@ module Decl_hash : sig
   val to_int64 : t -> Int64.t
 end
 
+module Decl_hash_short : sig
+  (** The upper 62 bits of [Decl_hash.t], represented as a nonnegative OCaml
+      integer. Matches Rust's [hh24_types::DeclHashShort]. *)
+  type t [@@deriving eq, show]
+
+  val of_decl_hash : Decl_hash.t -> t
+end
+
 type id = {
   pos: pos;
   name: string;

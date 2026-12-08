@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use eq_modulo_pos::EqModuloPos;
+use hh24_types::DeclHash;
 use ocamlrep::FromOcamlRep;
 use ocamlrep::ToOcamlRep;
 pub use oxidized::ast_defs::Visibility;
@@ -218,6 +219,13 @@ pub enum NamedDecl<R: Reason> {
     Typedef(TypeName, TypedefDecl<R>),
     Const(ConstName, ConstDecl<R>),
     Module(ModuleName, ModuleDecl<R>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "R: Reason")]
+pub struct NamedDeclWithHash<R: Reason> {
+    pub decl: NamedDecl<R>,
+    pub hash: DeclHash,
 }
 
 walkable!(NamedDecl<R> as visit_named_decl => {

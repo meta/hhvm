@@ -92,11 +92,11 @@ fn when_file_missing_error(fb: FacebookInit) -> Result<()> {
     );
 
     // check we can decl parse 'd.php'
-    for decl in ctx
+    for hashed_decl in ctx
         .decl_parser
         .parse(RelativePath::new(Prefix::Root, "d.php"))?
     {
-        match decl {
+        match hashed_decl.decl {
             shallow::NamedDecl::Class(cls, _) => {
                 assert_eq!(cls, d);
             }
