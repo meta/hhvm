@@ -208,8 +208,8 @@ class LspCommandProcessor:
                 entry.received is None
                 # pyrefly: ignore [missing-attribute]
                 or entry.received.get("error") is None
-                or entry.received[
-                    "error"
+                or entry.received[  # pyrefly: ignore [bad-index, missing-attribute]
+                    "error"  # pyrefly: ignore [bad-index]
                 ].get(  # pyrefly: ignore [bad-index, missing-attribute]
                     "message"
                 )  # pyrefly: ignore [bad-index, missing-attribute]
