@@ -274,6 +274,7 @@ std::optional<json_ref> cfg_compute_root_files(bool* enforcing) {
       {typed_string_to_json(".watchmanconfig"),
        typed_string_to_json(".hg"),
        typed_string_to_json(".git"),
+       typed_string_to_json(".jj"),
        typed_string_to_json(".svn")});
 }
 

@@ -80,13 +80,16 @@ class TestWatchProject(WatchmanTestCase.WatchmanTestCase):
         expect = [
             ("a/b/c/.git", "a/b/c", None, True),
             ("a/b/.hg", "a/b", "c", True),
+            ("a/b/.jj", "a/b", "c", True),
             ("a/.foo", "a", "b/c", True),
             (".bar", None, "a/b/c", True),
             ("a/.bar", "a", "b/c", True),
             (".svn", "a/b/c", None, True),
             ("a/baz", "a/b/c", None, True),
         ]
-        self.runProjectTests({"root_files": [".git", ".hg", ".foo", ".bar"]}, expect)
+        self.runProjectTests(
+            {"root_files": [".git", ".hg", ".jj", ".foo", ".bar"]}, expect
+        )
 
     def test_watchProjectWatchmanConfig(self) -> None:
         expect = [

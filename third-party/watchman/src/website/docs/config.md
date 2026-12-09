@@ -91,6 +91,7 @@ configuration, watchman will use a default value consisting of:
 
 - `.git`
 - `.hg`
+- `.jj`
 - `.svn`
 - `.watchmanconfig`
 
