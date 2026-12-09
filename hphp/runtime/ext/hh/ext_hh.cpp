@@ -1555,6 +1555,12 @@ bool HHVM_FUNCTION(implicit_package_family_exists, StringArg family) {
 
   auto const activeDeployment = packageInfo.getActiveDeployment();
   if (!activeDeployment) return true;
+  // The family's implicit deployment deploys the family or selected members.
+  // No explicit deployment may take a family's name, so the active deployment
+  // is the family's template exactly when it names the family.
+  if (activeDeployment == packageInfo.findImplicitDeployment(familyName)) {
+    return true;
+  }
   if (activeDeployment->getDeployKind(familyName) == DeployKind::Hard) {
     return true;
   }

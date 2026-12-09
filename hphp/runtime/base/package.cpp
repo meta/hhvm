@@ -48,12 +48,14 @@ folly::SharedMutex s_patternCacheLock;
 
 PackageInfo::PackageInfo(const PackageMap& packages,
                          const DeploymentMap& deployments,
+                         const ImplicitDeploymentMap& implicitDeployments,
                          const ImplicitPackageFamilyMap& implicitPackageFamilies,
                          std::vector<std::string> loaderPaths,
                          PackageAndImplicitFamilyPathsInLookupOrder
                            packageAndImplicitFamilyPathsInLookupOrder)
   : m_packages(packages)
   , m_deployments(deployments)
+  , m_implicitDeployments(implicitDeployments)
   , m_implicitPackageFamilies(implicitPackageFamilies)
   , m_loaderPaths(std::move(loaderPaths))
   , m_packageAndImplicitFamilyPathsInLookupOrder(
@@ -64,6 +66,7 @@ PackageInfo PackageInfo::fromFile(const std::filesystem::path& path,
                                   bool enableImplicitPackages) {
   PackageMap packages;
   DeploymentMap deployments;
+  ImplicitDeploymentMap implicitDeployments;
   ImplicitPackageFamilyMap implicitPackageFamilies;
   PackageAndImplicitFamilyPathsInLookupOrder
     packageAndImplicitFamilyPathsInLookupOrder;
@@ -110,6 +113,15 @@ PackageInfo PackageInfo::fromFile(const std::filesystem::path& path,
                             convert(d.deployment.soft_packages),
                           });
     }
+    for (auto& d : info.implicit_deployments) {
+      implicitDeployments.emplace(
+        std::string(d.name),
+        Deployment {
+          convert(d.deployment.packages),
+          convert(d.deployment.soft_packages),
+        }
+      );
+    }
     for (auto& f : info.implicit_package_families) {
       implicitPackageFamilies.emplace(
         std::string(f.name),
@@ -147,6 +159,7 @@ PackageInfo PackageInfo::fromFile(const std::filesystem::path& path,
     return PackageInfo(
       packages,
       deployments,
+      implicitDeployments,
       implicitPackageFamilies,
       std::move(loaderPaths),
       std::move(packageAndImplicitFamilyPathsInLookupOrder)
@@ -246,7 +259,11 @@ bool PackageInfo::canReportStrictDynamicReference(
 
   if (!activeDeployment.empty()) {
     auto const deployment = deployments().find(std::string{activeDeployment});
-    if (deployment == deployments().end()) return false;
+    if (deployment == deployments().end()) {
+      // An implicit deployment deploys its family or some of its members, and
+      // implicit packages always use strict isolation.
+      return findImplicitDeployment(activeDeployment) != nullptr;
+    }
     return std::any_of(
              deployment->second.m_packages.begin(),
              deployment->second.m_packages.end(),
@@ -319,10 +336,18 @@ std::string PackageInfo::mangleForCacheKey() const {
   }
   folly::dynamic loaderPaths = folly::dynamic::array();
   for (auto const& loaderPath : m_loaderPaths) loaderPaths.push_back(loaderPath);
+  folly::dynamic implicitDeployments = folly::dynamic::object();
+  for (auto& [name, deployment] : this->implicitDeployments()) {
+    folly::dynamic entry = folly::dynamic::object();
+    entry["packages"] = mangleVecForCacheKey(deployment.m_packages);
+    entry["soft_packages"] = mangleVecForCacheKey(deployment.m_soft_packages);
+    implicitDeployments[name] = entry;
+  }
   auto result = folly::dynamic::array(
     std::move(packagesAndDeployments),
     std::move(families),
-    std::move(loaderPaths)
+    std::move(loaderPaths),
+    std::move(implicitDeployments)
   );
 
   // By default the ordering of keys in dynamic objects is unspecified, and
@@ -340,27 +365,40 @@ static InitFiniNode s_clearRequestActiveDeployment(
 );
 
 const PackageInfo::Deployment* PackageInfo::getActiveDeployment() const {
-  auto const findDeploymentByName = [&](const std::string& name) -> const PackageInfo::Deployment* {
-    auto const it = deployments().find(name);
-    if (it == end(deployments())) return nullptr;
-    return &it->second;
-  };
-
   if (Cfg::Repo::Authoritative || !Cfg::Server::Mode) {
-    return findDeploymentByName(Cfg::Eval::ActiveDeployment);
+    return findDeployment(Cfg::Eval::ActiveDeployment);
   }
   // If unset, set the cached active deployment to null by default.
   if (s_requestActiveDeployment.isNull()) {
     auto const activeDeployment = [&]() -> const PackageInfo::Deployment* {
         // If we're in the CLI server, get the active deployment from cli.hdf
         // Otherwise, read the active deployment from config.hdf
-        return is_cli_server_mode() ? findDeploymentByName(cli_get_active_deployment())
-                                    : findDeploymentByName(Cfg::Eval::ActiveDeployment);
+        return is_cli_server_mode() ? findDeployment(cli_get_active_deployment())
+                                    : findDeployment(Cfg::Eval::ActiveDeployment);
     }();
     s_requestActiveDeployment.emplace(activeDeployment);
   }
   assertx(!s_requestActiveDeployment.isNull());
   return *s_requestActiveDeployment;
+}
+
+// Selected members only affect which files a build includes: strict isolation
+// keeps package_exists from asking about implicit packages, so an implicit
+// deployment answers every query through its template.
+const PackageInfo::Deployment*
+PackageInfo::findDeployment(const std::string& name) const {
+  if (auto const it = deployments().find(name); it != deployments().end()) {
+    return &it->second;
+  }
+  return findImplicitDeployment(name);
+}
+
+const PackageInfo::Deployment*
+PackageInfo::findImplicitDeployment(std::string_view name) const {
+  if (!implicitPackageFamilies().contains(name)) return nullptr;
+  auto const it = implicitDeployments().find(name);
+  if (it == implicitDeployments().end()) return nullptr;
+  return &it->second;
 }
 
 bool PackageInfo::implPackageExists(const StringData* package) const {

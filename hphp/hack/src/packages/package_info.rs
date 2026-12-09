@@ -13,6 +13,7 @@ use toml::Spanned;
 use crate::config::*;
 use crate::error::*;
 use crate::types::DeploymentMap;
+use crate::types::ImplicitDeploymentMap;
 use crate::types::ImplicitPackage;
 use crate::types::ImplicitPackageMap;
 pub use crate::types::NameSet;
@@ -211,6 +212,10 @@ fn validate_implicit_member_paths(config: &Config, packages_toml: &str, errors: 
         validate_names(&family.includes, errors);
         validate_names(&family.soft_includes, errors);
     }
+    for template in config.implicit_deployments.values() {
+        validate_names(&template.packages, errors);
+        validate_names(&template.soft_packages, errors);
+    }
 }
 
 /// A declaration referenced by the ordered package path map.
@@ -225,6 +230,7 @@ pub struct PackageInfo {
     packages: PackageMap,
     deployments: Option<DeploymentMap>,
     implicit_packages: ImplicitPackageMap,
+    implicit_deployments: ImplicitDeploymentMap,
     include_path_to_package_map: Vec<(String, PackageOrImplicitPackage)>,
     loader_paths: Vec<String>,
     line_offsets: Vec<usize>,
@@ -269,8 +275,10 @@ impl PackageInfo {
 
         if !enable_implicit_packages {
             // Keep the feature inert when gated off: ignore family declarations
-            // before validating or transporting package configuration.
+            // and the deployment templates keyed by them before validating or
+            // transporting package configuration.
             config.implicit_packages.clear();
+            config.implicit_deployments.clear();
         } else {
             // Normalize family paths like include_paths. A family path is always
             // directory-shaped, and strict parsing also validates it against the
@@ -337,6 +345,7 @@ impl PackageInfo {
             packages: config.packages,
             deployments: config.deployments,
             implicit_packages: config.implicit_packages,
+            implicit_deployments: config.implicit_deployments,
             include_path_to_package_map,
             loader_paths,
             line_offsets,
@@ -368,6 +377,11 @@ impl PackageInfo {
 
     pub fn implicit_packages(&self) -> &ImplicitPackageMap {
         &self.implicit_packages
+    }
+
+    /// The `[implicit_deployments]` templates, keyed by family name.
+    pub fn implicit_deployments(&self) -> &ImplicitDeploymentMap {
+        &self.implicit_deployments
     }
 
     /// Returns package paths in reverse lexicographic order so prefix lookup

@@ -9,7 +9,10 @@ function deployment_print_exists(string $name): void {
 <<__EntryPoint>>
 function deployment_main(): void {
   echo "deployed\n";
-  foreach (vec['alpha', 'soft', 'zeta', 'alpha.member', 'explicit'] as $name) {
+  foreach (
+    vec['alpha', 'soft', 'zeta', 'alpha.member', 'zeta.member', 'explicit', 'prod']
+    as $name
+  ) {
     deployment_print_exists($name);
   }
 

@@ -16,6 +16,10 @@ mod ffi {
         packages: Vec<PackageMapEntry>,
         deployments: Vec<DeploymentMapEntry>,
         implicit_package_families: Vec<ImplicitPackageFamilyMapEntry>,
+        /// `[implicit_deployments.<family>]` templates, keyed by family name.
+        /// The active deployment and `SelectImplicitPackage` options select
+        /// members in addition to the configured template.
+        implicit_deployments: Vec<DeploymentMapEntry>,
         package_and_implicit_family_paths_in_lookup_order: Vec<PackageOrImplicitFamilyPath>,
         loader_paths: Vec<String>,
         errors: Vec<String>,
@@ -60,7 +64,12 @@ mod ffi {
             packages_toml: &CxxString,
             enable_implicit_packages: bool,
         ) -> PackageInfo;
+        pub fn is_valid_package_name_segment(name: &CxxString) -> bool;
     }
+}
+
+pub fn is_valid_package_name_segment(name: &CxxString) -> bool {
+    name.to_str().is_ok_and(hack_name::is_valid_identifier)
 }
 
 pub fn package_info(packages_toml: &CxxString, enable_implicit_packages: bool) -> ffi::PackageInfo {
@@ -127,6 +136,17 @@ pub fn package_info(packages_toml: &CxxString, enable_implicit_packages: bool) -
                     },
                 })
                 .collect();
+            let implicit_deployments = info
+                .implicit_deployments()
+                .iter()
+                .map(|(name, template)| ffi::DeploymentMapEntry {
+                    name: name.get_ref().into(),
+                    deployment: ffi::Deployment {
+                        packages: convert(template.packages.as_ref()),
+                        soft_packages: convert(template.soft_packages.as_ref()),
+                    },
+                })
+                .collect();
             let package_and_implicit_family_paths_in_lookup_order = info
                 .include_path_to_package_map()
                 .iter()
@@ -175,6 +195,7 @@ pub fn package_info(packages_toml: &CxxString, enable_implicit_packages: bool) -
                 packages,
                 deployments,
                 implicit_package_families,
+                implicit_deployments,
                 package_and_implicit_family_paths_in_lookup_order,
                 loader_paths: info.loader_paths().to_vec(),
                 errors,

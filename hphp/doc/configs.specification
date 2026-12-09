@@ -805,6 +805,15 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   Sets the active deployment, which selects the set of packages loaded in the repo.
   Value is only read in repo authoritative or cli mode.
 
+- std::vector<std::string> Eval.SelectImplicitPackage = {}, UNKNOWN, compileroption(SelectImplicitPackage)
+
+  Selects which members of the active implicit deployment's family hphp builds
+  into a repo. When empty, all members of the implicit package family are
+  built. In hphp, setting this option to a nonempty value requires an active
+  implicit deployment; an explicit, undefined, or unset active deployment is an
+  error. The runtime ignores this option: deployment checks see the implicit
+  deployment's template, and package_exists cannot ask about implicit packages.
+
 - std::string Eval.PackagesTomlFileName, fzn, globaldata|compileroption(PackagesTomlFileName)
 
   Name of the packages TOML file to load.  Defaults to "PACKAGES.toml".

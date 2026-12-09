@@ -1,0 +1,10 @@
+[packages]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+
+[deployments.atoms]
+packages = ["atoms"]
+
+[implicit_deployments.atoms]
+packages = []

@@ -30,9 +30,11 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace HPHP {
 namespace {
@@ -41,11 +43,14 @@ struct ActiveDeploymentConfig {
   bool serverMode = std::exchange(Cfg::Server::Mode, false);
   bool repoAuthoritative = std::exchange(Cfg::Repo::Authoritative, false);
   std::string name = std::exchange(Cfg::Eval::ActiveDeployment, "production");
+  std::vector<std::string> selectedPackages =
+    std::exchange(Cfg::Eval::SelectImplicitPackage, {});
 
   ~ActiveDeploymentConfig() {
     Cfg::Server::Mode = serverMode;
     Cfg::Repo::Authoritative = repoAuthoritative;
     Cfg::Eval::ActiveDeployment = std::move(name);
+    Cfg::Eval::SelectImplicitPackage = std::move(selectedPackages);
   }
 };
 
@@ -153,6 +158,10 @@ path = "//www/prototypes/"
 includes = ["intern"]
 soft_includes = ["soft"]
 
+[implicit_deployments.prototypes]
+packages = ["intern"]
+soft_packages = ["soft"]
+
 [implicit_packages.notices]
 path = "//www/notices/"
 raise_dynamic_class_load_error = false
@@ -172,9 +181,14 @@ raise_dynamic_class_load_error = true
   EXPECT_TRUE(family.m_soft_includes.contains("soft"));
   EXPECT_TRUE(family.m_raiseDynamicClassLoadError);
   EXPECT_FALSE(enabled.packages().contains("prototypes"));
+  ASSERT_EQ(enabled.implicitDeployments().size(), 1);
+  auto const& deployment = enabled.implicitDeployments().at("prototypes");
+  EXPECT_TRUE(deployment.m_packages.contains("intern"));
+  EXPECT_TRUE(deployment.m_soft_packages.contains("soft"));
 
   auto const disabled = PackageInfo::fromFile(configPath, false);
   EXPECT_TRUE(disabled.implicitPackageFamilies().empty());
+  EXPECT_TRUE(disabled.implicitDeployments().empty());
   EXPECT_TRUE(disabled.packages().contains("intern"));
   EXPECT_TRUE(disabled.packages().contains("soft"));
   auto const strict = enabled.resolvePackagePolicy("strict");
@@ -287,7 +301,7 @@ TEST(PackageInfoTest, MangleIncludesEmptyImplicitFamilies) {
 
   EXPECT_EQ(
     info.mangleForCacheKey(),
-    R"([{"example":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{},[]])"
+    R"([{"example":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{},[],{}])"
   );
 }
 
@@ -302,7 +316,7 @@ TEST(PackageInfoTest, SeparatesImplicitFamiliesInCacheMangle) {
 
   EXPECT_EQ(
     info.mangleForCacheKey(),
-    R"([{"implicit_families":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{"prototypes":{"includes":[],"path":"families/","raise_dynamic_class_load_error":false,"soft_includes":[]}},[]])"
+    R"([{"implicit_families":{"allow_deployed_packages_checking":false,"enable_strict_isolation":false,"include_paths":[],"includes":[],"raise_dynamic_class_load_error":false,"soft_includes":[]}},{"prototypes":{"includes":[],"path":"families/","raise_dynamic_class_load_error":false,"soft_includes":[]}},[],{}])"
   );
 }
 
@@ -341,12 +355,79 @@ TEST(PackageInfoTest, EveryImplicitFamilyFieldChangesCacheMangle) {
   EXPECT_NE(baseMangle, policyChanged.mangleForCacheKey());
 }
 
+TEST(PackageInfoTest, ImplicitDeploymentChangesCacheMangle) {
+  PackageInfo base;
+  base.m_implicitDeployments.emplace(
+    "prototypes",
+    PackageInfo::Deployment{}
+  );
+
+  auto packagesChanged = base;
+  packagesChanged.m_implicitDeployments.at("prototypes")
+    .m_packages.emplace("intern");
+
+  auto softPackagesChanged = base;
+  softPackagesChanged.m_implicitDeployments.at("prototypes")
+    .m_soft_packages.emplace("soft");
+
+  auto const baseMangle = base.mangleForCacheKey();
+  EXPECT_NE(baseMangle, packagesChanged.mangleForCacheKey());
+  EXPECT_NE(baseMangle, softPackagesChanged.mangleForCacheKey());
+}
+
 PackageInfo implicitPackageInfo() {
   PackageInfo info;
   PackageInfo::ImplicitPackageFamily family;
   family.m_path = "www/prototypes/";
   info.m_implicitPackageFamilies.emplace("prototypes", std::move(family));
+  info.m_implicitDeployments.emplace(
+    "prototypes",
+    PackageInfo::Deployment{}
+  );
   return info;
+}
+
+TEST(PackageInfoTest, ReturnsTheActiveExplicitDeploymentInPlace) {
+  ActiveDeploymentConfig config;
+  auto const info = deploymentPackageInfo("prod");
+
+  EXPECT_EQ(info.getActiveDeployment(), &info.deployments().at("production"));
+}
+
+// Selected members only choose which files a build includes, so the active
+// deployment of a family is its template whatever the selection.
+TEST(PackageInfoTest, ReturnsTheActiveImplicitDeploymentTemplate) {
+  ActiveDeploymentConfig config;
+  Cfg::Eval::ActiveDeployment = "prototypes";
+  Cfg::Eval::SelectImplicitPackage = {"alpha"};
+  auto const info = implicitPackageInfo();
+
+  EXPECT_EQ(
+    info.getActiveDeployment(),
+    &info.implicitDeployments().at("prototypes")
+  );
+}
+
+// PACKAGES.toml rejects a deployment named after a family, but HHVM still
+// loads a configuration that has errors.
+TEST(PackageInfoTest, PrefersAnExplicitDeploymentNamedAfterAFamily) {
+  ActiveDeploymentConfig config;
+  Cfg::Eval::ActiveDeployment = "prototypes";
+  auto info = implicitPackageInfo();
+  info.m_deployments.emplace(
+    "prototypes", PackageInfo::Deployment{{"prod"}, {}}
+  );
+
+  EXPECT_EQ(info.getActiveDeployment(), &info.deployments().at("prototypes"));
+}
+
+TEST(PackageInfoTest, IgnoresAnImplicitDeploymentTemplateWithoutItsFamily) {
+  ActiveDeploymentConfig config;
+  Cfg::Eval::ActiveDeployment = "prototypes";
+  auto info = implicitPackageInfo();
+  info.m_implicitPackageFamilies.clear();
+
+  EXPECT_EQ(info.getActiveDeployment(), nullptr);
 }
 
 // Checks that an implicit package name resolves to its path prefix.
@@ -461,6 +542,7 @@ TEST(UnitEmitterAttributesTest, ParticipatesInUnitCacheKey) {
   EXPECT_NE(key(strict), key({makeStaticString("b"), false}));
   EXPECT_NE(key(defaults), key({nullptr, false, true}));
 }
+
 
 } // namespace
 } // namespace HPHP

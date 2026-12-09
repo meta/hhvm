@@ -1,0 +1,23 @@
+[packages]
+
+[packages.base]
+
+[packages.intern]
+includes = ["base"]
+
+[packages.telemetry]
+
+[implicit_packages]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+includes = ["intern", "base"]
+soft_includes = ["telemetry"]
+
+[implicit_deployments]
+
+# The template for `atoms` lists the dependencies every member inherits from
+# the family, and `atoms.core`, which deploys whatever members are selected.
+[implicit_deployments.atoms]
+packages = ["intern", "base", "atoms.core"]
+soft_packages = ["telemetry"]

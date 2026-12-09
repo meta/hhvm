@@ -23,6 +23,11 @@ soft_includes = ["optional"]
 [implicit_packages.soft]
 path = "//families/soft/"
 
+[implicit_deployments]
+
+[implicit_deployments.zeta]
+packages = ["explicit"]
+
 [deployments]
 
 [deployments.prod]

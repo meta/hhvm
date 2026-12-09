@@ -1,0 +1,14 @@
+[packages]
+
+[packages.entrypoint]
+
+[implicit_packages]
+
+[implicit_packages.atoms]
+path = "//atoms/"
+
+[implicit_deployments]
+
+# `atoms.core` is deployed whatever members are selected.
+[implicit_deployments.atoms]
+packages = ["entrypoint", "atoms.core"]

@@ -1,0 +1,15 @@
+[packages]
+
+[packages.intern]
+
+[implicit_packages]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+
+[implicit_deployments]
+
+# A template is keyed by the family it is a template for; `molecules` is not a
+# declared family, so there is no member for the selector to deploy.
+[implicit_deployments.molecules]
+packages = ["intern"]

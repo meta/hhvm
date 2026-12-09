@@ -15,6 +15,7 @@ crate-type = ["lib", "staticlib"]
 
 [dependencies]
 cxx = "1.0.194"
+hack_name = { path = "../../utils/hack_name/cargo" }
 packages = { path = "../cargo" }
 
 [build-dependencies]

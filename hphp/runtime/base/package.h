@@ -120,6 +120,12 @@ struct PackageInfo {
 
   using PackageMap = hphp_vector_map<std::string, Package>;
   using DeploymentMap = hphp_vector_map<std::string, Deployment>;
+  using ImplicitDeploymentMap = hphp_vector_map<
+    std::string,
+    Deployment,
+    folly::HeterogeneousAccessHash<std::string>,
+    folly::HeterogeneousAccessEqualTo<std::string>
+  >;
   using ImplicitPackageFamilyMap = hphp_vector_map<
     std::string,
     ImplicitPackageFamily,
@@ -142,6 +148,9 @@ struct PackageInfo {
 
   const PackageMap& packages() const { return m_packages; }
   const DeploymentMap& deployments() const { return m_deployments; }
+  const ImplicitDeploymentMap& implicitDeployments() const {
+    return m_implicitDeployments;
+  }
   const ImplicitPackageFamilyMap& implicitPackageFamilies() const {
     return m_implicitPackageFamilies;
   }
@@ -158,12 +167,17 @@ struct PackageInfo {
     std::filesystem::path path,
     const std::filesystem::path& repoRoot
   ) const;
-  bool canReportStrictDynamicReference(
-    std::string_view activeDeployment
-  ) const;
+  bool canReportStrictDynamicReference(std::string_view activeDeployment) const;
+  // The implicit deployment template of the family `name`, if the family is
+  // declared.
+  const Deployment* findImplicitDeployment(std::string_view name) const;
 
   PackageInfo() = default;
 
+  // The deployment or implicit deployment template named by the CLI client in
+  // a CLI server request, or by Eval.ActiveDeployment otherwise. It lives as
+  // long as this configuration. Selected implicit package members only choose
+  // which files a build includes; see hphp/compiler/deployment-resolution.h.
   const Deployment* getActiveDeployment() const;
   bool implPackageExists(const StringData* package) const;
 
@@ -177,6 +191,7 @@ struct PackageInfo {
   template <typename SerDe> void serde(SerDe& sd) {
     sd(m_packages, stdltstr{})
       (m_deployments, stdltstr{})
+      (m_implicitDeployments, stdltstr{})
       (m_implicitPackageFamilies, stdltstr{})
       (m_loaderPaths)
       (m_packageAndImplicitFamilyPathsInLookupOrder)
@@ -190,13 +205,19 @@ struct PackageInfo {
 public:
   PackageMap m_packages;
   DeploymentMap m_deployments;
+  ImplicitDeploymentMap m_implicitDeployments;
   ImplicitPackageFamilyMap m_implicitPackageFamilies;
   // Normalized [strict_isolation] loader_paths, in include_paths syntax.
   std::vector<std::string> m_loaderPaths;
 
 private:
+  // The deployment, or the implicit deployment template of the family, that
+  // `name` names.
+  const Deployment* findDeployment(const std::string& name) const;
+
   PackageInfo(const PackageMap& packages,
               const DeploymentMap& deployments,
+              const ImplicitDeploymentMap& implicitDeployments,
               const ImplicitPackageFamilyMap& implicitPackageFamilies,
               std::vector<std::string> loaderPaths,
               PackageAndImplicitFamilyPathsInLookupOrder

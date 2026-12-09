@@ -1,0 +1,11 @@
+[packages]
+
+[packages.intern]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+
+# No [implicit_deployments.atoms]: the explicit deployment still may not take
+# the family's name, which HHVM reads as deploying the family.
+[deployments.atoms]
+packages = ["intern"]

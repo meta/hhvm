@@ -157,6 +157,9 @@ TEST(StrictPackageTest, ComputesDiagnosticGateForDeployments) {
   packageInfo.m_implicitPackageFamilies.emplace(
     "family", PackageInfo::ImplicitPackageFamily{"families/", {}, {}}
   );
+  packageInfo.m_implicitDeployments.emplace(
+    "family", PackageInfo::Deployment{}
+  );
   packageInfo.m_deployments.emplace(
     "loose_only",
     PackageInfo::Deployment{{"loose"}, {}}
@@ -174,6 +177,7 @@ TEST(StrictPackageTest, ComputesDiagnosticGateForDeployments) {
   EXPECT_FALSE(packageInfo.canReportStrictDynamicReference("missing"));
   EXPECT_TRUE(packageInfo.canReportStrictDynamicReference("strict_hard"));
   EXPECT_TRUE(packageInfo.canReportStrictDynamicReference("strict_soft"));
+  EXPECT_TRUE(packageInfo.canReportStrictDynamicReference("family"));
   EXPECT_TRUE(packageInfo.canReportStrictDynamicReference({}));
 }
 

@@ -16,6 +16,14 @@ use toml::Spanned;
 pub type PackageMap = IndexMap<Spanned<String>, Package>;
 pub type DeploymentMap = IndexMap<Spanned<String>, Deployment>;
 pub type ImplicitPackageMap = IndexMap<Spanned<String>, ImplicitPackage>;
+/// `[implicit_deployments.<family>]` stanzas, keyed by the name of the
+/// `[implicit_packages]` family they are a template for. Each one carries the
+/// same fields as a `[deployments]` stanza, so the two share [`Deployment`].
+///
+/// At runtime, the active deployment names `<family>` and a separate option
+/// selects zero or more members. The configured packages and soft packages are
+/// always included.
+pub type ImplicitDeploymentMap = IndexMap<Spanned<String>, Deployment>;
 
 #[derive(Debug, Default, Deserialize, Clone, Eq, PartialEq)]
 pub struct NameSet(IndexSet<Spanned<String>>);

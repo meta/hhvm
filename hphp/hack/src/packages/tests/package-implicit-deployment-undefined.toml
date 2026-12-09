@@ -1,0 +1,14 @@
+[packages]
+
+[packages.intern]
+
+[implicit_packages]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+
+[implicit_deployments]
+
+[implicit_deployments.atoms]
+packages = ["intern", "missing_hard"]
+soft_packages = ["missing_soft"]

@@ -81,6 +81,14 @@ pub enum Error {
         path: String,
         span: (usize, usize),
     },
+    ImplicitDeploymentFamilyUndefined {
+        name: String,
+        span: (usize, usize),
+    },
+    DeploymentNameIsImplicitFamily {
+        name: String,
+        span: (usize, usize),
+    },
     DynamicClassLoadErrorRequiresStrictIsolation {
         name: String,
         span: (usize, usize),
@@ -239,6 +247,22 @@ impl Error {
         }
     }
 
+    pub fn implicit_deployment_family_undefined(family: &Spanned<String>) -> Self {
+        let Range { start, end } = family.span();
+        Self::ImplicitDeploymentFamilyUndefined {
+            name: family.get_ref().into(),
+            span: (start, end),
+        }
+    }
+
+    pub fn deployment_name_is_implicit_family(deployment: &Spanned<String>) -> Self {
+        let Range { start, end } = deployment.span();
+        Self::DeploymentNameIsImplicitFamily {
+            name: deployment.get_ref().into(),
+            span: (start, end),
+        }
+    }
+
     pub fn dynamic_class_load_error_requires_strict_isolation(package: &Spanned<String>) -> Self {
         let Range { start, end } = package.span();
         Self::DynamicClassLoadErrorRequiresStrictIsolation {
@@ -282,6 +306,8 @@ impl Error {
             | Self::ImplicitFamilyNameInvalid { span, .. }
             | Self::ImplicitMemberNameInvalid { span, .. }
             | Self::ImplicitMemberDoesNotExist { span, .. }
+            | Self::ImplicitDeploymentFamilyUndefined { span, .. }
+            | Self::DeploymentNameIsImplicitFamily { span, .. }
             | Self::DynamicClassLoadErrorRequiresStrictIsolation { span, .. }
             | Self::LoaderPathOverlapsStrictPackage { span, .. }
             | Self::NestedLoaderPath { span, .. } => *span,
@@ -413,6 +439,20 @@ impl Display for Error {
                     f,
                     "Implicit package member {} does not exist at //{}",
                     name, path
+                )?;
+            }
+            Self::ImplicitDeploymentFamilyUndefined { name, .. } => {
+                write!(
+                    f,
+                    "implicit_deployments.{} does not match any implicit_packages family",
+                    name
+                )?;
+            }
+            Self::DeploymentNameIsImplicitFamily { name, .. } => {
+                write!(
+                    f,
+                    "Deployment {} has the name of an implicit_packages family; declare it as [implicit_deployments.{}] instead",
+                    name, name
                 )?;
             }
             Self::DynamicClassLoadErrorRequiresStrictIsolation { name, .. } => {

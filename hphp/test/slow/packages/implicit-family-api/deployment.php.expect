@@ -3,7 +3,9 @@ alpha=true
 soft=false
 zeta=true
 alpha.member=false
+zeta.member=false
 explicit=false
+prod=false
 enumerated
 alpha
 soft

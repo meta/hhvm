@@ -422,6 +422,12 @@ fn test_implicit_member_strict_path_validation() {
             String::from(
                 "Implicit package member family.missing_soft_deployment does not exist at //strict-members/missing_soft_deployment/",
             ),
+            String::from(
+                "Implicit package member family.missing_soft_template does not exist at //strict-members/missing_soft_template/",
+            ),
+            String::from(
+                "Implicit package member family.missing_template does not exist at //strict-members/missing_template/",
+            ),
         ]
     );
 }
@@ -576,6 +582,106 @@ fn test_implicit_family_and_member_deployment_override() {
         .join("tests/package-implicit-deployment-conflict.toml");
     let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
     assert!(info.errors().is_empty());
+}
+
+#[test]
+fn test_implicit_deployment_template() {
+    let test_path = SRCDIR
+        .as_path()
+        .join("tests/package-implicit-deployment-template.toml");
+    let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
+    assert!(
+        info.errors().is_empty(),
+        "unexpected errors: {:?}",
+        info.errors().iter().map(|e| e.msg()).collect::<Vec<_>>()
+    );
+    fn names(set: Option<&NameSet>) -> Vec<&str> {
+        set.unwrap()
+            .iter()
+            .map(|name| name.get_ref().as_str())
+            .collect()
+    }
+    let template = &info.implicit_deployments()["atoms"];
+    assert_eq!(
+        names(template.packages.as_ref()),
+        vec!["intern", "base", "atoms.core"]
+    );
+    assert_eq!(names(template.soft_packages.as_ref()), vec!["telemetry"]);
+}
+
+#[test]
+fn test_implicit_deployment_template_requires_family() {
+    let test_path = SRCDIR
+        .as_path()
+        .join("tests/package-implicit-deployment-missing-family.toml");
+    let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
+    assert_eq!(
+        info.errors().iter().map(Error::msg).collect::<Vec<_>>(),
+        vec!["implicit_deployments.molecules does not match any implicit_packages family"]
+    );
+}
+
+#[test]
+fn test_deployment_name_must_not_be_an_implicit_family() {
+    for fixture in [
+        "tests/package-implicit-deployment-name-collision.toml",
+        "tests/package-deployment-named-after-family.toml",
+    ] {
+        let test_path = SRCDIR.as_path().join(fixture);
+        let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
+        assert_eq!(
+            info.errors().iter().map(Error::msg).collect::<Vec<_>>(),
+            vec![
+                "Deployment atoms has the name of an implicit_packages family; declare it as [implicit_deployments.atoms] instead"
+            ],
+            "{fixture}"
+        );
+    }
+}
+
+#[test]
+fn test_implicit_deployment_template_references_must_be_valid() {
+    let test_path = SRCDIR
+        .as_path()
+        .join("tests/package-implicit-deployment-undefined.toml");
+    let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
+    assert_eq!(
+        info.errors().iter().map(Error::msg).collect::<Vec<_>>(),
+        vec![
+            "Undefined package: missing_hard",
+            "Undefined package: missing_soft",
+        ]
+    );
+}
+
+#[test]
+fn test_implicit_deployment_template_closure_includes_the_member() {
+    // The closure is checked as if the selected member were deployed, so
+    // the template must deploy what the family includes -- `base` behind
+    // `intern`, and the soft-included `telemetry`.
+    let test_path = SRCDIR
+        .as_path()
+        .join("tests/package-implicit-deployment-incomplete.toml");
+    let info = PackageInfo::from_text(false, true, test_path.to_str().unwrap()).unwrap();
+    assert_eq!(
+        info.errors().iter().map(Error::msg).collect::<Vec<_>>(),
+        vec![
+            "implicit_deployments.atoms must deploy all nested included packages. Missing base",
+            "implicit_deployments.atoms must soft-deploy all nested soft-included packages. Missing telemetry",
+        ]
+    );
+}
+
+#[test]
+fn test_implicit_deployments_disabled() {
+    // Templates are gated off with the families they are keyed by.
+    let test_path = SRCDIR
+        .as_path()
+        .join("tests/package-implicit-deployment-template.toml");
+    let info = PackageInfo::from_text(false, false, test_path.to_str().unwrap()).unwrap();
+    assert!(info.errors().is_empty());
+    assert!(info.implicit_packages().is_empty());
+    assert!(info.implicit_deployments().is_empty());
 }
 
 #[test]

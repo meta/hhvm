@@ -13,6 +13,7 @@ use toml::Spanned;
 
 use crate::error::Error;
 use crate::types::DeploymentMap;
+pub use crate::types::ImplicitDeploymentMap;
 pub use crate::types::ImplicitPackageMap;
 use crate::types::NameSet;
 pub use crate::types::Package;
@@ -28,6 +29,10 @@ pub struct Config {
     pub implicit_packages: ImplicitPackageMap,
     #[serde(default)]
     pub strict_isolation: StrictIsolation,
+    /// `[implicit_deployments]` templates, one per family. Empty when the
+    /// section is absent.
+    #[serde(default)]
+    pub implicit_deployments: ImplicitDeploymentMap,
 }
 
 /// Splits a (possibly synthesized) package name `F.D` into its family name `F`
@@ -173,6 +178,14 @@ impl Config {
                     add_member(name);
                 }
                 for name in family.soft_includes.as_ref().unwrap_or_default().iter() {
+                    add_member(name);
+                }
+            }
+            for template in self.implicit_deployments.values() {
+                for name in template.packages.as_ref().unwrap_or_default().iter() {
+                    add_member(name);
+                }
+                for name in template.soft_packages.as_ref().unwrap_or_default().iter() {
                     add_member(name);
                 }
             }
@@ -336,6 +349,17 @@ impl Config {
                 }
             }
 
+            // A deployment named `F` is the family's implicit deployment, so
+            // HHVM can tell from the active deployment's name alone that it
+            // deploys `F` or some of its members.
+            if let Some((dname, _)) = self
+                .deployments
+                .as_ref()
+                .and_then(|deployments| deployments.get_key_value(f))
+            {
+                errors.push(Error::deployment_name_is_implicit_family(dname));
+            }
+
             // (3) A family's own includes must be transitively closed, exactly
             // as for a hand-written package. Every member shares these includes,
             // so checking the family once suffices for all (current and future)
@@ -356,7 +380,51 @@ impl Config {
                 },
             );
         }
+
+        // Validate the `[implicit_deployments]` templates. A template lists the
+        // packages the family's code needs; hphp adds the whole family, or the
+        // members selected by `Eval.SelectImplicitPackage`, when it resolves the
+        // deployment. A template may also list members of its own family, such
+        // as `atoms.core`, to deploy them whatever the selection.
+        for (family_name, deployment_template) in self.implicit_deployments.iter() {
+            check_member_names(errors, &deployment_template.packages);
+            check_member_names(errors, &deployment_template.soft_packages);
+            check_packages_are_defined(
+                errors,
+                &deployment_template.packages,
+                &deployment_template.soft_packages,
+            );
+
+            if !family_key.contains(family_name.get_ref().as_str()) {
+                errors.push(Error::implicit_deployment_family_undefined(family_name));
+                continue;
+            }
+
+            // Members are not known here, but each member `F.m` inherits `F`'s
+            // includes, so checking that `template + F` is closed covers any
+            // member selection. Recall that dependencies are not added
+            // automatically: with `[implicit_packages.F] includes = ["a"]`,
+            // `[implicit_deployments.F]` must itself list `"a"` in `packages`.
+            let mut deployed = deployment_template.packages.clone().unwrap_or_default();
+            deployed.insert(family_name.clone());
+            check_deployed_packages_are_transitively_closed(
+                errors,
+                &qualified_implicit_deployment_name(family_name),
+                &Some(deployed),
+                &deployment_template.soft_packages,
+            );
+        }
     }
+}
+
+/// The name an `[implicit_deployments.<family>]` template is reported under, so
+/// its errors are not confused with those of a `[deployments.<family>]` stanza
+/// of the same name. The span is the template's own.
+fn qualified_implicit_deployment_name(family: &Spanned<String>) -> Spanned<String> {
+    Spanned::new(
+        family.span(),
+        format!("implicit_deployments.{}", family.get_ref()),
+    )
 }
 
 // The function takes a starting set of package names and a PackageMap, and

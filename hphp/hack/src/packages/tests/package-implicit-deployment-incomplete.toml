@@ -1,0 +1,22 @@
+[packages]
+
+[packages.base]
+
+[packages.intern]
+includes = ["base"]
+
+[packages.telemetry]
+
+[implicit_packages]
+
+[implicit_packages.atoms]
+path = "//www/atoms/"
+includes = ["intern", "base"]
+soft_includes = ["telemetry"]
+
+[implicit_deployments]
+
+# Incomplete: every `atoms` member includes `intern` (which includes `base`)
+# and soft-includes `telemetry`, so the template must deploy all three.
+[implicit_deployments.atoms]
+packages = ["intern"]

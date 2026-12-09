@@ -16,3 +16,9 @@ soft_includes = ["family.missing_family_soft"]
 [deployments.prod]
 packages = ["consumer", "family.missing_deployment"]
 soft_packages = ["family.missing_soft_deployment"]
+
+[implicit_deployments]
+
+[implicit_deployments.family]
+packages = ["consumer", "family.missing_template"]
+soft_packages = ["family.missing_soft_template"]

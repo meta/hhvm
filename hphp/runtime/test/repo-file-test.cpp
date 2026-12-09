@@ -995,6 +995,58 @@ TEST(RepoFileTest, IncrementalBuildRejectsChangedImplicitPackageFamily) {
   });
 }
 
+// Checks that incremental builds reject changes to implicit deployment
+// templates.
+TEST(RepoFileTest, IncrementalBuildRejectsChangedImplicitDeployment) {
+  folly::test::TemporaryDirectory temp{"repo-file-incremental-package-info"};
+  auto const oldUseHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
+  SCOPE_EXIT {
+    Cfg::Eval::UseHHBBC = oldUseHHBBC;
+  };
+  auto const basePath = temp.path() / "base.hhbc";
+
+  PackageInfo basePackageInfo;
+  basePackageInfo.m_implicitPackageFamilies.emplace(
+    "prototypes",
+    PackageInfo::ImplicitPackageFamily{"www/prototypes/", {}, {}}
+  );
+  basePackageInfo.m_implicitDeployments.emplace(
+    "prototypes",
+    PackageInfo::Deployment{}
+  );
+  {
+    RepoFileBuilder builder{basePath.string(), true};
+    finishRepo(builder, {}, 1, &basePackageInfo);
+  }
+
+  auto const expectRejected = [&](const std::string& suffix, auto mutate) {
+    auto changedPackageInfo = basePackageInfo;
+    mutate(changedPackageInfo);
+    auto const outputPath = temp.path() /
+      (std::string{"incremental-"} + suffix + ".hhbc");
+    EXPECT_THAT(
+      [&] {
+        RepoFileData base{basePath.string()};
+        RepoFileBuilder builder(outputPath.string(), true);
+        finishRepo(builder, {}, 2, &changedPackageInfo, &base);
+      },
+      ThrowsMessage<std::runtime_error>(
+        HasSubstr("base PackageInfo does not match the current build"))
+    );
+  };
+
+  expectRejected("packages", [](PackageInfo& info) {
+    info.m_implicitDeployments.at("prototypes").m_packages.emplace("other");
+  });
+  expectRejected("soft-packages", [](PackageInfo& info) {
+    info.m_implicitDeployments.at("prototypes")
+      .m_soft_packages.emplace("other-soft");
+  });
+  expectRejected("removed", [](PackageInfo& info) {
+    info.m_implicitDeployments.clear();
+  });
+}
+
 // Checks that repo serialization round-trips every implicit family field.
 TEST(RepoFileTest, RoundTripsImplicitPackageFamilies) {
   folly::test::TemporaryDirectory temp{"repo-file-package-info"};

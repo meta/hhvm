@@ -16,6 +16,7 @@
 
 #include "hphp/compiler/compiler.h"
 
+#include "hphp/compiler/deployment-resolution.h"
 #include "hphp/compiler/option.h"
 #include "hphp/compiler/package.h"
 
@@ -831,10 +832,20 @@ int prepareOptions(CompilerOptions &po, int argc, char **argv) {
 
   if (po.inputDir.empty()) po.inputDir = '.';
   po.inputDir = FileUtil::normalizeDir(po.inputDir);
+  auto const& repoOptions = RepoOptions::forFile(po.inputDir.c_str());
+  if (auto const error = checkDeploymentSelection(
+        repoOptions.packageInfo(),
+        Cfg::Eval::ActiveDeployment,
+        Cfg::Eval::SelectImplicitPackage,
+        repoOptions.dir()
+      )) {
+    Logger::FError("{}", *error);
+    return -1;
+  }
   Cfg::Eval::CanReportStrictDynamicReference =
-    RepoOptions::forFile(po.inputDir.c_str())
-      .packageInfo()
-      .canReportStrictDynamicReference(Cfg::Eval::ActiveDeployment);
+    repoOptions.packageInfo().canReportStrictDynamicReference(
+      Cfg::Eval::ActiveDeployment
+    );
 
   for (auto const& dir : po.excludeDirs) {
     Option::PackageExcludeDirs.insert(FileUtil::normalizeDir(dir));
@@ -1320,10 +1331,14 @@ bool process(CompilerOptions &po) {
     */
   std::vector<std::pair<std::string, DeployKind>> pathsInDeployment;
 
+  auto const activeDeployment = resolveActiveDeployment(
+    packageInfo,
+    Cfg::Eval::ActiveDeployment,
+    Cfg::Eval::SelectImplicitPackage
+  );
+
   if (!Cfg::Eval::ActiveDeployment.empty()) {
-    auto const activeDeployment =
-      packageInfo.deployments().find(Cfg::Eval::ActiveDeployment);
-    if (activeDeployment == end(packageInfo.deployments())) {
+    if (!activeDeployment) {
       Logger::FError("The active deployment is set to {}; "
                      "however, it is not defined in the {}/{} file",
                      Cfg::Eval::ActiveDeployment,
@@ -1336,7 +1351,7 @@ bool process(CompilerOptions &po) {
          packageInfo.packageAndImplicitFamilyPathsInLookupOrder()) {
       pathsInDeployment.push_back(std::pair(
         entry.m_path,
-        activeDeployment->second.getDeployKind(entry.m_package)
+        activeDeployment->getDeployKind(entry.m_package)
       ));
     }
     auto const addImplicitMembers = [&] (auto const& packages) {
@@ -1345,12 +1360,12 @@ bool process(CompilerOptions &po) {
         if (!pathPrefix) continue;
         pathsInDeployment.push_back(std::pair(
           std::move(*pathPrefix),
-          activeDeployment->second.getDeployKind(name)
+          activeDeployment->getDeployKind(name)
         ));
       }
     };
-    addImplicitMembers(activeDeployment->second.m_packages);
-    addImplicitMembers(activeDeployment->second.m_soft_packages);
+    addImplicitMembers(activeDeployment->m_packages);
+    addImplicitMembers(activeDeployment->m_soft_packages);
 
     std::sort(pathsInDeployment.begin(), pathsInDeployment.end(), std::greater());
 
@@ -1367,9 +1382,7 @@ bool process(CompilerOptions &po) {
   auto deployedByPackages = [&](const StringData* filepath, const StringData* packageOverride) {
     if (isPackagesEnabled(mode) && !Cfg::Eval::ActiveDeployment.empty()) {
       if (packageOverride) {
-        auto const activeDeployment =
-          packageInfo.deployments().find(Cfg::Eval::ActiveDeployment);
-        return activeDeployment->second.getDeployKind(packageOverride->data());
+        return activeDeployment->getDeployKind(packageOverride->data());
       }
       // match file with the include_path declarations and return
       // if most precise one that matches belongs to the active deployment

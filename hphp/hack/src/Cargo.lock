@@ -3139,6 +3139,7 @@ version = "0.0.0"
 dependencies = [
  "cxx",
  "cxx-build",
+ "hack_name",
  "packages",
 ]
 

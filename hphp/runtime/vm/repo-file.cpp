@@ -837,7 +837,12 @@ void validateIncrementalPackageInfo(
         packageInfo.implicitPackageFamilies(),
         sameImplicitPackageFamily
       ) ||
-      basePackageInfo.loaderPaths() != packageInfo.loaderPaths()) {
+      basePackageInfo.loaderPaths() != packageInfo.loaderPaths() ||
+      !sameMap(
+        basePackageInfo.implicitDeployments(),
+        packageInfo.implicitDeployments(),
+        sameDeployment
+      )) {
     throw std::runtime_error(
       "Incremental RepoFile base PackageInfo does not match the current build"
     );
