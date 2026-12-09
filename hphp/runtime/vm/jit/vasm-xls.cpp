@@ -35,6 +35,7 @@
 
 #include <boost/range/adaptor/reversed.hpp>
 #include <fmt/format.h>
+#include <folly/ScopeGuard.h>
 
 #include <algorithm>
 #include <random>
@@ -468,6 +469,18 @@ void Variable::destroy(Variable* var) {
   auto ivl = reinterpret_cast<Interval*>(var + 1);
   ivl->~Interval();
   free(var);
+}
+
+void freeVariables(jit::vector<Variable*>& variables) {
+  for (auto var : variables) {
+    if (!var) continue;
+    for (Interval* ivl = var->ivl()->next, *next = nullptr; ivl; ivl = next) {
+      next = ivl->next;
+      jit::destroy(ivl);
+    }
+    Variable::destroy(var);
+  }
+  variables.clear();
 }
 
 Interval* Variable::ivlAt(unsigned pos) {
@@ -966,6 +979,7 @@ jit::vector<Variable*> buildIntervals(const Vunit& unit,
   ONTRACE(kVasmRegAllocDetailLevel, printCfg(unit, ctx.blocks));
 
   auto variables = jit::vector<Variable*>{unit.next_vr};
+  SCOPE_FAIL { freeVariables(variables); };
 
   for (auto b : boost::adaptors::reverse(ctx.blocks)) {
     auto& block = unit.blocks[b];
@@ -3069,6 +3083,7 @@ void allocateRegistersWithXLS(Vunit& unit, const Abi& abi) {
 
   // Build lifetime intervals and analyze hints.
   auto variables = buildIntervals(unit, ctx);
+  SCOPE_EXIT { freeVariables(variables); };
   auto const hint_info = analyzeHints(unit, ctx, variables);
 
   // Perform register allocation.
@@ -3100,16 +3115,6 @@ void allocateRegistersWithXLS(Vunit& unit, const Abi& abi) {
   printUnit(kVasmRegAllocLevel, "after vasm-xls", unit);
   if (HPHP::Trace::moduleEnabled(Trace::xls_stats, 1) || unit.log_entry) {
     dumpStats(unit, resolution);
-  }
-
-  // Free the variable metadata.
-  for (auto var : variables) {
-    if (!var) continue;
-    for (Interval* ivl = var->ivl()->next, *next = nullptr; ivl; ivl = next) {
-      next = ivl->next;
-      jit::destroy(ivl);
-    }
-    Variable::destroy(var);
   }
 }
 
