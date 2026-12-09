@@ -184,6 +184,10 @@ module.exports = {
                 to: 'https://github.com/meta/watchman',
               },
               {
+                label: 'Discord',
+                href: 'https://discord.gg/X6baZ94Vzh',
+              },
+              {
                 label: 'Getting Support',
                 to: 'docs/troubleshooting',
               },
