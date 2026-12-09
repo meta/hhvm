@@ -1,0 +1,3 @@
+--config everything_sdt=true
+--config timeout=8
+--error-format plain_highlighted

@@ -144,7 +144,26 @@ let remove_tyvar_from_upper_bounds env var upper_bounds =
       upper_bounds
       (env, ITySet.empty)
   in
-  let is_not_mixed ty = not @@ TUtils.is_mixed_i env ty in
+  let rec is_definitely_not_mixed_fast ty =
+    let (_, ty) = Env.expand_type env ty in
+    match get_node ty with
+    | Tclass _
+    | Ttuple _
+    | Tshape _
+    | Tvec_or_dict _ ->
+      true
+    (* The expensive bounds from loop inference have the [dynamic | T] form
+       built by [MakeType.locl_like]. The subtype check below accounts for
+       general unions whose arms can collectively cover [mixed]. *)
+    | Tunion [ty1; ty2] when is_dynamic ty1 -> is_definitely_not_mixed_fast ty2
+    | Tunion [ty1; ty2] when is_dynamic ty2 -> is_definitely_not_mixed_fast ty1
+    | _ -> false
+  in
+  let is_not_mixed ty =
+    match ty with
+    | LoclType ty when is_definitely_not_mixed_fast ty -> true
+    | _ -> not (TUtils.is_mixed_i env ty)
+  in
   let upper_bounds = ITySet.filter is_not_mixed upper_bounds in
   (env, upper_bounds)
 
