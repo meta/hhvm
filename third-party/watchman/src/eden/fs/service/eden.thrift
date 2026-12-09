@@ -2373,8 +2373,10 @@ struct PeekCurrentJournalPositionResponse {
  *   Without root, directory renames are filtered like any other change, so a
  *   rename of an ancestor of an included root is not returned.
  *   On Windows, ProjFS reports a directory rename to EdenFS as a removal of
- *   the old path and additions under the new path. EdenFS returns those that
- *   pass the filters instead of DirectoryRenamed or LostChanges.
+ *   the old path and additions under the new path, and EdenFS returns those
+ *   that pass the filters. When root is set and the rename moves root or an
+ *   ancestor of an included root, the rules above apply. DirectoryRenamed
+ *   can accompany the filtered changes. LostChanges is returned on its own.
  *
  * sync - how long to wait for pending changes to the working copy to be
  *   recorded before reading the journal. Only used when root is set.
