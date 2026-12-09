@@ -59,6 +59,13 @@ This table shows the scoping and availability of the various options:
 | `hint_num_files_per_dir`    | fallback | 3.9               |
 | `hint_num_dirs`             | fallback | 4.6               |
 | `suppress_recrawl_warnings` | fallback | 4.7               |
+| `content_hash_max_items` | fallback | |
+| `symlink_target_max_items` | fallback | |
+| `content_hash_negative_cache_ttl_ms` | fallback | |
+| `content_hash_warming` | fallback | |
+| `content_hash_max_warm_per_settle` | fallback | |
+| `content_hash_max_file_size_to_warm` | fallback | |
+| `content_hash_warm_wait_before_settle` | fallback | |
 
 ### Configuration Options
 
@@ -341,6 +348,54 @@ manage the configuration and workload. Some sites employ an alternative
 mechanism for sampling and reporting this to the right set of people and wish to
 disable the warning so that it doesn't appear in front of users that are unable
 to make the appropriate configuration changes for themselves.
+
+### Content hash and symlink caches
+
+These options apply to watchers that use Watchman's in-memory view. Each
+watched root has its own caches for the `content.sha1hex` and `symlink_target`
+[query fields](cmd/query.md#available-fields).
+
+#### content_hash_max_items
+
+The target maximum number of entries in the content hash cache. Defaults to
+`131072`. Watchman can temporarily exceed this limit when lookups are in
+progress and no entries can be evicted. Increasing this value lets Watchman
+retain more hashes for reuse, at the cost of higher memory use.
+
+#### symlink_target_max_items
+
+The target maximum number of entries in the symlink target cache. Defaults to
+`32768`. Like the content hash cache, this cache can temporarily exceed its
+limit while lookups are in progress.
+
+#### content_hash_negative_cache_ttl_ms
+
+Maximum time, in milliseconds, to reuse a failed lookup in either cache,
+measured from the start of the lookup. Defaults to `2000`.
+
+#### content_hash_warming
+
+When `true`, Watchman looks up hashes for recently changed regular files when
+the watch [settles](#settle), so later queries may find the hashes in the
+cache. Defaults to `false`. Warming can reduce query work but may read files
+that no query asks for.
+
+#### content_hash_max_warm_per_settle
+
+The maximum number of files to warm each time the watch settles. Defaults to
+`1024`. This only applies when [warming](#content_hash_warming) is enabled.
+
+#### content_hash_max_file_size_to_warm
+
+The largest file size eligible for warming, in bytes. Defaults to `10485760`
+(10 MiB). Set to `0` to remove the size limit. This only applies when
+[warming](#content_hash_warming) is enabled.
+
+#### content_hash_warm_wait_before_settle
+
+When `true`, Watchman waits for the scheduled hash lookups to finish before
+notifying clients that the watch has settled. Defaults to `false`. This only
+applies when [warming](#content_hash_warming) is enabled.
 
 ### eden_file_count_threshold_for_fresh_instance
 
