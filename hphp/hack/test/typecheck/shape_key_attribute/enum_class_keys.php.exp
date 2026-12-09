@@ -1,85 +1,49 @@
-error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
--> The constant is declared here [2]
+error: Typing[4110] Invalid return type [1]
+-> Expected `string` [2]
+-> But got `int` [1]
+->   from this definition [3]
 
-enum_class_keys.php:8:21
- 3 | enum class EnumClassKeys: mixed {
- 4 |   int INT = 1;
+enum_class_keys.php:20:10
+17 | }
+18 | 
+19 | function wrong_int_field_type(shape(EnumClassKeys::INT => int) $s): string {
+   |                                                           ^^^ [3]
+   |                                                                     ^^^^^^ [2]
+20 |   return $s[EnumClassKeys::INT];
+   |          ^^^^^^^^^^^^^^^^^^^^^^ [1]
+21 | }
+22 | 
+
+error: Typing[4110] Invalid return type [1]
+-> Expected `string` [2]
+-> But got `int` [1]
+->   from this definition [3]
+
+enum_class_keys.php:24:10
+21 | }
+22 | 
+23 | function wrong_string_field_type(shape(EnumClassKeys::STRING => int) $s): string {
+   |                                                                 ^^^ [3]
+   |                                                                           ^^^^^^ [2]
+24 |   return $s[EnumClassKeys::STRING];
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+25 | }
+26 | 
+
+error: Typing[4534] Enum class constant `EnumClassKeys::COMPUTED` used as a shape key must be initialized with a string or integer literal, or a `nameof` expression [1]
+-> Class pointers, constant forwarding, and computed expressions are not allowed [2]
+
+enum_class_keys.php:27:29
+ 4 |   int INT = -1;
  5 |   string STRING = 's';
-   |          ^^^^^^ [2]
- 6 | }
- 7 | 
- 8 | function hint(shape(EnumClassKeys::STRING => int) $s): int {
-   |                     ^^^^^^^^^^^^^^^^^^^^^ [1]
- 9 |   return $s[EnumClassKeys::STRING];
-10 | }
-
-error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
--> The constant is declared here [2]
-
-enum_class_keys.php:9:13
- 3 | enum class EnumClassKeys: mixed {
- 4 |   int INT = 1;
- 5 |   string STRING = 's';
-   |          ^^^^^^ [2]
- 6 | }
- 7 | 
- 8 | function hint(shape(EnumClassKeys::STRING => int) $s): int {
- 9 |   return $s[EnumClassKeys::STRING];
-   |             ^^^^^^^^^^^^^^^^^^^^^ [1]
-10 | }
-11 | 
-
-error: Typing[4534] Enum class constant `EnumClassKeys::INT` is temporarily not supported as a shape key [1]
--> The constant is declared here [2]
-
-enum_class_keys.php:13:14
- 2 | 
- 3 | enum class EnumClassKeys: mixed {
- 4 |   int INT = 1;
-   |       ^^^ [2]
- 5 |   string STRING = 's';
- 6 | }
+ 6 |   int COMPUTED = 1 + 2;
+   |       ^^^^^^^^ [2]
+ 7 | }
+ 8 | 
    :
-11 | 
-12 | function operations(shape(...) $s): void {
-13 |   $_ = shape(EnumClassKeys::INT => 42);
-   |              ^^^^^^^^^^^^^^^^^^ [1]
-14 |   $s[EnumClassKeys::STRING] = 42;
-15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
+25 | }
+26 | 
+27 | function computed_key(shape(EnumClassKeys::COMPUTED => int) $_): void {}
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^ [1]
 
-error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
--> The constant is declared here [2]
-
-enum_class_keys.php:14:6
- 3 | enum class EnumClassKeys: mixed {
- 4 |   int INT = 1;
- 5 |   string STRING = 's';
-   |          ^^^^^^ [2]
- 6 | }
- 7 | 
-   :
-12 | function operations(shape(...) $s): void {
-13 |   $_ = shape(EnumClassKeys::INT => 42);
-14 |   $s[EnumClassKeys::STRING] = 42;
-   |      ^^^^^^^^^^^^^^^^^^^^^ [1]
-15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
-16 | }
-
-error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
--> The constant is declared here [2]
-
-enum_class_keys.php:15:24
- 3 | enum class EnumClassKeys: mixed {
- 4 |   int INT = 1;
- 5 |   string STRING = 's';
-   |          ^^^^^^ [2]
- 6 | }
- 7 | 
-   :
-13 |   $_ = shape(EnumClassKeys::INT => 42);
-14 |   $s[EnumClassKeys::STRING] = 42;
-15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
-   |                        ^^^^^^^^^^^^^^^^^^^^^ [1]
-16 | }
-
-5 errors found
+3 errors found

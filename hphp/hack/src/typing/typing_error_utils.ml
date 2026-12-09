@@ -436,10 +436,8 @@ end = struct
             ^ const_name_coded
             ^ " marked with `<<__ShapeKey>>`")
         | `EnumClass ->
-          ( "Enum class constant "
-            ^ const_name_coded
-            ^ " is temporarily not supported as a shape key",
-            "The constant is declared here" )
+          requires_literal
+            ("Enum class constant " ^ const_name_coded ^ " used as a shape key")
       in
       let claim = lazy (pos, message)
       and reasons = lazy [(reason_pos, reason)] in

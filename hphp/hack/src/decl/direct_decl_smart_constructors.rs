@@ -1494,6 +1494,14 @@ impl<'o, 't> DirectDeclSmartConstructors<'o, 't> {
         }
     }
 
+    fn shape_key_const_value(&self, member_name: &str, initializer: &Node) -> ConstValue {
+        match self.const_value(initializer) {
+            Some(ConstValue::CVString(s)) if s == member_name => ConstValue::CVLabel,
+            Some(ConstValue::CVConstAccess(..)) | None => ConstValue::CVAbsent,
+            Some(value) => value,
+        }
+    }
+
     /// The value of an int literal, optionally negated. Literals that fit OCaml's
     /// 63-bit `int` use the compact `CVInt`; the rest of the `i64` range
     /// (including `i64::MIN`) uses the `CVLargeInt` slow path, storing the
@@ -4348,15 +4356,7 @@ impl<'o, 't> FlattenSmartConstructors for DirectDeclSmartConstructors<'o, 't> {
                                         .unwrap_or_else(tany),
                                 };
                                 let const_value = if is_shape_key {
-                                    match self.const_value(&initializer) {
-                                        Some(ConstValue::CVString(s)) if s == id.1 => {
-                                            ConstValue::CVLabel
-                                        }
-                                        Some(ConstValue::CVConstAccess(..)) | None => {
-                                            ConstValue::CVAbsent
-                                        }
-                                        Some(value) => value,
-                                    }
+                                    self.shape_key_const_value(&id.1, &initializer)
                                 } else {
                                     ConstValue::CVAbsent
                                 };
@@ -5619,6 +5619,11 @@ impl<'o, 't> FlattenSmartConstructors for DirectDeclSmartConstructors<'o, 't> {
             Box::new(enum_class_ty_),
         );
         let type_ = self.make_memberof_type(&type_pos, &pos, enum_class_ty, type_, true);
+        let const_value = if has_abstract_keyword {
+            ConstValue::CVAbsent
+        } else {
+            self.shape_key_const_value(&name, &initializer)
+        };
 
         Node::Const(Box::new(ShallowClassConst {
             abstract_,
@@ -5631,7 +5636,7 @@ impl<'o, 't> FlattenSmartConstructors for DirectDeclSmartConstructors<'o, 't> {
                 None
             },
             is_shape_key: false,
-            const_value: ConstValue::CVAbsent,
+            const_value,
         }))
     }
 

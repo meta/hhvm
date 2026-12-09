@@ -29,7 +29,7 @@
                 (Rhint ([4:3-6]), (Tprim Tint))]
               )));
           scc_refs = []; scc_value = None; scc_is_shape_key = false;
-          scc_const_value = Typing_defs.Const_value.CVAbsent };
+          scc_const_value = (Typing_defs.Const_value.CVString "a") };
          { Shallow_decl_defs.scc_abstract = Typing_defs.CCConcrete;
            scc_name = ([5:10-11], "Y");
            scc_type =
@@ -39,7 +39,7 @@
                  (Rhint ([5:3-9]), (Tapply (([5:3-9], "\\HH\\string"), [])))]
                )));
            scc_refs = []; scc_value = None; scc_is_shape_key = false;
-           scc_const_value = Typing_defs.Const_value.CVAbsent }
+           scc_const_value = (Typing_defs.Const_value.CVInt 1) }
          ];
        sc_typeconsts = []; sc_props = []; sc_sprops = [];
        sc_constructor = None; sc_static_methods = []; sc_methods = [];

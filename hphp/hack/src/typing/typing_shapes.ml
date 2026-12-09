@@ -94,8 +94,6 @@ let check_shape_key_value env pos c cls cc =
       Typing_error_utils.add_typing_error ~env @@ Typing_error.shape error)
 
 let check_shape_key_use env pos cls const_name class_const =
-  (* TODO(T302644623): Record enum-class member values so valid shape keys
-     can resolve. *)
   let is_enum_class = Ast_defs.is_c_enum_class (Cls.kind cls) in
   if Ast_defs.is_c_enum (Cls.kind cls) || is_enum_class then begin
     if

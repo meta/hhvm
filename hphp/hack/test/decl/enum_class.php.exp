@@ -40,7 +40,7 @@
                  (Rhint ([6:3-6]), (Tprim Tint))]
                )));
            scc_refs = []; scc_value = None; scc_is_shape_key = false;
-           scc_const_value = Typing_defs.Const_value.CVAbsent };
+           scc_const_value = (Typing_defs.Const_value.CVInt 1) };
           { Shallow_decl_defs.scc_abstract = Typing_defs.CCConcrete;
             scc_name = ([7:7-8], "Y");
             scc_type =
@@ -118,7 +118,7 @@
                  (Rhint ([12:3-11]), (Tprim Tarraykey))]
                )));
            scc_refs = []; scc_value = None; scc_is_shape_key = false;
-           scc_const_value = Typing_defs.Const_value.CVAbsent }
+           scc_const_value = (Typing_defs.Const_value.CVInt 2) }
           ];
         sc_typeconsts = []; sc_props = []; sc_sprops = [];
         sc_constructor = None; sc_static_methods = []; sc_methods = [];

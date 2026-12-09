@@ -183,7 +183,7 @@
                  ]
                )));
            scc_refs = []; scc_value = None; scc_is_shape_key = false;
-           scc_const_value = Typing_defs.Const_value.CVAbsent };
+           scc_const_value = (Typing_defs.Const_value.CVString "b") };
           { Shallow_decl_defs.scc_abstract = Typing_defs.CCConcrete;
             scc_name = ([19:10-12], "K2");
             scc_type =
@@ -196,7 +196,7 @@
                   ]
                 )));
             scc_refs = []; scc_value = None; scc_is_shape_key = false;
-            scc_const_value = Typing_defs.Const_value.CVAbsent };
+            scc_const_value = (Typing_defs.Const_value.CVString "c") };
           { Shallow_decl_defs.scc_abstract = Typing_defs.CCConcrete;
             scc_name = ([20:9-10], "B");
             scc_type =

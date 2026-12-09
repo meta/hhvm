@@ -188,7 +188,9 @@ FoldedClass {
             origin: "\\E",
             refs: [],
             is_shape_key: false,
-            value: CVAbsent,
+            value: CVString(
+                "fred astaire",
+            ),
         },
         "ginger": ClassConst {
             is_synthesized: false,
@@ -198,7 +200,9 @@ FoldedClass {
             origin: "\\E",
             refs: [],
             is_shape_key: false,
-            value: CVAbsent,
+            value: CVString(
+                "ginger rogers",
+            ),
         },
     },
     extends: {
