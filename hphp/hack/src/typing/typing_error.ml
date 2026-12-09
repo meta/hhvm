@@ -43,7 +43,7 @@ module Primary = struct
           reason_pos: Pos_or_decl.t;
           class_name: string;
           const_name: string;
-          const_kind: [ `Enum | `EnumClass | `ClassConst ];
+          const_kind: [ `Enum | `EnumClass | `HhiEnum | `ClassConst ];
         }
       | Shape_key_class_const_nameof_self_in_trait of {
           pos: Pos.t;

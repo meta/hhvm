@@ -1,0 +1,170 @@
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_INT` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:13:21
+11 | }
+12 | 
+13 | function hint(shape(HH\TypeStructureKind::OF_INT => int) $s): void {}
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+14 | 
+15 | function ordinary_uses(): dict<HH\TypeStructureKind, int> {
+
+typestructure.hhi:20:5
+18 |   enum TypeStructureKind: int {
+19 |     OF_VOID = 0;
+20 |     OF_INT = 0;
+   |     ^^^^^^ [2]
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_INT` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:23:5
+21 | function shape_key_uses(): void {
+22 |   $s = shape(
+23 |     HH\TypeStructureKind::OF_INT => 1,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+24 |     HH\TypeStructureKind::OF_STRING => 2,
+25 |   );
+
+typestructure.hhi:20:5
+18 |   enum TypeStructureKind: int {
+19 |     OF_VOID = 0;
+20 |     OF_INT = 0;
+   |     ^^^^^^ [2]
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_STRING` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:24:5
+22 |   $s = shape(
+23 |     HH\TypeStructureKind::OF_INT => 1,
+24 |     HH\TypeStructureKind::OF_STRING => 2,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+25 |   );
+26 |   $_ = shape(ImportedKind::OF_INT => 1);
+
+typestructure.hhi:23:5
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+23 |     OF_STRING = 0;
+   |     ^^^^^^^^^ [2]
+24 |     OF_RESOURCE = 0;
+25 |     OF_NUM = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_INT` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:26:14
+24 |     HH\TypeStructureKind::OF_STRING => 2,
+25 |   );
+26 |   $_ = shape(ImportedKind::OF_INT => 1);
+   |              ^^^^^^^^^^^^^^^^^^^^ [1]
+27 |   $_ = $s[HH\TypeStructureKind::OF_INT];
+28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+
+typestructure.hhi:20:5
+18 |   enum TypeStructureKind: int {
+19 |     OF_VOID = 0;
+20 |     OF_INT = 0;
+   |     ^^^^^^ [2]
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_INT` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:27:11
+25 |   );
+26 |   $_ = shape(ImportedKind::OF_INT => 1);
+27 |   $_ = $s[HH\TypeStructureKind::OF_INT];
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+29 |   $_ = Shapes::idx($s, HH\TypeStructureKind::OF_INT);
+
+typestructure.hhi:20:5
+18 |   enum TypeStructureKind: int {
+19 |     OF_VOID = 0;
+20 |     OF_INT = 0;
+   |     ^^^^^^ [2]
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_STRING` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:28:6
+26 |   $_ = shape(ImportedKind::OF_INT => 1);
+27 |   $_ = $s[HH\TypeStructureKind::OF_INT];
+28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+29 |   $_ = Shapes::idx($s, HH\TypeStructureKind::OF_INT);
+30 |   $_ = shape(HH\MemoizeOption::KeyedByIC => 1);
+
+typestructure.hhi:23:5
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+23 |     OF_STRING = 0;
+   |     ^^^^^^^^^ [2]
+24 |     OF_RESOURCE = 0;
+25 |     OF_NUM = 0;
+
+error: Typing[4534] Built-in enum member `HH\TypeStructureKind::OF_INT` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:29:24
+27 |   $_ = $s[HH\TypeStructureKind::OF_INT];
+28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+29 |   $_ = Shapes::idx($s, HH\TypeStructureKind::OF_INT);
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+30 |   $_ = shape(HH\MemoizeOption::KeyedByIC => 1);
+31 | }
+
+typestructure.hhi:20:5
+18 |   enum TypeStructureKind: int {
+19 |     OF_VOID = 0;
+20 |     OF_INT = 0;
+   |     ^^^^^^ [2]
+21 |     OF_BOOL = 0;
+22 |     OF_FLOAT = 0;
+
+error: Typing[4052] A shape field name must be an `int` or `string` [1]
+-> Not a value of type HH\MemberOf<HH\MemoizeOption, ~string> [2]
+
+hhi_enum_keys.php:30:14
+ 28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+ 29 |   $_ = Shapes::idx($s, HH\TypeStructureKind::OF_INT);
+ 30 |   $_ = shape(HH\MemoizeOption::KeyedByIC => 1);
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+ 31 | }
+
+implicit_context.hhi:116:12
+114 |      * Incorporate the Implicit Context state into the memoization cache key.
+115 |      */
+116 |     string KeyedByIC = 'KeyedByIC';
+    |            ^^^^^^^^^ [2]
+117 |     /**
+118 |      * Do not incorporate the Implicit Context state into the memoization cache
+
+error: Typing[4534] Built-in enum member `HH\MemoizeOption::KeyedByIC` cannot be used as a shape key [1]
+-> The value in this HHI declaration may not match the runtime value [2]
+
+hhi_enum_keys.php:30:14
+ 28 |   $s[HH\TypeStructureKind::OF_STRING] = 42;
+ 29 |   $_ = Shapes::idx($s, HH\TypeStructureKind::OF_INT);
+ 30 |   $_ = shape(HH\MemoizeOption::KeyedByIC => 1);
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+ 31 | }
+
+implicit_context.hhi:116:12
+114 |      * Incorporate the Implicit Context state into the memoization cache key.
+115 |      */
+116 |     string KeyedByIC = 'KeyedByIC';
+    |            ^^^^^^^^^ [2]
+117 |     /**
+118 |      * Do not incorporate the Implicit Context state into the memoization cache
+
+9 errors found

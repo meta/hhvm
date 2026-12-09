@@ -24,6 +24,17 @@ end
 module Make (Env : Env) = struct
   include TShapeField.Make (Env)
 
+  let is_hhi_enum_member env const =
+    Pos_or_decl.is_hhi const.cc_pos
+    &&
+    match Env.get_class env const.cc_origin with
+    | Decl_entry.Found origin ->
+      let kind = Folded_class.kind origin in
+      Ast_defs.is_c_enum kind || Ast_defs.is_c_enum_class kind
+    | Decl_entry.DoesNotExist
+    | Decl_entry.NotYetAvailable ->
+      false
+
   let runtime_value env (field : tshape_field_name) : shape_key_value option =
     match field with
     | TSFregex_group (_, literal) ->
@@ -44,6 +55,7 @@ module Make (Env : Env) = struct
       |> Option.bind ~f:(fun const ->
              match const.cc_abstract with
              | CCAbstract _ -> None
+             | CCConcrete when is_hhi_enum_member env const -> None
              | CCConcrete ->
                Const_value.concrete_value ~member_name const.cc_value)
 end

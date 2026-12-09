@@ -95,7 +95,15 @@ let check_shape_key_value env pos c cls cc =
 
 let check_shape_key_use env pos cls const_name class_const =
   let is_enum_class = Ast_defs.is_c_enum_class (Cls.kind cls) in
-  if Ast_defs.is_c_enum (Cls.kind cls) || is_enum_class then begin
+  if Typing_shape_key.is_hhi_enum_member env class_const then
+    emit_shape_key_const_value_unresolvable
+      env
+      ~pos
+      ~reason_pos:class_const.cc_pos
+      ~class_name:(Utils.strip_ns class_const.cc_origin)
+      ~const_name
+      ~const_kind:`HhiEnum
+  else if Ast_defs.is_c_enum (Cls.kind cls) || is_enum_class then begin
     if
       Option.is_none
         (Const_value.concrete_value

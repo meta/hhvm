@@ -23,10 +23,13 @@ end
 module Make (Env : Env) : sig
   include module type of TShapeField.Make (Env)
 
+  (** Whether the resolved member was declared in a bundled HHI enum, including
+      when it is referenced through a different receiver. *)
+  val is_hhi_enum_member : Env.env -> class_const -> bool
+
   (** The runtime array key that [field] denotes, or [None] when it is not
-      statically known: a missing class or constant, an abstract constant, or
-      a constant without a recorded value. Records dependencies on the classes
-      and constants it reads. *)
+      statically known. Values of bundled HHI enum members are not trusted.
+      Records dependencies on the classes and constants it reads. *)
   val runtime_value : Env.env -> tshape_field_name -> shape_key_value option
 end
 

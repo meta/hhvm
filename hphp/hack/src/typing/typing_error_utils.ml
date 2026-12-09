@@ -438,6 +438,12 @@ end = struct
         | `EnumClass ->
           requires_literal
             ("Enum class constant " ^ const_name_coded ^ " used as a shape key")
+        | `HhiEnum ->
+          ( "Built-in enum member "
+            ^ const_name_coded
+            ^ " cannot be used as a shape key",
+            "The value in this HHI declaration may not match the runtime value"
+          )
       in
       let claim = lazy (pos, message)
       and reasons = lazy [(reason_pos, reason)] in
