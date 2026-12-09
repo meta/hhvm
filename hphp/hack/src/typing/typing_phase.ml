@@ -663,17 +663,21 @@ and localize_ ~(ety_env : expand_env) env (dty : decl_ty) :
       (Shape_simple
         { s_origin = _; s_unknown_value = shape_kind; s_fields = tym }) ->
     let ety_env_targ = { ety_env with under_type_constructor = true } in
-    let (((env, cycles_shape), ty_err_opt1), tym) =
-      ShapeFieldMap.map_env_ty_err_opt
-        (fun (env, cycles_acc) ty ->
-          let ((env, err, cycles), ty) =
-            localize ~ety_env:ety_env_targ env ty
-          in
-          (((env, cycles @ cycles_acc), err), ty))
-        (env, [])
-        tym
-        ~combine_ty_errs:Typing_error.multiple_opt
+    let localize_field
+        (env, cycles, errors) name { sft_optional; sft_ty } fields =
+      let ((env, err, field_cycles), sft_ty) =
+        localize ~ety_env:ety_env_targ env sft_ty
+      in
+      let errors =
+        Option.value_map err ~default:errors ~f:(fun err -> err :: errors)
+      in
+      ( (env, field_cycles @ cycles, errors),
+        TShapeMap.add name { sft_optional; sft_ty } fields )
     in
+    let ((env, cycles_shape, errors), tym) =
+      TShapeMap.fold_env (env, [], []) localize_field tym TShapeMap.empty
+    in
+    let ty_err_opt1 = Typing_error.multiple_opt errors in
     let ((env, ty_err_opt2, cycles_unknown_value), shape_kind) =
       localize ~ety_env:ety_env_targ env shape_kind
     in
