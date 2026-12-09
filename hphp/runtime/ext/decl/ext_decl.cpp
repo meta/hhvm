@@ -131,6 +131,7 @@ const StaticString s_is_inout("is_inout");
 const StaticString s_has_default("has_default");
 const StaticString s_default_value("default_value");
 const StaticString s_is_readonly("is_readonly");
+const StaticString s_is_named("is_named");
 const StaticString s_is_const("is_const");
 const StaticString s_is_lateinit("is_lateinit");
 const StaticString s_is_lsb("is_lsb");
@@ -400,6 +401,7 @@ Array populateMethodParams(const rust::Vec<hackc::ExtDeclMethodParam>& params) {
     maybeSetBool(info, param.has_default, s_has_default);
     maybeSetBool(info, param.is_readonly, s_is_readonly);
     maybeSetBool(info, param.is_optional, s_is_optional);
+    maybeSetBool(info, param.is_named, s_is_named);
     maybeSet(info, param.def_value, s_default_value, rustToString);
     arr.append(info);
   }

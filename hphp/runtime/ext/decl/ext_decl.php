@@ -166,6 +166,7 @@ namespace HH {
     ?'has_default' => bool,
     ?'is_readonly' => bool,
     ?'is_optional' => bool,
+    ?'is_named' => bool,
   );
 
   type ExtDeclSignature = shape(
