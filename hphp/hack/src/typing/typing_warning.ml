@@ -278,6 +278,19 @@ module Redundant_require_this_as = struct
   }
 end
 
+module Shapes_key_exists = struct
+  type kind =
+    | Always_true
+    | Always_false of
+        [ `Nothing of Pos_or_decl.t Message.t list Lazy.t | `Undefined ]
+
+  type t = {
+    kind: kind;
+    field_name: string;
+    decl_pos: Pos_or_decl.t;
+  }
+end
+
 type (_, _) kind =
   | Sketchy_equality : (Sketchy_equality.t, warn) kind
   | Is_as_always : (Is_as_always.t, migrated) kind
@@ -308,5 +321,6 @@ type (_, _) kind =
   | Sealed_not_override : (Sealed_not_override.t, warn) kind
   | Redundant_require_this_as : (Redundant_require_this_as.t, warn) kind
   | Redundant_concurrent : (unit, warn) kind
+  | Shapes_key_exists : (Shapes_key_exists.t, warn) kind
 
 type ('x, 'a) t = Pos.t * ('x, 'a) kind * 'x

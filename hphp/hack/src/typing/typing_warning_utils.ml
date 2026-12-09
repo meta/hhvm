@@ -991,6 +991,41 @@ module Redundant_concurrent = struct
   let quickfixes () = []
 end
 
+module Shapes_key_exists = struct
+  open Typing_warning.Shapes_key_exists
+
+  type nonrec t = t
+
+  let codes =
+    [Codes.ShapesKeyExistsAlwaysTrue; Codes.ShapesKeyExistsAlwaysFalse]
+
+  let code { kind; _ } =
+    match kind with
+    | Always_true -> Codes.ShapesKeyExistsAlwaysTrue
+    | Always_false _ -> Codes.ShapesKeyExistsAlwaysFalse
+
+  let claim { kind; _ } =
+    match kind with
+    | Always_true -> "This `Shapes::keyExists()` check is always true"
+    | Always_false _ -> "This `Shapes::keyExists()` check is always false"
+
+  let reasons { kind; field_name; decl_pos } =
+    let field = Markdown_lite.md_codify field_name in
+    match kind with
+    | Always_true ->
+      [(decl_pos, "The field " ^ field ^ " exists because of this definition")]
+    | Always_false `Undefined ->
+      [(decl_pos, "The field " ^ field ^ " is not defined in this shape")]
+    | Always_false (`Nothing (lazy reason)) ->
+      ( decl_pos,
+        "The type of the field "
+        ^ field
+        ^ " in this shape doesn't allow any values" )
+      :: reason
+
+  let quickfixes _ = []
+end
+
 let module_of (type a x) (kind : (x, a) Typing_warning.kind) :
     (module Warning with type t = x) =
   match kind with
@@ -1027,6 +1062,7 @@ let module_of (type a x) (kind : (x, a) Typing_warning.kind) :
   | Typing_warning.Redundant_require_this_as ->
     (module Redundant_require_this_as)
   | Typing_warning.Redundant_concurrent -> (module Redundant_concurrent)
+  | Typing_warning.Shapes_key_exists -> (module Shapes_key_exists)
 
 let module_of_migrated
     (type x) (kind : (x, Typing_warning.migrated) Typing_warning.kind) :
@@ -1074,6 +1110,7 @@ let is_type_dependent (type a x) (kind : (x, a) Typing_warning.kind) : bool =
   | Typing_warning.Dynamic_call -> true
   | Typing_warning.Dynamic_return -> true
   | Typing_warning.Tany_found -> true
+  | Typing_warning.Shapes_key_exists -> true
 
 let code_is_enabled tcopt code =
   match Typechecker_options.hack_warnings tcopt with

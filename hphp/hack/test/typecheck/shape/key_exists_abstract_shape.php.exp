@@ -1,4 +1,4 @@
-error: Typing[4250] This `Shapes::keyExists()` check is always false [1]
+warning: Warn[12050] This `Shapes::keyExists()` check is always false [1]
 -> The field `c` is not defined in this shape [2]
 
 key_exists_abstract_shape.php:7:9

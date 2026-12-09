@@ -1,4 +1,4 @@
-error: Typing[4249] This `Shapes::keyExists()` check is always true [1]
+warning: Warn[12049] This `Shapes::keyExists()` check is always true [1]
 -> The field `a` exists because of this definition [2]
 
 shape_refine_not_keyExists.php:4:7

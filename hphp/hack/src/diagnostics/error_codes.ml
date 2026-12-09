@@ -556,8 +556,8 @@ module Typing = struct
     (* | ReturnVoidToRxMismatchDEPRECATED [@value 4246] *)
     (* | ReturnsVoidToRxAsNonExpressionStatementDEPRECATED [@value 4247] *)
     (* | NonawaitedAwaitableInReactiveContextDEPRECATED [@value 4248] *)
-    | ShapesKeyExistsAlwaysTrue [@value 4249]
-    | ShapesKeyExistsAlwaysFalse [@value 4250]
+    (* | ShapesKeyExistsAlwaysTrue [@value 4249] *)
+    (* | ShapesKeyExistsAlwaysFalse [@value 4250] *)
     | ShapesMethodAccessWithNonExistentField [@value 4251]
     | NonClassMember [@value 4252]
     (* | PassingArrayCellByRefDEPRECATED [@value 4253] *)
@@ -893,6 +893,8 @@ module Warning = struct
     (* | ShapeKeyClassConstValueUnresolvableDEPRECATED [@value 12046] *)
     (* | ShapeKeyEnumConstValueUnresolvableDEPRECATED [@value 12047] *)
     | RedundantConcurrent [@value 12048]
+    | ShapesKeyExistsAlwaysTrue [@value 12049]
+    | ShapesKeyExistsAlwaysFalse [@value 12050]
   (* Add new Warning codes here! Comment out when deprecating. *)
   [@@deriving enum, ord, show { with_path = false }]
 end

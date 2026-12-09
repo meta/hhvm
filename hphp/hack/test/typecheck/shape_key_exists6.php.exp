@@ -1,3 +1,14 @@
+warning: Warn[12049] This `Shapes::keyExists()` check is always true [1]
+-> The field `z` exists because of this definition [2]
+
+shape_key_exists6.php:6:10
+4 | 
+5 | function test(): string {
+6 |   return Shapes::keyExists(shape('z' => 3), 'z');
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+  |                                         ^ [2]
+7 | }
+
 error: Typing[4110] Invalid return type [1]
 -> Expected `string` [2]
 -> But got `bool` [3]
@@ -18,16 +29,5 @@ Shapes.hhi:55:10
    |          ^^^^ [3]
 56 | 
 57 |     /**
-
-error: Typing[4249] This `Shapes::keyExists()` check is always true [1]
--> The field `z` exists because of this definition [2]
-
-shape_key_exists6.php:6:10
-4 | 
-5 | function test(): string {
-6 |   return Shapes::keyExists(shape('z' => 3), 'z');
-  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ [1]
-  |                                         ^ [2]
-7 | }
 
 2 errors found

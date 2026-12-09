@@ -1,4 +1,4 @@
-error: Typing[4250] This `Shapes::keyExists()` check is always false [1]
+warning: Warn[12050] This `Shapes::keyExists()` check is always false [1]
 -> The type of the field `a` in this shape doesn't allow any values [2]
 -> It is nothing [3]
 

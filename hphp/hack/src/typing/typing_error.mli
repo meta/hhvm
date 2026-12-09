@@ -72,18 +72,6 @@ module Primary : sig
           witness_ty_name: string Lazy.t;
         }
       | Invalid_shape_remove_key of Pos.t
-      | Shapes_key_exists_always_true of {
-          pos: Pos.t;
-          field_name: string;
-          decl_pos: Pos_or_decl.t;
-        }
-      | Shapes_key_exists_always_false of {
-          pos: Pos.t;
-          field_name: string;
-          decl_pos: Pos_or_decl.t;
-          reason:
-            [ `Nothing of Pos_or_decl.t Message.t list Lazy.t | `Undefined ];
-        }
       | Shapes_method_access_with_non_existent_field of {
           pos: Pos.t;
           field_name: string;

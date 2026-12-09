@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<060eabc98cb365f0d8d79043176e7546>>
+// @generated SignedSource<<db5a770a66feb6a78b4b0369e8cb257c>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -403,8 +403,6 @@ pub enum Typing {
     WrongExpressionKindAttribute = 4231,
     ExtendSealed = 4238,
     ComparisonInvalidTypes = 4240,
-    ShapesKeyExistsAlwaysTrue = 4249,
-    ShapesKeyExistsAlwaysFalse = 4250,
     ShapesMethodAccessWithNonExistentField = 4251,
     NonClassMember = 4252,
     AmbiguousObjectAccess = 4256,
@@ -670,6 +668,8 @@ pub enum Warning {
     DynamicReturn = 12044,
     ReadonlyPropertyOverride = 12045,
     RedundantConcurrent = 12048,
+    ShapesKeyExistsAlwaysTrue = 12049,
+    ShapesKeyExistsAlwaysFalse = 12050,
 }
 impl TrivialDrop for Warning {}
 arena_deserializer::impl_deserialize_in_arena!(Warning);

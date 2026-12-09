@@ -519,19 +519,6 @@ end = struct
       in
       create ~code:Error_code.InvalidShapeRemoveKey ~claim ()
 
-    let shapes_key_exists_always_true pos field_name decl_pos =
-      let claim = lazy (pos, "This `Shapes::keyExists()` check is always true")
-      and reasons =
-        lazy
-          [
-            ( decl_pos,
-              "The field "
-              ^ Markdown_lite.md_codify field_name
-              ^ " exists because of this definition" );
-          ]
-      in
-      create ~code:Error_code.ShapesKeyExistsAlwaysTrue ~claim ~reasons ()
-
     let shape_field_non_existence_reason pos name = function
       | `Undefined ->
         lazy
@@ -548,13 +535,6 @@ end = struct
               ^ Markdown_lite.md_codify name
               ^ " in this shape doesn't allow any values" )
             :: reason)
-
-    let shapes_key_exists_always_false pos field_name decl_pos reason =
-      let claim = lazy (pos, "This `Shapes::keyExists()` check is always false")
-      and reasons =
-        shape_field_non_existence_reason decl_pos field_name reason
-      in
-      create ~code:Error_code.ShapesKeyExistsAlwaysFalse ~claim ~reasons ()
 
     let shapes_method_access_with_non_existent_field
         pos field_name method_name decl_pos reason =
@@ -627,10 +607,6 @@ end = struct
         ->
         shape_field_type_mismatch pos ty_name witness_pos witness_ty_name
       | Invalid_shape_remove_key pos -> invalid_shape_remove_key pos
-      | Shapes_key_exists_always_true { pos; field_name; decl_pos } ->
-        shapes_key_exists_always_true pos field_name decl_pos
-      | Shapes_key_exists_always_false { pos; field_name; decl_pos; reason } ->
-        shapes_key_exists_always_false pos field_name decl_pos reason
       | Shapes_method_access_with_non_existent_field
           { pos; field_name; method_name; decl_pos; reason } ->
         shapes_method_access_with_non_existent_field
