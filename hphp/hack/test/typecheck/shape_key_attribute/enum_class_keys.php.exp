@@ -1,0 +1,85 @@
+error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
+-> The constant is declared here [2]
+
+enum_class_keys.php:8:21
+ 3 | enum class EnumClassKeys: mixed {
+ 4 |   int INT = 1;
+ 5 |   string STRING = 's';
+   |          ^^^^^^ [2]
+ 6 | }
+ 7 | 
+ 8 | function hint(shape(EnumClassKeys::STRING => int) $s): int {
+   |                     ^^^^^^^^^^^^^^^^^^^^^ [1]
+ 9 |   return $s[EnumClassKeys::STRING];
+10 | }
+
+error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
+-> The constant is declared here [2]
+
+enum_class_keys.php:9:13
+ 3 | enum class EnumClassKeys: mixed {
+ 4 |   int INT = 1;
+ 5 |   string STRING = 's';
+   |          ^^^^^^ [2]
+ 6 | }
+ 7 | 
+ 8 | function hint(shape(EnumClassKeys::STRING => int) $s): int {
+ 9 |   return $s[EnumClassKeys::STRING];
+   |             ^^^^^^^^^^^^^^^^^^^^^ [1]
+10 | }
+11 | 
+
+error: Typing[4534] Enum class constant `EnumClassKeys::INT` is temporarily not supported as a shape key [1]
+-> The constant is declared here [2]
+
+enum_class_keys.php:13:14
+ 2 | 
+ 3 | enum class EnumClassKeys: mixed {
+ 4 |   int INT = 1;
+   |       ^^^ [2]
+ 5 |   string STRING = 's';
+ 6 | }
+   :
+11 | 
+12 | function operations(shape(...) $s): void {
+13 |   $_ = shape(EnumClassKeys::INT => 42);
+   |              ^^^^^^^^^^^^^^^^^^ [1]
+14 |   $s[EnumClassKeys::STRING] = 42;
+15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
+
+error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
+-> The constant is declared here [2]
+
+enum_class_keys.php:14:6
+ 3 | enum class EnumClassKeys: mixed {
+ 4 |   int INT = 1;
+ 5 |   string STRING = 's';
+   |          ^^^^^^ [2]
+ 6 | }
+ 7 | 
+   :
+12 | function operations(shape(...) $s): void {
+13 |   $_ = shape(EnumClassKeys::INT => 42);
+14 |   $s[EnumClassKeys::STRING] = 42;
+   |      ^^^^^^^^^^^^^^^^^^^^^ [1]
+15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
+16 | }
+
+error: Typing[4534] Enum class constant `EnumClassKeys::STRING` is temporarily not supported as a shape key [1]
+-> The constant is declared here [2]
+
+enum_class_keys.php:15:24
+ 3 | enum class EnumClassKeys: mixed {
+ 4 |   int INT = 1;
+ 5 |   string STRING = 's';
+   |          ^^^^^^ [2]
+ 6 | }
+ 7 | 
+   :
+13 |   $_ = shape(EnumClassKeys::INT => 42);
+14 |   $s[EnumClassKeys::STRING] = 42;
+15 |   $_ = Shapes::idx($s, EnumClassKeys::STRING);
+   |                        ^^^^^^^^^^^^^^^^^^^^^ [1]
+16 | }
+
+5 errors found

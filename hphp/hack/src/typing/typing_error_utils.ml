@@ -419,26 +419,30 @@ end = struct
       let const_name_coded =
         Markdown_lite.md_codify (class_name ^ "::" ^ const_name)
       in
-      let claim =
-        lazy
-          ( pos,
-            (match const_kind with
-            | `Enum ->
-              "Enum constant " ^ const_name_coded ^ " used as a shape key"
-            | `ClassConst ->
-              "Class constant "
-              ^ const_name_coded
-              ^ " marked with `<<__ShapeKey>>`")
-            ^ " must be initialized with a string or integer literal, or a `nameof` expression"
-          )
-      and reasons =
-        lazy
-          [
-            ( reason_pos,
-              "Class pointers, constant forwarding, and computed expressions are not allowed"
-            );
-          ]
+      let requires_literal subject =
+        ( subject
+          ^ " must be initialized with a string or integer literal, or a `nameof` expression",
+          "Class pointers, constant forwarding, and computed expressions are not allowed"
+        )
       in
+      let (message, reason) =
+        match const_kind with
+        | `Enum ->
+          requires_literal
+            ("Enum constant " ^ const_name_coded ^ " used as a shape key")
+        | `ClassConst ->
+          requires_literal
+            ("Class constant "
+            ^ const_name_coded
+            ^ " marked with `<<__ShapeKey>>`")
+        | `EnumClass ->
+          ( "Enum class constant "
+            ^ const_name_coded
+            ^ " is temporarily not supported as a shape key",
+            "The constant is declared here" )
+      in
+      let claim = lazy (pos, message)
+      and reasons = lazy [(reason_pos, reason)] in
       create
         ~code:Error_code.ShapeKeyClassConstValueUnresolvable
         ~claim
