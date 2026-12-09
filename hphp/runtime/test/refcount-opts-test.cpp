@@ -925,6 +925,178 @@ TEST(RefcountOpts, ReleaseReceiverAfterThrowingCall) {
 }
 
 /*
+ *                 value = LdLoc 0: Dict|Null
+ *                      IncRef value
+ *                     StStk -1, value
+ *              EnterInlineFrame<copy> (func-entry only)
+ *                   Call / CallFuncEntry
+ *                      /         \
+ *                   return      catch
+ *                      \         /
+ *                 CheckType<Dict> value
+ *                      /         \
+ *                 IncRef dict   (nothing)
+ *                      \         /
+ *                    DecRefNZ value
+ *
+ * The callee consumes the argument on both return and unwind. Local 0 may
+ * own the only other reference. The selected continuation temporarily retains
+ * the value; the other continuation exits immediately.
+ */
+TEST(RefcountOpts, RetainMovedArgumentAcrossCall) {
+  auto const emitter = assemble_string(
+    R"(.function N refcount_moved_argument(N $arg) {
+  Null
+  RetC None
+})",
+    "refcount-moved-argument.php", SHA1{uint64_t{1}}, nullptr,
+    RepoOptions::defaults().packageInfo(), UnitEmitterAttributes::defaults(),
+    false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  auto const bytecode = emitter->create();
+  auto const callee = bytecode->funcs()[0];
+  for (auto const op : {Call, CallFuncEntry}) {
+    for (auto const unwind : {false, true}) {
+      SCOPED_TRACE(::testing::Message()
+                   << opcodeName(op) << ", unwind=" << unwind);
+      IRUnit unit{test_context};
+      BCContext const bcctx{test_marker(), 0};
+      auto const fp = unit.gen(DefFP, bcctx, DefFPData{std::nullopt});
+      auto const sp = unit.gen(DefRegSP, bcctx,
+                              DefStackData{SBInvOffset{0}, SBInvOffset{0}});
+      auto const value =
+        unit.gen(LdLoc, bcctx, TDict | TInitNull, LocalId{0}, fp->dst());
+      auto const retain = unit.gen(IncRef, bcctx, value->dst());
+      unit.entry()->push_back({
+        fp, sp, value, retain,
+        unit.gen(StStk, bcctx, IRSPRelOffsetData{IRSPRelOffset{-1}},
+                 sp->dst(), value->dst())
+      });
+      auto callFP = sp->dst();
+      if (op == CallFuncEntry) {
+        auto const calleeFP = unit.gen(
+          DefCalleeFP, bcctx,
+          DefCalleeFPData{IRSPRelOffset{0}, callee, 1, SrcKey{},
+                          IRSPRelOffset{0}, SBInvOffset{0}, 0},
+          sp->dst(), fp->dst()
+        );
+        unit.entry()->push_back({calleeFP,
+          unit.gen(EnterInlineFrame, bcctx, EnterInlineFrameData::Copy(1),
+                   calleeFP->dst())});
+        callFP = calleeFP->dst();
+      }
+      auto const caught = unit.defBlock();
+      unit.defLabel(0, caught, bcctx);
+      caught->push_back(unit.gen(BeginCatch, bcctx, TObj | TNullptr));
+      auto const returned = unit.defBlock();
+      auto const call = op == Call
+        ? unit.gen(Call, bcctx,
+                   CallData{IRSPRelOffset{-1}, 1, 0, 0, nullptr, 0,
+                            false, false, true, false, false, false},
+                   caught, sp->dst(), fp->dst(), unit.cns(callee),
+                   unit.cns(TNullptr), unit.cns(int64_t{0}))
+        : unit.gen(CallFuncEntry, bcctx,
+                   CallFuncEntryData{callee, 1, 0, false, false},
+                   caught, callFP, fp->dst(), unit.cns(callee),
+                   unit.cns(TNullptr));
+      call->setNext(returned);
+      unit.entry()->push_back(call);
+      (unwind ? returned : caught)->push_back(
+        unit.gen(Unreachable, bcctx, ASSERT_REASON));
+      auto const counted = unit.defBlock();
+      auto const join = unit.defBlock();
+      auto const check = unit.gen(CheckType, bcctx, TDict, join, value->dst());
+      check->setNext(counted);
+      (unwind ? caught : returned)->push_back(check);
+      auto const inc = unit.gen(IncRef, bcctx, check->dst());
+      counted->push_back({inc, unit.gen(Jmp, bcctx, join)});
+      auto const dec = unit.gen(DecRefNZ, bcctx, DecRefData{}, value->dst());
+      join->push_back({dec, unit.gen(Unreachable, bcctx, ASSERT_REASON)});
+      ASSERT_TRUE(checkEverything(unit));
+
+      optimizeRefcounts(unit);
+
+      EXPECT_EQ(IncRef, retain->op());
+      EXPECT_EQ(Nop, inc->op());
+      EXPECT_EQ(Nop, dec->op());
+      EXPECT_EQ(Nop, counted->front().op());
+      EXPECT_TRUE(checkEverything(unit));
+    }
+  }
+}
+
+/*
+ *                 value = LdLoc 0: Dict|Null
+ *                      IncRef value
+ *                      StMem p, value
+ *                       Call() ctx=nullptr
+ *                      /         \
+ *                   return      catch
+ *                      \         /
+ *                 CheckType<Dict> value
+ *                      /         \
+ *                 IncRef dict   (nothing)
+ *                      \         /
+ *                    DecRefNZ value
+ *
+ * p addresses an initially null property of a globally reachable object.
+ * The call can overwrite that property without receiving any arguments,
+ * leaving local 0 as the only owner. Exercise each continuation separately.
+ */
+TEST(RefcountOpts, RetainHeapReferenceAcrossZeroArgumentCall) {
+  for (auto const unwind : {false, true}) {
+    SCOPED_TRACE(::testing::Message() << "unwind=" << unwind);
+    IRUnit unit{test_context};
+    BCContext const bcctx{test_marker(), 0};
+    auto const fp = unit.gen(DefFP, bcctx, DefFPData{std::nullopt});
+    auto const sp = unit.gen(DefRegSP, bcctx,
+                            DefStackData{SBInvOffset{0}, SBInvOffset{0}});
+    auto const callee = unit.gen(Conjure, bcctx, TFunc);
+    auto const ptr = unit.gen(Conjure, bcctx, TLvalToProp);
+    auto const value =
+      unit.gen(LdLoc, bcctx, TDict | TInitNull, LocalId{0}, fp->dst());
+    auto const retain = unit.gen(IncRef, bcctx, value->dst());
+    auto const caught = unit.defBlock();
+    unit.defLabel(0, caught, bcctx);
+    caught->push_back(unit.gen(BeginCatch, bcctx, TObj | TNullptr));
+    auto const returned = unit.defBlock();
+    auto const call = unit.gen(
+      Call, bcctx,
+      CallData{IRSPRelOffset{0}, 0, 0, 0, nullptr, 0,
+               false, false, true, false, false, false},
+      caught, sp->dst(), fp->dst(), callee->dst(), unit.cns(TNullptr),
+      unit.cns(int64_t{0})
+    );
+    call->setNext(returned);
+    unit.entry()->push_back({fp, sp, callee, ptr, value, retain,
+                            unit.gen(StMem, bcctx, ptr->dst(), value->dst()),
+                            call});
+    (unwind ? returned : caught)->push_back(
+      unit.gen(Unreachable, bcctx, ASSERT_REASON));
+    auto const counted = unit.defBlock();
+    auto const join = unit.defBlock();
+    auto const check = unit.gen(CheckType, bcctx, TDict, join, value->dst());
+    check->setNext(counted);
+    (unwind ? caught : returned)->push_back(check);
+    auto const inc = unit.gen(IncRef, bcctx, check->dst());
+    counted->push_back({inc, unit.gen(Jmp, bcctx, join)});
+    auto const dec = unit.gen(DecRefNZ, bcctx, DecRefData{}, value->dst());
+    join->push_back({dec, unit.gen(Unreachable, bcctx, ASSERT_REASON)});
+    ASSERT_TRUE(checkEverything(unit));
+
+    optimizeRefcounts(unit);
+
+    EXPECT_EQ(IncRef, retain->op());
+    EXPECT_EQ(Nop, inc->op());
+    EXPECT_EQ(Nop, dec->op());
+    EXPECT_EQ(Nop, counted->front().op());
+    EXPECT_TRUE(checkEverything(unit));
+  }
+}
+
+/*
  *                 value = LdLoc 0: CountedVec
  *                        IncRef value
  *                     CheckArrayCOW value
