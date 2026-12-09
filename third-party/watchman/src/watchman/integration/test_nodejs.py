@@ -113,6 +113,7 @@ class NodeTestCase(WatchmanTestCase.TempDirPerTestMixin, unittest.TestCase):
         if status == -signal.SIGINT:
             Interrupt.setInterrupted()
             self.fail("Interrupted by SIGINT")
+            # pyrefly: ignore [unreachable]
             return
 
         if status != 0:
@@ -120,6 +121,7 @@ class NodeTestCase(WatchmanTestCase.TempDirPerTestMixin, unittest.TestCase):
                 "Exit status %d\n%s\n%s\n"
                 % (status, stdout.decode("utf-8"), stderr.decode("utf-8"))
             )
+            # pyrefly: ignore [unreachable]
             return
         # pyrefly: ignore [missing-attribute]
         self.assertTrue(True, self.getCommandArgs())
