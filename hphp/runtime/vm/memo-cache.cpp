@@ -385,7 +385,7 @@ template <typename S> struct Key {
     return proxy.equals(storage);
   }
 
-  size_t hash() const { return storage.cachedHash_; }
+  size_t hash() const noexcept { return storage.cachedHash_; }
 
   FuncId getFuncId() const {
     // storage contains header, which contains funcId in all shared caches
@@ -683,7 +683,9 @@ template <typename K> struct KeyHasher {
   size_t operator()(std::tuple<typename K::Header, P> k) const {
     return std::get<1>(k).hash(std::get<0>(k));
   }
-  size_t operator()(const K& k) const { return k.hash(); }
+  size_t operator()(const K& k) const noexcept(noexcept(k.hash())) {
+    return k.hash();
+  }
 };
 
 // The SharedOnlyKey has already been hashed, so its an identity here.
@@ -691,7 +693,7 @@ struct SharedOnlyKeyHasher {
   using folly_is_avalanching = std::true_type;
   using folly_assume_32bit_hash = std::true_type;
 
-  size_t operator()(SharedOnlyKey k) const { return k; }
+  size_t operator()(SharedOnlyKey k) const noexcept { return k; }
 };
 
 ////////////////////////////////////////////////////////////
@@ -724,6 +726,10 @@ template <typename K> struct MemoCache : MemoCacheBase {
     KeyEquals<K>,
     req::ConservativeAllocator<std::pair<const K, TVWrapper>>
   >;
+  // Keep the hasher noexcept so F14 rehashes this cache in a single pass. With
+  // a hasher that can throw, F14 hashes every item in a separate first pass so
+  // it can restore the table, which costs an extra pass and a hash buffer.
+  static_assert(std::is_nothrow_invocable_v<const KeyHasher<K>&, const K&>);
   Cache cache;
 
   MemoCache() = default;
@@ -755,6 +761,10 @@ struct SharedOnlyMemoCache : MemoCacheBase {
     std::equal_to<SharedOnlyKey>,
     req::ConservativeAllocator<std::pair<const SharedOnlyKey, TVWrapper>>
   >;
+  // Keep the hasher noexcept: see the matching assert in MemoCache.
+  static_assert(std::is_nothrow_invocable_v< //
+      const SharedOnlyKeyHasher&,
+      const SharedOnlyKey&>);
   Cache cache;
 
   SharedOnlyMemoCache() = default;
