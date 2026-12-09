@@ -2110,7 +2110,7 @@ void handle_call(Env& env, RCState& state, const IRInstruction& /*inst*/,
                  const CallEffects& e, PreAdder add_node) {
   // The call can affect any unsupported_refs
   observe_pending_requirements(state, add_node);
-  kill_unsupported_refs(state);
+  kill_unsupported_refs(state, add_node);
   pessimize_upper_bound_all_asets(env, state);
 
   // Figure out locations the call may cause stores to, then remove any memory
