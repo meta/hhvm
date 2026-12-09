@@ -1159,6 +1159,10 @@ prepare_release_train() {
   for entry in "${RELEASE_TRAIN_DEPENDENCIES[@]}"; do
     IFS='|' read -r dep repo rev sha256 <<< "$entry"
     prepare_getdeps_manifest_override "$dep" "$rev" >/dev/null
+    if [ "$dep" = proxygen ]; then
+      printf '\n[cmake.defines.all(os=linux,test=off)]\nBUILD_SAMPLES = OFF\n' \
+        >> "$GETDEPS_MANIFEST_OVERRIDE_DIR/$dep"
+    fi
     src_dir="$(prepare_release_train_source \
       "$dep" "$repo" "$rev" "$sha256")"
     GETDEPS_SOURCE_ARGS+=(--src-dir "$dep:$src_dir")

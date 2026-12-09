@@ -561,6 +561,7 @@ macro(hphp_link target)
   target_link_libraries(${target} ${VISIBILITY} re2::re2)
 
   target_link_libraries(${target} ${VISIBILITY} timelib)
+  target_link_libraries(${target} ${VISIBILITY} Boost::headers)
   target_link_libraries(${target} ${VISIBILITY} Folly::folly)
   target_link_libraries(${target} ${VISIBILITY} ${JEMALLOC_LIB})
   target_link_libraries(${target} ${VISIBILITY} wangle::wangle)

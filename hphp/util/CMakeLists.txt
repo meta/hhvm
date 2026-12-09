@@ -67,7 +67,7 @@ HHVM_RENDER_CONFIG_SPECIFICATION(
 auto_source_group("hphp_util" "${CMAKE_CURRENT_SOURCE_DIR}"
   ${ASM_SOURCES} ${CXX_SOURCES} ${HEADER_SOURCES})
 
-target_link_libraries(hphp_util brotli Folly::folly zstd magic_enum::magic_enum tbb)
+target_link_libraries(hphp_util boost brotli Folly::folly zstd magic_enum::magic_enum tbb)
 if (LIBNUMA_LIBRARIES)
   target_link_libraries(hphp_util ${LIBNUMA_LIBRARIES})
 endif()
