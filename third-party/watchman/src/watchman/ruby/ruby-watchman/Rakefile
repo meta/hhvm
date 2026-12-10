@@ -25,7 +25,6 @@ desc 'Build extension'
 task :make => %w[
   ext/ruby-watchman/Makefile
   ext/ruby-watchman/watchman.c
-  ext/ruby-watchman/watchman.h
 ] do
   Dir.chdir('ext/ruby-watchman') { system 'make' }
 end

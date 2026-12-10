@@ -5,7 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include "watchman.h"
+#include <ruby.h> // @manual
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
 #if defined(HAVE_RUBY_ST_H)
 #include <ruby/st.h>

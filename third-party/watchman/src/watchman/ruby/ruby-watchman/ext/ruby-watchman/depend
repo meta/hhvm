@@ -2,4 +2,4 @@
 
 CFLAGS += -Wall -Wextra -Wno-unused-parameter
 
-watchman.o: watchman.c watchman.h
+watchman.o: watchman.c

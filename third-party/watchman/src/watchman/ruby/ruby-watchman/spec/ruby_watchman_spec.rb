@@ -16,7 +16,7 @@ describe RubyWatchman do
 
   def little_endian?
     byte = [0xff00].pack('s')[0]
-    if byte.is_a?(Fixnum) # ie. Ruby 1.8
+    if byte.is_a?(Integer) # ie. Ruby 1.8
       byte.zero?
     elsif byte.is_a?(String) # ie. Ruby >= 1.9
       byte == "\x00"
