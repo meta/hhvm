@@ -10,18 +10,36 @@ open Hh_prelude
 
 (** Raw guidance shared by explicit stdout help and wrapped stderr injections. *)
 let content : string =
-  {agent_help|# Type-checking
-1. **Start with `hh --single`** for localized error signals (paths relative to
-   `www/`); iterate until it passes:
-   `cd "$(sl root)/www" && hh --single path/to/file.php`. For several files, repeat
-   the flag (`hh --single a.php --single b.php`) or use `hh --multi <listfile>`
-   (one path per line); extra bare paths are read as the www root, not as files.
-2. **Never stop there** — once edits are final, run full `hh` (no file args) to
-   catch cross-file breakage: `cd "$(sl root)/www" && hh`
-3. **Pass `--reason` with a concise explanation** for any non-trivial `hh`
-   command. It is unnecessary for plain `hh`, `hh --single`, and `hh --multi`.
+  {agent_help|# General guidance
+- `hh` uses a background server to recheck files and their fanout as they
+  change on disk. The server starts automatically when you run `hh`.
+- Only run `hh` from your checkout’s `www/` root, e.g.
+  `cd "$(sl root)/www" && hh`. Never pass a directory as an argument.
 
-# Locating a symbol's definition
+# Getting type-checking results
+- For results across all Hack files, run plain `hh`
+  (e.g. `cd "$(sl root)/www" && hh`).
+  + `hh foo.php`, `hh foo.php bar.php`, and `hh status` are invalid.
+    Do not use `hh check`.
+- Use `hh --single path/to/file.php` for results for individual files
+  + Pass paths relative to the current directory
+  + Repeat `--single` for multiple files, e.g.
+    `hh --single path/to/file.php --single path/to/other_file.php`.
+- Run `hh --multi list.txt` to check the listed files. One path per line,
+  relative to the current directory.
+
+## Workflow
+
+1. **Start with `hh --single path/to/file.php`** for edited files. Fix errors
+   and rerun until it passes.
+2. **Never stop there**:  Once edits are final, run plain `hh` to catch
+   cross-file breakages
+
+# Other features
+
+For queries such as `hh --identify`, pass `--reason 'brief explanation'`.
+
+## Locating a symbol's definition
 
 Facts-based autoloading means file paths need not match symbol names, so don't
 guess or glob for `<SymbolName>.php`; ask the typechecker:
