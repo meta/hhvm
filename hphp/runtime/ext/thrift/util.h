@@ -88,6 +88,30 @@ inline bool is_value_type_default(int8_t thrift_typeID, const Variant& value) {
     }
 }
 
+inline bool ttype_is_int(int8_t t) {
+  return ((t == T_BYTE) || ((t >= T_I16)  && (t <= T_I64)));
+}
+
+inline bool ttypes_are_compatible(int8_t t1, int8_t t2) {
+  // Integer types of different widths are considered compatible;
+  // otherwise the typeID must match.
+  return ((t1 == t2) || (ttype_is_int(t1) && ttype_is_int(t2)));
+}
+
+// Whether container elements written as `wire` can be read as the spec's
+// element type. As in fbthrift, readers skip elements that can't, leaving the
+// container empty. Float and string widths convert, as they did before
+// element types were checked.
+inline bool elem_ttypes_are_compatible(int8_t wire, int8_t spec) {
+  auto const isFloat = [](int8_t t) { return t == T_FLOAT || t == T_DOUBLE; };
+  auto const isString = [](int8_t t) {
+    return t == T_STRING || t == T_UTF8 || t == T_UTF16;
+  };
+  return ttypes_are_compatible(wire, spec) ||
+    (isFloat(wire) && isFloat(spec)) ||
+    (isString(wire) && isString(spec));
+}
+
 inline Array initialize_array(const uint32_t size) {
   // Reserve up to 16k entries for perf - but after that use "normal"
   // array expansion so that we ensure the data is actually there before

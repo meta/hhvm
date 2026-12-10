@@ -1117,6 +1117,15 @@ struct CompactReader {
       }
     }
 
+    // Consumes the elements of a container the spec can't hold and zeroes
+    // `size`, so the caller builds an empty container.
+    template <typename... ElemTypes>
+    void skipElements(uint32_t& size, ElemTypes... elemTypes) {
+      for (; size > 0; --size) {
+        (skip(elemTypes), ...);
+      }
+    }
+
     using IntMapInserter = folly::Function<void(int64_t, int64_t)>;
 
     void readIntMap(IntMapInserter inserter, uint32_t size) {
@@ -1218,6 +1227,10 @@ struct CompactReader {
       TType keyType, valueType;
       uint32_t size;
       readMapBegin(keyType, valueType, size);
+      if (!elem_ttypes_are_compatible(keyType, spec.ktype) ||
+          !elem_ttypes_are_compatible(valueType, spec.vtype)) {
+        skipElements(size, keyType, valueType);
+      }
       hasTypeWrapper = hasTypeWrapper || spec.val().isTypeWrapped;
       if (s_harray.equal(spec.format)) {
         return readMapHArray(spec, keyType, valueType, size, hasTypeWrapper);
@@ -1317,6 +1330,9 @@ struct CompactReader {
       TType valueType;
       uint32_t size;
       readListBegin(valueType, size);
+      if (!elem_ttypes_are_compatible(valueType, spec.vtype)) {
+        skipElements(size, valueType);
+      }
       hasTypeWrapper = hasTypeWrapper || spec.val().isTypeWrapped;
       if (s_harray.equal(spec.format)) {
         return readListHArray(spec, valueType, size, hasTypeWrapper);
@@ -1339,6 +1355,9 @@ struct CompactReader {
       TType valueType;
       uint32_t size;
       readListBegin(valueType, size);
+      if (!elem_ttypes_are_compatible(valueType, spec.vtype)) {
+        skipElements(size, valueType);
+      }
 
       if (s_harray.equal(spec.format)) {
         KeysetInit arr(size);

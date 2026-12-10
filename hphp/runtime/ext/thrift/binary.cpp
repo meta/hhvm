@@ -75,16 +75,6 @@ void throw_tprotocolexception(const OptString& what, long errorcode) {
   throw_object(s_TProtocolException, make_vec_array(what, errorcode));
 }
 
-inline bool ttype_is_int(int8_t t) {
-  return ((t == T_BYTE) || ((t >= T_I16)  && (t <= T_I64)));
-}
-
-inline bool ttypes_are_compatible(int8_t t1, int8_t t2) {
-  // Integer types of different widths are considered compatible;
-  // otherwise the typeID must match.
-  return ((t1 == t2) || (ttype_is_int(t1) && ttype_is_int(t2)));
-}
-
 template<typename Transport>
 struct BinaryReader {
   explicit BinaryReader(Transport&& transport, int options)
@@ -217,6 +207,10 @@ struct BinaryReader {
         transport.pull(types, 2);
         uint32_t size = transport.template readBE<uint32_t>();
         check_container_size(size);
+        if (!elem_ttypes_are_compatible(types[0], fieldspec.ktype) ||
+            !elem_ttypes_are_compatible(types[1], fieldspec.vtype)) {
+          skip_elements(size, types[0], types[1]);
+        }
         auto const& key_spec = fieldspec.key();
         auto const& val_spec = fieldspec.val();
         hasTypeWrapper = hasTypeWrapper || val_spec.isTypeWrapped;
@@ -282,6 +276,9 @@ struct BinaryReader {
         int8_t type = transport.template readBE<int8_t>();
         uint32_t size = transport.template readBE<uint32_t>();
         check_container_size(size);
+        if (!elem_ttypes_are_compatible(type, fieldspec.vtype)) {
+          skip_elements(size, type);
+        }
         auto const& val_spec = fieldspec.val();
         hasTypeWrapper = hasTypeWrapper || val_spec.isTypeWrapped;
         if (s_harray.equal(fieldspec.format)) {
@@ -322,6 +319,9 @@ struct BinaryReader {
         transport.pull(&size, 4);
         size = ntohl(size);
         check_container_size(size);
+        if (!elem_ttypes_are_compatible(type, fieldspec.vtype)) {
+          skip_elements(size, type);
+        }
         auto const& val_spec = fieldspec.val();
         if (s_harray.equal(fieldspec.format)) {
           KeysetInit arr(size);
@@ -397,6 +397,15 @@ struct BinaryReader {
     }
     return binary_deserialize_thrift(
         thrift_typeID, fieldspec, options, hasTypeWrapper);
+  }
+
+  // Consumes the elements of a container the spec can't hold and zeroes
+  // `size`, so the caller builds an empty container.
+  template <typename... ElemTypes>
+  void skip_elements(uint32_t& size, ElemTypes... elemTypes) {
+    for (; size > 0; --size) {
+      (skip_element(elemTypes), ...);
+    }
   }
 
   void skip_element(long thrift_typeID) {
