@@ -51,7 +51,7 @@ rayon = "1.11.0"
 regex = "1.13.1"
 relative_path = { path = "../utils/rust/relative_path" }
 sem_diff = { path = "sem_diff" }
-serde_json = { version = "1.0.154", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
+serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 strum = { version = "0.28.0", features = ["derive"] }
 textual = { path = "ir/conversions/textual/cargo/textual" }
 thiserror = "2.0.21"
