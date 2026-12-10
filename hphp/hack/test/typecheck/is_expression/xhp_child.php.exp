@@ -1,0 +1,20 @@
+warning: Warn[12009] This `is` check is always `true`. The expression on the left has type `arraykey` which is a subtype of `XHPChild`. [1]
+
+xhp_child.php:34:10
+32 | 
+33 | function arraykey_is_xhp_child(arraykey $x): bool {
+34 |   return $x is XHPChild;
+   |          ^^^^^^^^^^^^^^ [1]
+35 | }
+36 | 
+
+warning: Warn[12010] This `is` check is always `false`. The expression on the left has type `XHPChild` which shares no values with `bool`. [1]
+
+xhp_child.php:49:10
+47 | // A bool is not an XHP child.
+48 | function xhp_child_is_bool(XHPChild $x): bool {
+49 |   return $x is bool;
+   |          ^^^^^^^^^^ [1]
+50 | }
+
+2 errors found

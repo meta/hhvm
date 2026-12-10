@@ -576,10 +576,14 @@ module Subtype_negation = struct
     else if
       String.equal c1 SN.Classes.cString || String.equal c2 SN.Classes.cString
     then
-      (* Strings are disjoint from other classes, except for stringish *)
-      not
-        ((String.equal c1 SN.Classes.cStringish && is_nonexact ex1)
-        || (String.equal c2 SN.Classes.cStringish && is_nonexact ex2))
+      (* Strings are disjoint from other classes, except for Stringish and
+         XHPChild *)
+      let is_string_super c ex =
+        (String.equal c SN.Classes.cStringish
+        || String.equal c SN.Classes.cXHPChild)
+        && is_nonexact ex
+      in
+      not (is_string_super c1 ex1 || is_string_super c2 ex2)
     else
       match (Env.get_class env c1, Env.get_class env c2) with
       | (Decl_entry.Found c1_def, Decl_entry.Found c2_def) ->
@@ -13797,6 +13801,11 @@ let rec is_type_disjoint_help visited env ty1 ty2 =
   | (Tprim Aast.Tarraykey, Tclass ((_, cname), ex, _))
     when String.equal SN.Classes.cString cname
          || (String.equal cname SN.Classes.cStringish && is_nonexact ex) ->
+    false
+  (* Ints, floats and arraykeys are XHP children *)
+  | (Tprim Aast.(Tarraykey | Tint | Tfloat | Tnum), Tclass ((_, cname), ex, _))
+  | (Tclass ((_, cname), ex, _), Tprim Aast.(Tarraykey | Tint | Tfloat | Tnum))
+    when String.equal cname SN.Classes.cXHPChild && is_nonexact ex ->
     false
   (* Same as above case, runtime conflates equality of "A" === A::class *)
   | (Tprim Aast.Tarraykey, Tclass_ptr _)
