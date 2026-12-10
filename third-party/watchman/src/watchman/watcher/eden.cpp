@@ -39,6 +39,7 @@
 #include "watchman/root/Root.h"
 #include "watchman/scm/SCM.h"
 #include "watchman/thirdparty/wildmatch/wildmatch.h"
+#include "watchman/watcher/EdenSha1.h"
 #include "watchman/watcher/Watcher.h"
 #include "watchman/watcher/WatcherRegistry.h"
 
@@ -353,13 +354,8 @@ class EdenFileResult : public FileResult {
     switch (sha1_->getType()) {
       // Copy thrift SHA1Result aka (std::string) into
       // watchman FileResult::ContentHash aka (std::array<uint8_t, 20>)
-      case SHA1Result::Type::sha1: {
-        auto& hash = sha1_->sha1().as_const().value();
-        FileResult::ContentHash result;
-        std::copy(hash.begin(), hash.end(), result.begin());
-
-        return result;
-      }
+      case SHA1Result::Type::sha1:
+        return parseEdenSha1(sha1_->sha1().as_const().value());
 
       // Thrift error occured
       case SHA1Result::Type::error: {
