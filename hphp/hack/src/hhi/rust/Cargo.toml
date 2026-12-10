@@ -16,7 +16,7 @@ doctest = false
 clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 gen_hhi_contents_lib = { path = "cargo/gen_hhi_contents_lib" }
 generate_hhi_lib = { path = "../../generate_hhi/cargo/generate_hhi_lib" }
-walkdir = "2.3"
+walkdir = "3.1.0"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fbcode_build)"]}
