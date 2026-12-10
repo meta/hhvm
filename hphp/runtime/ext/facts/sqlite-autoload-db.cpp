@@ -24,6 +24,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -95,6 +96,16 @@ bool createFileWithPerms(const fs::path& path, ::gid_t gid, ::mode_t perms) {
   }
 
   return succeeded;
+}
+
+/**
+ * `getDBKey()` uses `ReadWrite` rather than `ReadWriteCreate` when
+ * `Autoload.DB.CanCreate` is false, so the DB was expected to exist already.
+ */
+bool isMissingAndNotCreatable(const SQLiteKey& key) {
+  std::error_code ec;
+  return key.m_mode == SQLite::OpenMode::ReadWrite &&
+      !fs::exists(key.m_path, ec) && !ec;
 }
 
 // Representation of inheritance kinds in the DB
@@ -939,9 +950,16 @@ struct SQLiteAutoloadDBImpl final : public SQLiteAutoloadDB {
               "underlying disk/filesystem may be unhealthy or out of space.\n";
           break;
         case SQLiteExc::Code::CANTOPEN:
-          explanation =
-              "The native Facts DB file could not be opened; check that its "
-              "directory exists and is readable/writable.\n";
+          explanation = isMissingAndNotCreatable(key)
+              ? "No native Facts DB has been built at this path, and this "
+                "process will not create one (Autoload.DB.CanCreate=false).\n"
+              : "The native Facts DB file could not be opened; check that its "
+                "directory exists and is readable/writable.\n";
+#ifdef HHVM_FACEBOOK
+          explanation +=
+              "See https://www.internalfb.com/code/fbsource/www/.llms/rules/"
+              "facts_db.md for how to fix this.\n";
+#endif
           break;
         case SQLiteExc::Code::PERM:
         case SQLiteExc::Code::READONLY:
