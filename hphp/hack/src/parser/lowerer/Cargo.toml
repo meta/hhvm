@@ -23,7 +23,7 @@ naming_special_names_rust = { path = "../../naming" }
 ocaml_helper = { path = "../../utils/ocaml_helper" }
 oxidized = { path = "../../oxidized" }
 parser_core_types = { path = "../cargo/core_types" }
-regex = "1.13.1"
+regex = "1.13.2"
 relative_path = { path = "../../utils/rust/relative_path" }
 rescan_trivia = { path = "../api/cargo/rescan_trivia" }
 stack_limit = { path = "../../utils/stack_limit" }

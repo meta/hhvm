@@ -14,5 +14,5 @@ path = "../signed_source.rs"
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 hex = { version = "0.4.3", features = ["alloc"] }
 md-5 = "0.11.0"
-regex = "1.13.1"
+regex = "1.13.2"
 thiserror = "2.0.21"

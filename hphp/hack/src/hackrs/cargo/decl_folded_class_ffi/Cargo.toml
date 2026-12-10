@@ -26,7 +26,7 @@ ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", b
 ocamlrep_ocamlpool = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 oxidized = { path = "../../../oxidized" }
 pos = { path = "../../pos/cargo/pos" }
-rayon = "1.11.0"
+rayon = "1.12.0"
 relative_path = { path = "../../../utils/rust/relative_path" }
 tempfile = "3.27.0"
 ty = { path = "../../ty/cargo/ty" }

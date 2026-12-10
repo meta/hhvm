@@ -14,4 +14,4 @@ crate-type = ["lib", "staticlib"]
 [dependencies]
 itertools = "0.15.0"
 log = { version = "0.4.35", features = ["kv_unstable", "kv_unstable_std"] }
-rayon = "1.11.0"
+rayon = "1.12.0"

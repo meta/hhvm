@@ -38,7 +38,7 @@ options = { path = "../../../compile/cargo/options" }
 oxidized = { path = "../../../../oxidized" }
 print_expr = { path = "../../../print_expr" }
 priority-queue = "2.7.0"
-regex = "1.13.1"
+regex = "1.13.2"
 scope = { path = "../scope" }
 smallvec = { version = "1.16.5", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
 stack_depth = { path = "../../../utils/cargo/stack_depth" }

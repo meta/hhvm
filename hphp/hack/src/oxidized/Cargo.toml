@@ -33,7 +33,7 @@ ocamlrep_caml_builtins = { version = "0.1.0", git = "https://github.com/facebook
 packages = { path = "../packages/cargo" }
 parser_core_types = { path = "../parser/cargo/core_types" }
 rc_pos = { path = "../utils/rust/pos" }
-regex = "1.13.1"
+regex = "1.13.2"
 relative_path = { path = "../utils/rust/relative_path" }
 rust_to_ocaml_attr = { path = "../rust_to_ocaml/rust_to_ocaml_attr" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }

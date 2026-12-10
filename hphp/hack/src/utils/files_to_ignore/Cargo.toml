@@ -11,4 +11,4 @@ license = "MIT"
 path = "../files_to_ignore.rs"
 
 [dependencies]
-regex = "1.13.1"
+regex = "1.13.2"

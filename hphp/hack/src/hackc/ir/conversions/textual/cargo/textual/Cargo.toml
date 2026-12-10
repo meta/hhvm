@@ -23,6 +23,6 @@ itertools = "0.15.0"
 log = { version = "0.4.35", features = ["kv_unstable", "kv_unstable_std"] }
 naming_special_names_rust = { path = "../../../../../../naming" }
 newtype = { path = "../../../../../../utils/newtype" }
-regex = "1.13.1"
+regex = "1.13.2"
 strum = { version = "0.28.0", features = ["derive"] }
 textual_macros = { path = "../macros" }

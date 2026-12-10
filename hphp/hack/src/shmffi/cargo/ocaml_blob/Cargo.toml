@@ -12,7 +12,7 @@ path = "../../ocaml_blob.rs"
 crate-type = ["lib", "staticlib"]
 
 [dependencies]
-libc = "0.2.186"
+libc = "0.2.191"
 lz4 = "1.28.1"
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 shmrs = { path = "../../../shmrs" }

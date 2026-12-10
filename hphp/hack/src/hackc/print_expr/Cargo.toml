@@ -22,6 +22,6 @@ hhbc = { path = "../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../utils/cargo/hhbc_string_utils" }
 naming_special_names_rust = { path = "../../naming" }
 oxidized = { path = "../../oxidized" }
-regex = "1.13.1"
+regex = "1.13.2"
 thiserror = "2.0.21"
 write_bytes = { path = "../../utils/write_bytes/write_bytes" }

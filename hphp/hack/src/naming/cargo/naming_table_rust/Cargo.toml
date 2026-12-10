@@ -27,7 +27,7 @@ shm_store = { path = "../../../shmffi/cargo/shm_store" }
 
 [dev-dependencies]
 hh24_test = { path = "../../../utils/cargo/hh24_test" }
-libc = "0.2.186"
+libc = "0.2.191"
 maplit = "1.0"
 rpds = "1.2.1"
 shmffi = { path = "../../../shmffi/cargo/shmffi" }

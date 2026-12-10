@@ -13,10 +13,10 @@ path = "../../string_utils.rs"
 [dependencies]
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 escaper = { path = "../../../../utils/escaper" }
-libc = "0.2.186"
+libc = "0.2.191"
 naming_special_names_rust = { path = "../../../../naming" }
 ocaml_helper = { path = "../../../../utils/ocaml_helper" }
-regex = "1.13.1"
+regex = "1.13.2"
 
 [dev-dependencies]
 pretty_assertions = { version = "1.4.1", features = ["alloc"], default-features = false }
