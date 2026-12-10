@@ -303,6 +303,21 @@ let go_streaming_on_fd
     else
       print_diagnostic ~error_format
   in
+  let with_stdout f =
+    try
+      let result = f () in
+      Out_channel.flush stdout;
+      result
+    with
+    | Sys_error msg when String.equal msg "Broken pipe" ->
+      (* We catch this error very locally, as small as we can around [printf],
+         since if we caught it more globally then we'd not know which pipe raised it --
+         the pipe to stdout, or stderr, or the pipe used to connect to monitor/server. *)
+      let backtrace = Stdlib.Printexc.get_raw_backtrace () in
+      Stdlib.Printexc.raise_with_backtrace
+        Exit_status.(Exit_with Client_broken_pipe)
+        backtrace
+  in
   (* this lwt process consumes diagnostics from the errors.bin file by polling
      every 0.2s, and displays them. It terminates once the errors.bin file has an "end"
      sentinel written to it, or the process that was writing errors.bin terminates. *)
@@ -342,38 +357,28 @@ let go_streaming_on_fd
           DiagnosticsInfo.accumulate diagnostics_info diagnostics
         in
         let printer =
-          try
-            let printer =
-              Relative_path.Map.fold
-                diagnostics
-                ~init:printer
-                ~f:(fun _path diagnostics_in_file acc ->
-                  List.fold
-                    diagnostics_in_file
-                    ~init:acc
-                    ~f:(fun acc (diag, _) ->
-                      DiagnosticPrinter.print_diagnostic_if_below_limit
-                        acc
-                        diag
-                        ~print))
-            in
-            let printer =
-              if output_jsonl then
-                printer
-              else
-                DiagnosticPrinter.print_extra_diagnostics_if_any printer
-            in
-            Printf.printf "%!";
-            printer
-          with
-          | Sys_error msg when String.equal msg "Broken pipe" ->
-            (* We catch this error very locally, as small as we can around [printf],
-               since if we caught it more globally then we'd not know which pipe raised it --
-               the pipe to stdout, or stderr, or the pipe used to connect to monitor/server. *)
-            let backtrace = Stdlib.Printexc.get_raw_backtrace () in
-            Stdlib.Printexc.raise_with_backtrace
-              Exit_status.(Exit_with Client_broken_pipe)
-              backtrace
+          with_stdout (fun () ->
+              let printer =
+                Relative_path.Map.fold
+                  diagnostics
+                  ~init:printer
+                  ~f:(fun _path diagnostics_in_file acc ->
+                    List.fold
+                      diagnostics_in_file
+                      ~init:acc
+                      ~f:(fun acc (diag, _) ->
+                        DiagnosticPrinter.print_diagnostic_if_below_limit
+                          acc
+                          diag
+                          ~print))
+              in
+              let printer =
+                if output_jsonl then
+                  printer
+                else
+                  DiagnosticPrinter.print_extra_diagnostics_if_any printer
+              in
+              printer)
         in
         progress_callback !latest_progress;
         update_partial_telemetry (DiagnosticsInfo.total_count diagnostics_info);
@@ -400,18 +405,22 @@ let go_streaming_on_fd
       Server_local_config_qe.log_only_default_to_streaming_when_is_tty_exposure
         ~has_diagnostics:(error_count + warning_count > 0);
       (* complete either because the server completed, or we truncated early *)
-      if output_jsonl then begin
-        let passed = error_count = 0 in
-        Client_jsonl_printer.print_summary ~passed ~error_count ~warning_count
-      end else if not @@ DiagnosticPrinter.has_printed_counts printer then
-        Option.iter
-          (Diagnostics.format_summary
-             error_format
-             ~error_count
-             ~warning_count
-             ~dropped_count:None
-             ~max_errors)
-          ~f:(fun msg -> Printf.printf "%s" msg);
+      with_stdout (fun () ->
+          if output_jsonl then begin
+            let passed = error_count = 0 in
+            Client_jsonl_printer.print_summary
+              ~passed
+              ~error_count
+              ~warning_count
+          end else if not @@ DiagnosticPrinter.has_printed_counts printer then
+            Option.iter
+              (Diagnostics.format_summary
+                 error_format
+                 ~error_count
+                 ~warning_count
+                 ~dropped_count:None
+                 ~max_errors)
+              ~f:(fun msg -> Printf.printf "%s" msg));
       let telemetry =
         Telemetry.merge
           (telemetry_so_far (error_count + warning_count))

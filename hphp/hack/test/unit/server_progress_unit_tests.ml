@@ -690,6 +690,47 @@ let capture_stdout f =
   In_channel.close ic;
   Lwt.return (result, Buffer.contents buf)
 
+let test_broken_pipe_at_summary () =
+  let%lwt () =
+    try_with_tmp (fun ~root ->
+        Server_progress.ErrorsWrite.new_empty_file
+          ~clock:None
+          ~ignore_hh_version:false
+          ~cancel_reason;
+        Server_progress.ErrorsWrite.complete telemetry;
+        let env = { env with Client_env.root; output_jsonl = true } in
+        Out_channel.flush stdout;
+        let saved = Unix.dup Unix.stdout in
+        let (reader, writer) = Unix.pipe () in
+        Unix.close reader;
+        let previous =
+          Stdlib.Sys.signal Stdlib.Sys.sigpipe Stdlib.Sys.Signal_ignore
+        in
+        Unix.dup2 writer Unix.stdout;
+        Unix.close writer;
+        Lwt.finalize
+          (fun () ->
+            try%lwt
+              let%lwt _ =
+                Client_check_status.go_streaming
+                  env
+                  Server_local_config_load.default
+                  (make_error_filter env)
+                  ~partial_telemetry_ref:(ref None)
+                  ~connect_then_close:(fun () -> Lwt.return_unit)
+              in
+              failwith "Expected a closed stdout pipe"
+            with
+            | Exit_status.Exit_with Exit_status.Client_broken_pipe ->
+              Lwt.return_unit)
+          (fun () ->
+            Unix.dup2 saved Unix.stdout;
+            Unix.close saved;
+            Stdlib.Sys.set_signal Stdlib.Sys.sigpipe previous;
+            Lwt.return_unit))
+  in
+  Lwt.return_true
+
 let test_check_jsonl_success () : bool Lwt.t =
   let%lwt () =
     try_with_tmp (fun ~root ->
@@ -1396,6 +1437,8 @@ let () =
         (fun () -> Lwt_main.run (test_async_read_start ())) );
       ("test_check_success", (fun () -> Lwt_main.run (test_check_success ())));
       ("test_check_errors", (fun () -> Lwt_main.run (test_check_errors ())));
+      ( "test_broken_pipe_at_summary",
+        (fun () -> Lwt_main.run (test_broken_pipe_at_summary ())) );
       ( "test_check_jsonl_success",
         (fun () -> Lwt_main.run (test_check_jsonl_success ())) );
       ( "test_check_jsonl_errors",
