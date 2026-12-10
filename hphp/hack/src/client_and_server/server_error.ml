@@ -81,16 +81,22 @@ let print_diagnostics
   else if List.is_empty diagnostics then
     Out_channel.output_string oc "No errors!\n"
   else
-    let sl = List.map ~f:Diagnostics.to_string diagnostics in
-    let sl = List.dedup_and_sort ~compare:String.compare sl in
-    List.iter
-      ~f:
-        begin
-          fun s ->
-            Out_channel.output_string oc s;
-            Out_channel.output_string oc "\n"
-        end
-      sl);
+    let severity_rank { User_diagnostic.severity; _ } =
+      match severity with
+      | User_diagnostic.Warning _ -> 0
+      | User_diagnostic.Err -> 1
+    in
+    let compare (rank1, s1) (rank2, s2) =
+      match Int.compare rank1 rank2 with
+      | 0 -> String.compare s1 s2
+      | c -> c
+    in
+    List.map diagnostics ~f:(fun d ->
+        (severity_rank d, Diagnostics.to_string d))
+    |> List.dedup_and_sort ~compare
+    |> List.iter ~f:(fun (_, s) ->
+           Out_channel.output_string oc s;
+           Out_channel.output_string oc "\n"));
   Option.iter stale_msg ~f:(fun msg -> Out_channel.output_string oc msg);
   Out_channel.flush oc;
   ()
