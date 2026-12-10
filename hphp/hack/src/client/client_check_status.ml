@@ -164,6 +164,9 @@ module DiagnosticPrinter : sig
     print:(Diagnostics.finalized_diagnostic -> unit) ->
     t
 
+  val flush_warnings :
+    t -> print:(Diagnostics.finalized_diagnostic -> unit) -> t
+
   val print_extra_diagnostics_if_any : t -> t
 
   (** Whether we've been printing the counts of extra diagnostics
@@ -174,6 +177,9 @@ module DiagnosticPrinter : sig
 end = struct
   type t = {
     max_errors: int;
+    (* Uncapped streams print warnings immediately. With a cap, a later error
+       can displace an earlier warning until the stream ends. *)
+    warnings_rev: Diagnostics.finalized_diagnostic list option;
     printed_count: int;
     extra_error_count: int;
     extra_warning_count: int;
@@ -187,6 +193,7 @@ end = struct
   let init ~max_errors =
     {
       max_errors = Option.value max_errors ~default:Int.max_value;
+      warnings_rev = Option.map max_errors ~f:(fun _ -> []);
       printed_count = 0;
       extra_error_count = 0;
       extra_warning_count = 0;
@@ -194,15 +201,42 @@ end = struct
     }
 
   let print_diagnostic_if_below_limit state diagnostic ~print : t =
-    if state.printed_count < state.max_errors then (
+    match (diagnostic.User_diagnostic.severity, state.warnings_rev) with
+    | (User_diagnostic.Warning _, Some warnings) ->
+      let warnings_rev =
+        if state.extra_warning_count < state.max_errors - state.printed_count
+        then
+          Some (diagnostic :: warnings)
+        else
+          state.warnings_rev
+      in
+      {
+        state with
+        warnings_rev;
+        extra_warning_count = state.extra_warning_count + 1;
+      }
+    | _ when state.printed_count < state.max_errors ->
       print diagnostic;
       { state with printed_count = state.printed_count + 1 }
-    ) else
-      match diagnostic.User_diagnostic.severity with
-      | User_diagnostic.Err ->
-        { state with extra_error_count = state.extra_error_count + 1 }
-      | User_diagnostic.Warning _ ->
-        { state with extra_warning_count = state.extra_warning_count + 1 }
+    | _ -> { state with extra_error_count = state.extra_error_count + 1 }
+
+  let flush_warnings state ~print =
+    match state.warnings_rev with
+    | None
+    | Some [] ->
+      state
+    | Some warnings ->
+      let shown =
+        List.take (List.rev warnings) (state.max_errors - state.printed_count)
+      in
+      List.iter shown ~f:print;
+      let n = List.length shown in
+      {
+        state with
+        printed_count = state.printed_count + n;
+        extra_warning_count = state.extra_warning_count - n;
+        warnings_rev = Some [];
+      }
 
   let print_extra_diagnostics_if_any
       ({
@@ -210,9 +244,11 @@ end = struct
          extra_error_count;
          extra_warning_count;
          has_already_printed_extra;
-         printed_count = _;
+         printed_count;
+         warnings_rev = _;
        } as state) : t =
-    if extra_error_count + extra_warning_count = 0 then
+    if printed_count < max_errors || extra_error_count + extra_warning_count = 0
+    then
       state
     else (
       if has_already_printed_extra then
@@ -399,6 +435,14 @@ let go_streaming_on_fd
   (* Clear the spinner *)
   progress_callback None;
 
+  let printer =
+    with_stdout (fun () ->
+        let printer = DiagnosticPrinter.flush_warnings printer ~print in
+        if output_jsonl || DiagnosticPrinter.has_printed_counts printer then
+          printer
+        else
+          DiagnosticPrinter.print_extra_diagnostics_if_any printer)
+  in
   let (exit_status, telemetry) =
     match end_sentinel with
     | Completed (Server_progress.Complete telemetry) ->

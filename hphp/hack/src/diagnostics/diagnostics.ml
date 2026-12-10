@@ -545,10 +545,7 @@ let format_summary
     let truncated_message =
       match (max_errors, dropped_count) with
       | (Some max_errors, Some dropped_count) when dropped_count > 0 ->
-        Printf.sprintf
-          " (only showing first %d, dropped %d)"
-          max_errors
-          dropped_count
+        Printf.sprintf " (showing %d, dropped %d)" max_errors dropped_count
       | (Some max_errors, None) when error_count + warning_count >= max_errors
         ->
         Printf.sprintf " (max-errors is %d; more errors may exist)" max_errors

@@ -6,6 +6,14 @@
  *
  *)
 
+(** Selects up to [max_diagnostics], giving errors priority over warnings.
+    The selected diagnostics retain their input order; printers determine
+    display order. The counts include all diagnostics. *)
+val take_max_diagnostics :
+  ?max_diagnostics:int ->
+  Diagnostics.finalized_diagnostic list ->
+  Server_command_types.Server_status.diagnostics
+
 (** Might raise {!Naming_table.File_info_not_found} *)
 val handle :
   'res.

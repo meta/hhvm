@@ -353,8 +353,50 @@ let test_autocomplete_sort_text () =
         (Printf.sprintf "Unexpected sort text for %s" label));
   true
 
+let test_take_max_diagnostics () =
+  let diagnostic name =
+    let pos = Pos.make_from (Relative_path.from_root ~suffix:name) in
+    let diagnostic =
+      if String.is_prefix name ~prefix:"w" then
+        User_diagnostic.make_warning 12001 (pos, name) []
+      else
+        User_diagnostic.make_err 4110 (pos, name) [] Explanation.empty
+    in
+    User_diagnostic.to_absolute_for_test diagnostic
+  in
+  let names diagnostics =
+    List.map diagnostics ~f:(fun diagnostic ->
+        snd (User_diagnostic.claim_message diagnostic))
+    |> String.concat ~sep:","
+  in
+  List.iter
+    [
+      (* max_errors, diagnostics, kept *)
+      (None, "w,e", "w,e");
+      (Some 2, "w,e", "w,e");
+      (Some 1, "e1,w", "e1");
+      (Some 1, "w1,w2", "w1");
+      (Some 1, "e1,e2,w", "e1");
+      (Some 0, "w,e", "");
+      (Some (-1), "w,e", "");
+      (Some 1, "w,e", "e");
+      (Some 2, "w1,w2,e", "w1,e");
+      (Some 2, "e1,w,e2", "e1,e2");
+    ]
+    ~f:(fun (max_diagnostics, input, expected) ->
+      let error_list = String.split input ~on:',' |> List.map ~f:diagnostic in
+      let actual =
+        Server_rpc.take_max_diagnostics ?max_diagnostics error_list
+      in
+      Asserter.String_asserter.assert_equals
+        expected
+        (names actual.Server_command_types.Server_status.error_list)
+        input);
+  true
+
 let tests =
   [
+    ("test_take_max_diagnostics", test_take_max_diagnostics);
     ("test_autocomplete_sort_text", test_autocomplete_sort_text);
     ( "test_depgraph_unavailable_exits_server",
       test_depgraph_unavailable_exits_server );

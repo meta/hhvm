@@ -690,6 +690,79 @@ let capture_stdout f =
   In_channel.close ic;
   Lwt.return (result, Buffer.contents buf)
 
+let check_limited_stream ~output_jsonl ~stop =
+  let%lwt () =
+    try_with_tmp (fun ~root ->
+        let env =
+          { env with Client_env.root; output_jsonl; max_errors = Some 2 }
+        in
+        Server_progress.ErrorsWrite.new_empty_file
+          ~clock:None
+          ~ignore_hh_version:false
+          ~cancel_reason;
+        Server_progress.ErrorsWrite.report
+          (make_warning_diagnostics
+             [(12001, "a", "first warning"); (12001, "b", "second warning")]);
+        Server_progress.ErrorsWrite.report
+          (make_diagnostics [(4110, "c", "late error")]);
+        let%lwt (status, output) =
+          capture_stdout (fun () ->
+              let check =
+                Client_check_status.go_streaming
+                  env
+                  Server_local_config_load.default
+                  (make_error_filter env)
+                  ~partial_telemetry_ref:(ref None)
+                  ~connect_then_close:(fun () -> Lwt.return_unit)
+              in
+              if stop then
+                Server_progress.ErrorsWrite.unlink_at_server_stop ()
+              else
+                Server_progress.ErrorsWrite.complete telemetry;
+              try%lwt
+                let%lwt (status, _) = check in
+                Lwt.return status
+              with
+              | Exit_status.Exit_with status -> Lwt.return status)
+        in
+        let expected_status =
+          if stop then
+            Exit_status.Typecheck_abandoned
+          else
+            Exit_status.Type_error
+        in
+        String_asserter.assert_equals
+          (Exit_status.show expected_status)
+          (Exit_status.show status)
+          "exit status";
+        let shown =
+          List.filter_map (String.split_lines output) ~f:(fun line ->
+              List.find
+                [
+                  "first warning";
+                  "second warning";
+                  "late error";
+                  "\"kind\":\"stopped\"";
+                  "\"kind\":\"summary\"";
+                ]
+                ~f:(fun substring -> String.is_substring line ~substring))
+        in
+        let terminal =
+          if not output_jsonl then
+            []
+          else if stop then
+            ["\"kind\":\"stopped\""]
+          else
+            ["\"kind\":\"summary\""]
+        in
+        String_asserter.assert_equals
+          (String.concat ~sep:"," (["late error"; "first warning"] @ terminal))
+          (String.concat ~sep:"," shown)
+          "selected diagnostics";
+        Lwt.return_unit)
+  in
+  Lwt.return_true
+
 let test_broken_pipe_at_summary () =
   let%lwt () =
     try_with_tmp (fun ~root ->
@@ -1077,7 +1150,13 @@ let test_check_jsonl_streaming () : bool Lwt.t =
     try_with_tmp (fun ~root ->
         Server_progress.write ~include_in_logs:false "test1";
         let env =
-          { env with Client_env.root; output_jsonl = true; output_json = false }
+          {
+            env with
+            Client_env.root;
+            output_jsonl = true;
+            output_json = false;
+            max_errors = Some 1;
+          }
         in
         let connect_then_close () = Lwt.return_unit in
         let partial_telemetry_ref = ref None in
@@ -1101,7 +1180,9 @@ let test_check_jsonl_streaming () : bool Lwt.t =
         in
         (* Give the polling loop time to start *)
         let%lwt () = Lwt_unix.sleep 0.2 in
-        (* Report one error — but do NOT complete yet *)
+        Server_progress.ErrorsWrite.report
+          (make_warning_diagnostics [(12001, "w.php", "earlier warning")]);
+        (* Report an error in a later batch, before completion. *)
         Server_progress.ErrorsWrite.report
           (make_diagnostics [(4110, "e.php", "type mismatch")]);
         (* The check should still be sleeping (not completed) *)
@@ -1135,6 +1216,8 @@ let test_check_jsonl_streaming () : bool Lwt.t =
             ~substring:"\"kind\":\"diagnostic\"");
         assert (
           String.is_substring partial_stdout ~substring:"\"severity\":\"error\"");
+        assert (
+          not (String.is_substring partial_stdout ~substring:"earlier warning"));
         (* There should be no summary line yet *)
         assert (
           not
@@ -1439,6 +1522,12 @@ let () =
       ("test_check_errors", (fun () -> Lwt_main.run (test_check_errors ())));
       ( "test_broken_pipe_at_summary",
         (fun () -> Lwt_main.run (test_broken_pipe_at_summary ())) );
+      ( "check_limited_stream",
+        fun () ->
+          List.for_all
+            [(false, false); (true, false); (true, true)]
+            ~f:(fun (output_jsonl, stop) ->
+              Lwt_main.run (check_limited_stream ~output_jsonl ~stop)) );
       ( "test_check_jsonl_success",
         (fun () -> Lwt_main.run (test_check_jsonl_success ())) );
       ( "test_check_jsonl_errors",

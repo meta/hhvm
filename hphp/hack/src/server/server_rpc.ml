@@ -10,6 +10,20 @@
 open Hh_prelude
 open Option.Monad_infix
 
+let take_errors_first diagnostics ~limit ~error_count =
+  let rec take slots warning_slots acc = function
+    | [] -> List.rev acc
+    | _ when slots <= 0 -> List.rev acc
+    | diagnostic :: rest ->
+      (match diagnostic.User_diagnostic.severity with
+      | User_diagnostic.Err ->
+        take (slots - 1) warning_slots (diagnostic :: acc) rest
+      | User_diagnostic.Warning _ when warning_slots > 0 ->
+        take (slots - 1) (warning_slots - 1) (diagnostic :: acc) rest
+      | User_diagnostic.Warning _ -> take slots warning_slots acc rest)
+  in
+  take limit (limit - error_count) [] diagnostics
+
 (** Truncate [diagnostics] so its length is at most [max_diagnostics] *)
 let take_max_diagnostics
     ?(max_diagnostics : int option)
@@ -20,8 +34,11 @@ let take_max_diagnostics
   in
   let visible_diagnostics =
     match max_diagnostics with
-    | None -> diagnostics
-    | Some limit -> List.take diagnostics limit
+    | Some limit when error_count + warning_count > limit ->
+      take_errors_first diagnostics ~limit ~error_count
+    | Some _
+    | None ->
+      diagnostics
   in
   {
     Server_command_types.Server_status.error_list = visible_diagnostics;

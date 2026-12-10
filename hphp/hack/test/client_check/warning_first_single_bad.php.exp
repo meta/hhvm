@@ -1,0 +1,7 @@
+exit_code: 2
+ERROR: File "<repo>/warning_first_single_bad.php", line 5, characters 39-45:
+Invalid return type (Typing[4110])
+  File "<repo>/warning_first_single_bad.php", line 5, characters 26-28:
+  Expected `int`
+  File "<repo>/warning_first_single_bad.php", line 5, characters 39-45:
+  But got `string`

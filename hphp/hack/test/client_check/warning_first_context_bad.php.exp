@@ -1,8 +1,9 @@
 exit_code: 2
-warning: Warn[12007] Invalid comparison: This expression will always return `true`.
-A value of type `null` can never be equal to a value of type `vec<int>`
+error: Typing[4110] Invalid return type
    --> <repo>/warning_first_context_bad.php
-  3 |   if (null !== $items) {}
-    |       ^^^^^^^^^^^^^^^
+  5 | function wrong_return(): int { return 'wrong'; }
+    |                                       ^^^^^^^
+    |                          ^^^ Expected `int`
+    |                                       ^^^^^^^ But got `string`
 
-1 error, 1 warning found (only showing first 1, dropped 1)
+1 error, 1 warning found (showing 1, dropped 1)
