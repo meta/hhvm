@@ -1145,6 +1145,12 @@ pub fn memoize_category_without_implicit_policy_capability(kind: &str) -> Error 
     ))
 }
 
+pub fn named_attribute_argument(name: &str) -> Error {
+    Cow::Owned(format!(
+        "Attributes do not accept named arguments (`{name}=`). Please pass arguments positionally."
+    ))
+}
+
 pub fn memoize_invalid_arity(attr: &str, num_args: usize, label: &str) -> Error {
     Cow::Owned(format!(
         "`{}` takes {} argument{} when using `{}`.",

@@ -4997,13 +4997,22 @@ fn process_attribute_constructor_call<'a>(
 ) -> Result<ast::UserAttribute> {
     let name = pos_name(constructor_call_type, env)?;
     let params = could_map(constructor_call_argument_list, env, |n, e| {
+        // Named arguments are not currently allowed for attributes
+        if let NamedArgument(c) = &n.children {
+            let msg = syntax_error::named_attribute_argument(text_str(&c.name, e));
+            raise_parsing_error(n, e, &msg);
+            return Ok(None);
+        }
         // Skip validation for __SimpliHack attributes as they may contain expressions not normally
         // accepted in attributes.
         if !sn::user_attributes::is_simplihack(&name.1) {
             is_valid_attribute_arg(n, e, &name.1)
         };
-        p_expr(n, e)
-    })?;
+        p_expr(n, e).map(Some)
+    })?
+    .into_iter()
+    .flatten()
+    .collect();
     if name.1.eq_ignore_ascii_case("__reified") || name.1.eq_ignore_ascii_case("__hasreifiedparent")
     {
         raise_parsing_error(node, env, &syntax_error::reified_attribute);
