@@ -2368,15 +2368,18 @@ struct PeekCurrentJournalPositionResponse {
  *     ancestor of an included root into or out of root, and a rename of a
  *     directory between includedRoots and a path outside root return
  *     LostChanges with reason UNKNOWN in place of all other changes. The
- *     journal does not list the files under a renamed directory, so EdenFS
- *     cannot tell the caller which files moved.
+ *     journal may not list every file under a renamed directory.
  *   Without root, directory renames are filtered like any other change, so a
  *   rename of an ancestor of an included root is not returned.
  *   On Windows, ProjFS reports a directory rename to EdenFS as a removal of
- *   the old path and additions under the new path, and EdenFS returns those
- *   that pass the filters. When root is set and the rename moves root or an
- *   ancestor of an included root, the rules above apply. DirectoryRenamed
- *   can accompany the filtered changes. LostChanges is returned on its own.
+ *   the old path and additions under the new path. With
+ *   `prjfs:journal-removed-children` enabled, EdenFS also records a removal
+ *   for each child of a materialized directory it removes. An unmaterialized
+ *   directory that matches source control contributes only its own removal.
+ *   EdenFS returns the changes that pass the filters. When root is set and
+ *   the rename moves root or an ancestor of an included root, the rules above
+ *   apply. DirectoryRenamed can accompany the filtered changes. LostChanges
+ *   is returned on its own.
  *
  * sync - how long to wait for pending changes to the working copy to be
  *   recorded before reading the journal. Only used when root is set.
