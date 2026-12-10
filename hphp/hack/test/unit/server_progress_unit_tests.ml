@@ -743,7 +743,7 @@ let test_check_jsonl_errors () : bool Lwt.t =
     try_with_tmp (fun ~root ->
         Server_progress.write ~include_in_logs:false "test1";
         let env =
-          { env with Client_env.root; output_jsonl = true; output_json = false }
+          { env with Client_env.root; output_jsonl = true; max_errors = Some 1 }
         in
         let connect_then_close () = Lwt.return_unit in
         let partial_telemetry_ref = ref None in
@@ -761,7 +761,7 @@ let test_check_jsonl_errors () : bool Lwt.t =
           ~ignore_hh_version:false
           ~cancel_reason;
         Server_progress.ErrorsWrite.report
-          (make_diagnostics [(101, "c", "oops")]);
+          (make_diagnostics [(101, "c", "oops"); (101, "d", "another error")]);
         Server_progress.ErrorsWrite.complete telemetry;
         let%lwt ((exit_status, _telemetry), stdout) =
           capture_stdout (fun () -> check)
@@ -796,6 +796,11 @@ let test_check_jsonl_errors () : bool Lwt.t =
           false
           (Yojson.Safe.Util.member "passed" summary |> Yojson.Safe.Util.to_bool)
           "passed";
+        Int_asserter.assert_equals
+          2
+          (Yojson.Safe.Util.member "error_count" summary
+          |> Yojson.Safe.Util.to_int)
+          "all errors counted";
         Lwt.return_unit)
   in
   Lwt.return_true

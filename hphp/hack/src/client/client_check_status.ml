@@ -161,7 +161,7 @@ module DiagnosticPrinter : sig
   val print_diagnostic_if_below_limit :
     t ->
     Diagnostics.finalized_diagnostic ->
-    error_format:Diagnostics.format ->
+    print:(Diagnostics.finalized_diagnostic -> unit) ->
     t
 
   val print_extra_diagnostics_if_any : t -> t
@@ -193,9 +193,9 @@ end = struct
       has_already_printed_extra = false;
     }
 
-  let print_diagnostic_if_below_limit state diagnostic ~error_format : t =
+  let print_diagnostic_if_below_limit state diagnostic ~print : t =
     if state.printed_count < state.max_errors then (
-      print_diagnostic ~error_format diagnostic;
+      print diagnostic;
       { state with printed_count = state.printed_count + 1 }
     ) else
       match diagnostic.User_diagnostic.severity with
@@ -297,6 +297,12 @@ let go_streaming_on_fd
   in
 
   let error_format = Diagnostics.format_or_default error_format in
+  let print =
+    if output_jsonl then
+      Client_jsonl_printer.print_diagnostic ~error_format
+    else
+      print_diagnostic ~error_format
+  in
   (* this lwt process consumes diagnostics from the errors.bin file by polling
      every 0.2s, and displays them. It terminates once the errors.bin file has an "end"
      sentinel written to it, or the process that was writing errors.bin terminates. *)
@@ -337,36 +343,28 @@ let go_streaming_on_fd
         in
         let printer =
           try
-            if output_jsonl then begin
+            let printer =
               Relative_path.Map.fold
                 diagnostics
-                ~init:()
-                ~f:(fun _path diagnostics_in_file () ->
-                  List.iter diagnostics_in_file ~f:(fun (diag, _) ->
-                      Client_jsonl_printer.print_diagnostic ~error_format diag));
-              Printf.printf "%!";
-              printer
-            end else begin
-              let printer =
-                Relative_path.Map.fold
-                  diagnostics
-                  ~init:printer
-                  ~f:(fun _path diagnostics_in_file acc ->
-                    List.fold
-                      diagnostics_in_file
-                      ~init:acc
-                      ~f:(fun acc (diag, _) ->
-                        DiagnosticPrinter.print_diagnostic_if_below_limit
-                          ~error_format
-                          acc
-                          diag))
-              in
-              let printer =
+                ~init:printer
+                ~f:(fun _path diagnostics_in_file acc ->
+                  List.fold
+                    diagnostics_in_file
+                    ~init:acc
+                    ~f:(fun acc (diag, _) ->
+                      DiagnosticPrinter.print_diagnostic_if_below_limit
+                        acc
+                        diag
+                        ~print))
+            in
+            let printer =
+              if output_jsonl then
+                printer
+              else
                 DiagnosticPrinter.print_extra_diagnostics_if_any printer
-              in
-              Printf.printf "%!";
-              printer
-            end
+            in
+            Printf.printf "%!";
+            printer
           with
           | Sys_error msg when String.equal msg "Broken pipe" ->
             (* We catch this error very locally, as small as we can around [printf],
