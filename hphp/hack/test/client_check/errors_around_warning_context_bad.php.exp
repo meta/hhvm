@@ -1,0 +1,22 @@
+exit_code: 2
+warning: Warn[12007] Invalid comparison: This expression will always return `true`.
+A value of type `null` can never be equal to a value of type `vec<int>`
+   --> <repo>/errors_around_warning_context_bad.php
+  4 |   if (null !== $items) {}
+    |       ^^^^^^^^^^^^^^^
+
+error: Typing[4110] Invalid return type
+   --> <repo>/errors_around_warning_context_bad.php
+  2 | function wrong_return(): int { return 'wrong'; }
+    |                                       ^^^^^^^
+    |                          ^^^ Expected `int`
+    |                                       ^^^^^^^ But got `string`
+
+error: Typing[4110] Invalid return type
+   --> <repo>/errors_around_warning_context_bad.php
+  6 | function later(): bool { return 42; }
+    |                                 ^^
+    |                   ^^^^ Expected `bool`
+    |                                 ^^ But got `int`
+
+2 errors, 1 warning found
