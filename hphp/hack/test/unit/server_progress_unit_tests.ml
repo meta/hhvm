@@ -705,6 +705,16 @@ let check_limited_stream ~output_jsonl ~stop =
              [(12001, "a", "first warning"); (12001, "b", "second warning")]);
         Server_progress.ErrorsWrite.report
           (make_diagnostics [(4110, "c", "late error")]);
+        let assert_displayed_count telemetry =
+          Int_asserter.assert_equals
+            2
+            Yojson.Safe.Util.(
+              Telemetry.to_yojson telemetry
+              |> member "displayed_count"
+              |> to_int)
+            "diagnostics printed"
+        in
+        let partial_telemetry_ref = ref None in
         let%lwt (status, output) =
           capture_stdout (fun () ->
               let check =
@@ -712,7 +722,7 @@ let check_limited_stream ~output_jsonl ~stop =
                   env
                   Server_local_config_load.default
                   (make_error_filter env)
-                  ~partial_telemetry_ref:(ref None)
+                  ~partial_telemetry_ref
                   ~connect_then_close:(fun () -> Lwt.return_unit)
               in
               if stop then
@@ -720,11 +730,13 @@ let check_limited_stream ~output_jsonl ~stop =
               else
                 Server_progress.ErrorsWrite.complete telemetry;
               try%lwt
-                let%lwt (status, _) = check in
+                let%lwt (status, telemetry) = check in
+                assert_displayed_count telemetry;
                 Lwt.return status
               with
               | Exit_status.Exit_with status -> Lwt.return status)
         in
+        assert_displayed_count (Option.value_exn !partial_telemetry_ref);
         let expected_status =
           if stop then
             Exit_status.Typecheck_abandoned

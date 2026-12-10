@@ -169,6 +169,8 @@ module DiagnosticPrinter : sig
 
   val print_extra_diagnostics_if_any : t -> t
 
+  val printed_count : t -> int
+
   (** Whether we've been printing the counts of extra diagnostics
       after hitting the --max-error limit.
       Used to skip printing the diagnostic summary
@@ -271,6 +273,8 @@ end = struct
       { state with has_already_printed_extra = true }
     )
 
+  let printed_count state = state.printed_count
+
   let has_printed_counts { has_already_printed_extra; _ } =
     has_already_printed_extra
 end
@@ -299,14 +303,16 @@ let go_streaming_on_fd
 
   (* This constructs a telemetry that we'll use for both partial-progress
      and completed events. *)
-  let telemetry_so_far displayed_count =
+  let telemetry_so_far printer =
     Telemetry.merge initial_telemetry !errors_file_telemetry
     |> Telemetry.bool_ ~key:"streaming" ~value:true
     |> Telemetry.int_opt ~key:"max_errors" ~value:max_errors
     |> Telemetry.float_opt
          ~key:"first_error_time"
          ~value:(Option.map !first_error_time ~f:(fun t -> t -. start_time))
-    |> Telemetry.int_ ~key:"displayed_count" ~value:displayed_count
+    |> Telemetry.int_
+         ~key:"displayed_count"
+         ~value:(DiagnosticPrinter.printed_count printer)
   in
 
   (* If the user does Ctrl+C, it generates SIGINT and we can't run any code in response.
@@ -314,9 +320,9 @@ let go_streaming_on_fd
      telemetry in [partial_telemetry_ref] which the SIGINT handler will be able to read:
      if it finds [Some], then the SIGINT handler will deem the operation a success
      and will log CLIENT_CHECK_PARTIAL instead of CLIENT_CHECK_BAD_EXIT. *)
-  let update_partial_telemetry displayed_count =
-    if displayed_count > 0 then
-      partial_telemetry_ref := Some (telemetry_so_far displayed_count)
+  let update_partial_telemetry seen_count printer =
+    if seen_count > 0 then
+      partial_telemetry_ref := Some (telemetry_so_far printer)
   in
 
   (* this lwt process reads the progress.json file once a second and displays a spinner;
@@ -377,7 +383,9 @@ let go_streaming_on_fd
       | Server_progress.Telemetry telemetry_item ->
         errors_file_telemetry :=
           Telemetry.merge !errors_file_telemetry telemetry_item;
-        update_partial_telemetry (DiagnosticsInfo.total_count diagnostics_info);
+        update_partial_telemetry
+          (DiagnosticsInfo.total_count diagnostics_info)
+          printer;
         consume diagnostics_info printer
       | Server_progress.Errors { errors = diagnostics_map; timestamp = _ } ->
         first_error_time :=
@@ -417,7 +425,9 @@ let go_streaming_on_fd
               printer)
         in
         progress_callback !latest_progress;
-        update_partial_telemetry (DiagnosticsInfo.total_count diagnostics_info);
+        update_partial_telemetry
+          (DiagnosticsInfo.total_count diagnostics_info)
+          printer;
         consume diagnostics_info printer)
   in
 
@@ -443,6 +453,7 @@ let go_streaming_on_fd
         else
           DiagnosticPrinter.print_extra_diagnostics_if_any printer)
   in
+  update_partial_telemetry (error_count + warning_count) printer;
   let (exit_status, telemetry) =
     match end_sentinel with
     | Completed (Server_progress.Complete telemetry) ->
@@ -465,11 +476,7 @@ let go_streaming_on_fd
                  ~dropped_count:None
                  ~max_errors)
               ~f:(fun msg -> Printf.printf "%s" msg));
-      let telemetry =
-        Telemetry.merge
-          (telemetry_so_far (error_count + warning_count))
-          telemetry
-      in
+      let telemetry = Telemetry.merge (telemetry_so_far printer) telemetry in
       if Int.( = ) error_count 0 then
         (Exit_status.No_error, telemetry)
       else
