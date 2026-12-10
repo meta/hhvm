@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../hackrs_test.rs"
 
 [dev-dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 datastore = { path = "../../../datastore" }
 decl_parser = { path = "../../../decl_parser/cargo/decl_parser" }
 fbinit = { version = "0.2.0", git = "https://github.com/facebookexperimental/rust-shed.git", branch = "main" }

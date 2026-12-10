@@ -13,8 +13,8 @@ path = "../../ddp_test.rs"
 test = false
 
 [dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 direct_decl_parser = { path = "../direct_decl_parser" }
 hh_config = { path = "../../../../utils/hh_config/cargo" }
 relative_path = { path = "../../../../utils/rust/relative_path" }

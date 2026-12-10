@@ -15,5 +15,5 @@ bitflags = { version = "2.13.2", features = ["serde", "std"], default-features =
 maplit = "1.0"
 
 [build-dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 cc = "1.11.1"

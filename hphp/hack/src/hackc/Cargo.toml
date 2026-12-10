@@ -13,13 +13,13 @@ path = "cli/hackc.rs"
 
 [dependencies]
 aast_parser = { path = "../parser/cargo/aast_parser" }
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 assemble = { path = "cargo/assemble" }
 bc_to_ir = { path = "ir/conversions/bc_to_ir" }
 bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
 byte-unit = { version = "5.2.6", features = ["default", "u128"] }
 bytecode_printer = { path = "bytecode_printer" }
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 cmp = { path = "utils/cmp" }
 compile = { path = "compile/cargo/compile" }
 direct_decl_parser = { path = "../parser/api/cargo/direct_decl_parser" }

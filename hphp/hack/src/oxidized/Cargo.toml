@@ -12,7 +12,7 @@ path = "lib.rs"
 
 [dependencies]
 ansi_term = "0.12"
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 arena_deserializer = { path = "../utils/arena_deserializer" }
 arena_trait = { path = "../arena_trait" }
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }

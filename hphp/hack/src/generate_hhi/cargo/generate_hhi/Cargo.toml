@@ -12,6 +12,6 @@ name = "generate_hhi"
 path = "../../generate_hhi.rs"
 
 [dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 generate_hhi_lib = { path = "../generate_hhi_lib" }

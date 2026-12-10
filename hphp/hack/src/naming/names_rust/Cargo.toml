@@ -11,7 +11,7 @@ license = "MIT"
 path = "names.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 crossbeam = "0.8.5"
 hh24_types = { path = "../../utils/hh24_types" }
 oxidized = { path = "../../oxidized" }

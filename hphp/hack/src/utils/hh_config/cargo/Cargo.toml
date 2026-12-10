@@ -11,7 +11,7 @@ license = "MIT"
 path = "../hh_config.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 config_file = { path = "../../config_file/rust" }
 hex = { version = "0.4.3", features = ["alloc"] }
 oxidized = { path = "../../../oxidized" }

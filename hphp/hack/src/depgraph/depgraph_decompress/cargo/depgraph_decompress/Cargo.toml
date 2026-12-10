@@ -12,5 +12,5 @@ name = "depgraph_decompress"
 path = "../../main.rs"
 
 [dependencies]
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 decompress = { path = "../../decompress" }

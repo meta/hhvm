@@ -12,7 +12,7 @@ path = "../../human_readable_dep_map/human_readable_dep_map.rs"
 crate-type = ["lib", "staticlib"]
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 depgraph_reader = { path = "../depgraph_reader" }
 hash = { path = "../../../utils/hash" }
 typing_deps_hash = { path = "../../../deps/cargo/typing_deps_hash" }

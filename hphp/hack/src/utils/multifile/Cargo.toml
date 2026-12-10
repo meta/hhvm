@@ -11,7 +11,7 @@ license = "MIT"
 path = "../multifile.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 regex = "1.13.1"
 
 [dev-dependencies]

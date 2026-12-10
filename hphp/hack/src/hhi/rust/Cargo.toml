@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [build-dependencies]
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 gen_hhi_contents_lib = { path = "cargo/gen_hhi_contents_lib" }
 generate_hhi_lib = { path = "../../generate_hhi/cargo/generate_hhi_lib" }
 walkdir = "2.3"

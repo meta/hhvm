@@ -15,11 +15,11 @@ name = "generate_configs"
 path = "generate_configs.rs"
 
 [dependencies]
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 convert_case = "0.12"
 nom = "8"
 nom-language = "0.1"
 
 [build-dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 cc = "1.11.1"

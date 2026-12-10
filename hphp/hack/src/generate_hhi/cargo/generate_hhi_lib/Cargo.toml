@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../generate_hhi_lib.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 parser_core_types = { path = "../../../parser/cargo/core_types" }
 positioned_parser = { path = "../../../parser/api/cargo/positioned_parser" }
 relative_path = { path = "../../../utils/rust/relative_path" }

@@ -12,8 +12,8 @@ name = "hhdg"
 path = "../../hhdg.rs"
 
 [dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 depgraph_reader = { path = "../../../cargo/depgraph_reader" }
 hash = { path = "../../../../utils/hash" }
 human_readable_dep_map = { path = "../../../cargo/human_readable_dep_map" }

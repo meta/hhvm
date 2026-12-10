@@ -12,11 +12,11 @@ path = "../../compile.rs"
 
 [dependencies]
 aast_parser = { path = "../../../../parser/cargo/aast_parser" }
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 bc_to_ir = { path = "../../../ir/conversions/bc_to_ir" }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 bytecode_printer = { path = "../../../bytecode_printer" }
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 elab = { path = "../../../../elab" }
 emit_unit = { path = "../../../emitter/cargo/emit_unit" }
 env = { path = "../../../emitter/cargo/env" }

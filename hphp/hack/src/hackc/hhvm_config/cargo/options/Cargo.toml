@@ -11,6 +11,6 @@ license = "MIT"
 path = "../../hhvm_config.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 hhvm_options = { path = "../../../../utils/hhvm_options" }
 options = { path = "../../../compile/cargo/options" }

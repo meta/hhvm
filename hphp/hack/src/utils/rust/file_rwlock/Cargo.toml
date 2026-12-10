@@ -11,7 +11,7 @@ license = "MIT"
 path = "../file_rwlock.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 libc = "0.2.186"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }

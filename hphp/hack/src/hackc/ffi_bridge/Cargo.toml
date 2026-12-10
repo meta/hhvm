@@ -12,7 +12,7 @@ path = "compiler_ffi.rs"
 crate-type = ["lib", "staticlib"]
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 bincode = { version = "2", features = ["serde"] }
 compile = { path = "../compile/cargo/compile" }
 cxx = "1.0.194"

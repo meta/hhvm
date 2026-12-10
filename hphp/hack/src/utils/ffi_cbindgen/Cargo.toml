@@ -12,6 +12,6 @@ name = "ffi_cbindgen"
 path = "ffi_cbindgen.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 cbindgen = "0.29.4"
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }

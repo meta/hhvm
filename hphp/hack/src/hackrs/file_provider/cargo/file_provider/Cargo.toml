@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../file_provider.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 measure = { path = "../../../../utils/rust/measure" }
 pos = { path = "../../../pos/cargo/pos" }

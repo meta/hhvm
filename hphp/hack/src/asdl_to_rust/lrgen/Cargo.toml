@@ -13,5 +13,5 @@ path = "lrgen.rs"
 
 [dependencies]
 cfgrammar = { version = "0.15.0", features = ["serde"] }
-clap = { version = "4.6.2", features = ["derive", "env", "string", "unicode", "wrap_help"] }
+clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 lrlex = "0.15.0"

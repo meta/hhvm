@@ -11,7 +11,7 @@ license = "MIT"
 path = "hh24_types.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 derive_more = { version = "2.1.1", features = ["full"] }
 file_info = { path = "../../deps/rust/file_info" }
 hh_hash = { path = "../hh_hash" }

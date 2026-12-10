@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 ffi = { path = "../ffi/ffi" }
 hash = { path = "../../utils/hash" }
 hhbc = { path = "../hhbc/cargo/hhbc" }

@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../naming_table.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 datastore = { path = "../../../hackrs/datastore" }
 deps_rust = { path = "../../../deps/cargo/deps_rust" }
 file_info = { path = "../../../deps/rust/file_info" }

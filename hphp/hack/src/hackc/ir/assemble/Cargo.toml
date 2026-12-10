@@ -11,7 +11,7 @@ license = "MIT"
 path = "lib.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 hash = { path = "../../../utils/hash" }
 ir_core = { path = "../ir_core" }
 itertools = "0.15.0"

@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../assemble/lib.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 assemble_opcode_macro = { path = "../assemble_opcode_macro" }
 escaper = { path = "../../../utils/escaper" }
 ffi = { path = "../../ffi/ffi" }

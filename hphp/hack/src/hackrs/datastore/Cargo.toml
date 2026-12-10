@@ -11,7 +11,7 @@ license = "MIT"
 path = "datastore.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 dashmap = { version = "6.2.1", features = ["rayon", "serde"] }
 hash = { path = "../../utils/hash" }
 parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde"] }

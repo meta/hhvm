@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../decl_parser.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 direct_decl_parser = { path = "../../../../parser/api/cargo/direct_decl_parser" }
 file_provider = { path = "../../../file_provider/cargo/file_provider" }
 names = { path = "../../../../naming/names_rust" }

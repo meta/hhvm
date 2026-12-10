@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../folded_decl_provider.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 datastore = { path = "../../../datastore" }
 decl_enforceability = { path = "../../../decl_enforceability" }
 eq_modulo_pos = { path = "../../../../utils/eq_modulo_pos" }

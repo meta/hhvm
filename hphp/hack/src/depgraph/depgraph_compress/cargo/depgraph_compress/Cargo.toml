@@ -22,4 +22,4 @@ newtype = { path = "../../../../utils/newtype" }
 rayon = "1.11.0"
 smallvec = { version = "1.16.5", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
 vint64 = "1.0.1"
-zstd = { version = "0.14.3", features = ["experimental", "zstdmt"] }
+zstd = { version = "0.14.5", features = ["experimental", "zstdmt"] }

@@ -11,6 +11,6 @@ license = "MIT"
 path = "depgraph_decompress_rust_ffi.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 decompress = { path = "../decompress" }
 ocamlrep_ocamlpool = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

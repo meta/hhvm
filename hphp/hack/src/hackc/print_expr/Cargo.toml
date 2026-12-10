@@ -11,7 +11,7 @@ license = "MIT"
 path = "lib.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 ast_scope = { path = "../emitter/cargo/ast_scope" }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 core_utils_rust = { path = "../../utils/core" }

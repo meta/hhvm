@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../shallow_decl_provider.rs"
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 datastore = { path = "../../../datastore" }
 decl_parser = { path = "../../../decl_parser/cargo/decl_parser" }
 hh24_types = { path = "../../../../utils/hh24_types" }
