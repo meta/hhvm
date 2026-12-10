@@ -155,7 +155,7 @@ def collect_watch_info(watchman, watch):
     if not is_eden(watch):
         # Eden mounts don't use the sparse extension, so skip this bit
         print("\nSparse configuration for %s:" % watch)
-        passthru("cd %s && hg sparse" % watch, shell=True)
+        passthru(["hg", "sparse"], cwd=watch)
 
         # Eden watcher is stateless and doesn't have this
         print("\nContent hash cache stats for %s:" % watch)

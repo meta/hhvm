@@ -33,11 +33,10 @@ class WatchmanDiagTest(unittest.TestCase):
                 watchman_diag.collect_watch_info(client, root)
 
                 client.query.assert_called_once_with("get-config", root)
-                # FIXME: Repository path data must not be interpreted as shell syntax.
                 self.assertEqual(
                     process_call.call_args_list,
                     [
-                        mock.call("cd %s && hg sparse" % root, shell=True),
+                        mock.call(["hg", "sparse"], cwd=root),
                         mock.call(["watchman", "debug-contenthash", root]),
                         mock.call(["watchman", "debug-symlink-target-cache", root]),
                         mock.call(["watchman", "debug-get-subscriptions", root]),
