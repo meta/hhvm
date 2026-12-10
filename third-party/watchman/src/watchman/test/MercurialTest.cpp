@@ -73,10 +73,22 @@ printf '%s' '0123456789012345678901234567890123456789'
   ASSERT_EQ(0, setenv("WATCHMAN_TEST_HG_ARGS", capture.c_str(), 1));
 
   const std::pair<std::string, std::string> cases[] = {
-      {"main", "ancestor(.,main)"},
-      {"remote/master", "ancestor(.,remote/master)"},
-      {"remote('tip','x')", "ancestor(.,remote('tip','x'))"},
-      {"a'b\\c", "ancestor(.,a'b\\c)"},
+      {"main", "ancestor(.,'main')"},
+      {"remote/master", "ancestor(.,'remote/master')"},
+      {"feature-name", "ancestor(.,'feature-name')"},
+      {"with spaces", "ancestor(.,'with spaces')"},
+      {"a?b", "ancestor(.,'a?b')"},
+      {".", "ancestor(.,'.')"},
+      {"tip", "ancestor(.,'tip')"},
+      {"01234567", "ancestor(.,'01234567')"},
+      {"0123456789012345678901234567890123456789",
+       "ancestor(.,'0123456789012345678901234567890123456789')"},
+      {"remote('tip','x')", R"(ancestor(.,'remote(\'tip\',\'x\')'))"},
+      {R"(a'b\c)", R"(ancestor(.,'a\'b\\c'))"},
+      {R"(with "quotes")", R"(ancestor(.,'with "quotes"'))"},
+      {"\n\t\x7f", R"(ancestor(.,'\x0a\x09\x7f'))"},
+      {"\xc3\xa9", R"(ancestor(.,'\xc3\xa9'))"},
+      {std::string{"a\0b", 3}, R"(ancestor(.,'a\x00b'))"},
   };
   for (bool disableAutopull : {false, true}) {
     cfg_set_global("disable_hg_autopullcommits", json_boolean(disableAutopull));
@@ -99,8 +111,6 @@ printf '%s' '0123456789012345678901234567890123456789'
         expected.emplace_back("--config");
         expected.emplace_back("ui.autopullcommits=false");
       }
-      // FIXME: The revision operand must be one string literal, not revset
-      // syntax.
       EXPECT_EQ(actual, expected);
     }
   }

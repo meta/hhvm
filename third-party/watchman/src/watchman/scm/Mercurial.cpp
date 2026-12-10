@@ -26,6 +26,26 @@ using namespace std::chrono;
 namespace {
 using namespace watchman;
 
+std::string quoteRevision(std::string_view revision) {
+  constexpr char hex[] = "0123456789abcdef";
+  std::string quoted{"'"};
+  for (char ch : revision) {
+    const auto byte = static_cast<unsigned char>(ch);
+    if (ch == '\\' || ch == '\'') {
+      quoted.push_back('\\');
+      quoted.push_back(ch);
+    } else if (byte < 0x20 || byte >= 0x7f) {
+      quoted.append("\\x");
+      quoted.push_back(hex[byte >> 4]);
+      quoted.push_back(hex[byte & 0xf]);
+    } else {
+      quoted.push_back(ch);
+    }
+  }
+  quoted.push_back('\'');
+  return quoted;
+}
+
 void replaceEmbeddedNulls(std::string& str) {
   std::replace(str.begin(), str.end(), '\0', '\n');
 }
@@ -163,7 +183,7 @@ w_string Mercurial::mergeBaseWith(
       .get(
           key,
           [this, commit, requestId](const std::string&) {
-            auto revset = fmt::format("ancestor(.,{})", commit);
+            auto revset = fmt::format("ancestor(.,{})", quoteRevision(commit));
             MercurialResult result;
             if (!cfg_get_bool("disable_hg_autopullcommits", false)) {
               result = runMercurial(

@@ -113,6 +113,9 @@ This particular `since` value starts with an unspecified clock value and
 requests that watchman run the query in source control aware mode, using the
 symbolic name `main` to compute the merge base for the commit graph.
 
+`mergebase-with` names one commit or symbolic revision. In Mercurial and Sapling
+repositories, the value is treated literally, not evaluated as a revset expression.
+
 If we look back to the illustrations above and rewind to the first scenario, the
 results of this query will look something like this:
 
