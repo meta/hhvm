@@ -95,6 +95,21 @@ struct SerializedJournal {
   5: list<SerializedRootUpdateDelta> rootUpdateDeltas;
 }
 
+// Where an FSKit session stands when its reader stopped before a frame for
+// the takeover.
+struct SerializedFSKitSession {
+  // What the reader received and did not read, from the start of a frame.
+  1: binary unreadBytes;
+  // The new daemon numbers its invalidations on from these.
+  2: ui64 nextInvalidationSequence;
+  3: ui64 lastSentInvalidationSequence;
+  4: ui64 acknowledgedInvalidationSequence;
+  // The limits the session agreed at Hello, which the new daemon keeps.
+  5: ui32 maximumFrameBytes;
+  6: ui32 maximumReadBytes;
+  7: ui32 maximumWriteBytes;
+}
+
 // Mount protocol to use for a mount that we are taking over.
 enum TakeoverMountProtocol {
   UNKNOWN = 0,
@@ -127,6 +142,7 @@ struct SerializedMountInfo {
   // Set only for FSKIT mounts.
   8: optional ui32 fskitRpcVersion;
   9: optional ui64 fskitRpcFeatures;
+  10: optional SerializedFSKitSession fskitSession;
 }
 
 enum FileDescriptorType {
