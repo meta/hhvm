@@ -19,6 +19,8 @@
 #include <utility>
 
 #include "hphp/runtime/base/datatype.h"
+#include "hphp/runtime/base/rds.h"
+#include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/base/type-string.h"
 #include "hphp/runtime/base/typed-value.h"
@@ -50,6 +52,7 @@
 #include "hphp/runtime/vm/jit/target-profile.h"
 
 #include "hphp/util/configs/eval.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/sandbox.h"
 
 namespace HPHP::jit::irgen {
@@ -69,6 +72,12 @@ void emitCnsE(IRGS& env, const StringData* name) {
       push(env, cns(env, *val));
       return;
     }
+  }
+
+  // Repo constants are persistent; binding a normal handle before the defining
+  // unit is merged would make the persistent definition silently fail.
+  if (Cfg::Repo::Authoritative && !rds::isHandleBound(lookupCnsHandle(name))) {
+    return interpOne(env);
   }
 
   auto const v = cond(
