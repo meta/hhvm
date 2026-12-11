@@ -47,6 +47,8 @@ let builder =
 
     val mutable chunks = []
 
+    val mutable chunk_count = 0
+
     val mutable next_split_rule = NoRule
 
     val mutable next_lazy_rules = I_set.empty
@@ -86,6 +88,7 @@ let builder =
       rules <- [];
       lazy_rules <- I_set.empty;
       chunks <- [];
+      chunk_count <- 0;
       next_split_rule <- RuleKind Rule.Always;
       next_lazy_rules <- I_set.empty;
       num_pending_spans <- 0;
@@ -120,6 +123,7 @@ let builder =
           let hd = Chunk.add_atom hd ~leading_space s width seen_chars in
           hd :: tl
         | _ ->
+          chunk_count <- chunk_count + 1;
           space_if_not_split <- pending_space;
           pending_space <- false;
           let nesting = nesting_alloc.Nesting_allocator.current_nesting in
@@ -152,7 +156,7 @@ let builder =
         next_lazy_rules <- I_set.empty;
 
         for _ = 1 to num_pending_spans do
-          Stdlib.Stack.push (open_span (List.length chunks - 1)) open_spans
+          Stdlib.Stack.push (open_span (chunk_count - 1)) open_spans
         done;
         num_pending_spans <- 0;
 
@@ -246,6 +250,7 @@ let builder =
         let chunk = Chunk.make (Some rule) nesting last_chunk_end in
         let chunk = Chunk.add_atom chunk "" 0 last_chunk_end in
         last_chunk_end <- seen_chars;
+        chunk_count <- chunk_count + 1;
         Chunk.finalize chunk rule rule_alloc false None seen_chars
       in
       chunks <-
@@ -335,14 +340,18 @@ let builder =
           let os = Stdlib.Stack.pop open_spans in
           let (sa, span) = Span_allocator.make_span span_alloc in
           span_alloc <- sa;
-          let r_chunks = List.rev chunks in
+          let rec mark_newer_chunks remaining updated = function
+            | chunk :: older when remaining > 0 ->
+              (* TODO: handle required hard splits *)
+              let chunk =
+                { chunk with Chunk.spans = span :: chunk.Chunk.spans }
+              in
+              mark_newer_chunks (remaining - 1) (chunk :: updated) older
+            | older -> List.rev_append updated older
+          in
+          (* Chunks are newest first; the first chunk of the span is excluded. *)
           chunks <-
-            List.rev_mapi r_chunks ~f:(fun n x ->
-                if n <= os.open_span_start then
-                  x
-                else
-                  (* TODO: handle required hard splits *)
-                  { x with Chunk.spans = span :: x.Chunk.spans });
+            mark_newer_chunks (chunk_count - 1 - os.open_span_start) [] chunks;
           0
         | _ -> num_pending_spans - 1)
 
@@ -374,6 +383,7 @@ let builder =
         :: chunk_groups;
 
       chunks <- [];
+      chunk_count <- 0;
       rule_alloc <- Rule_allocator.make ();
       nesting_alloc <- Nesting_allocator.make ();
       span_alloc <- Span_allocator.make ()
