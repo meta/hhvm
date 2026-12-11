@@ -221,25 +221,20 @@ void read_container(ProfDataDeserializer& ser, F f) {
   while (sz--) { f(); }
 }
 
+// Paths are plain strings, never colored, so the unit list can be read without
+// knowing the producer's runtime options.
 void write_unit_preload(ProfDataSerializer& ser, const Unit* unit) {
-  write_raw_string(ser, unit->origFilepath());
+  auto const path = unit->origFilepath();
+  write_string(ser, std::string_view(path->data(), path->size()));
 }
 
 void read_unit_preload(ProfDataDeserializer& ser, const std::string& root,
                        UnitPreloader* preloader) {
-  auto const skip = !preloader;
-  auto const path = [&] {
-    if (root.empty()) {
-      return read_raw_string(ser, skip);
-    }
-    auto const relPath = read_cpp_string(ser);
-    return makeStaticString(root + '/' + relPath);
-  }();
-  // path may be nullptr when there is no preloader.
-  if (!skip) {
-    assertx(path);
-    preloader->enqueue(path);
-  }
+  auto const path = read_cpp_string(ser);
+  if (!preloader) return;
+  preloader->enqueue(
+    makeStaticString(root.empty() ? path : root + '/' + path)
+  );
 }
 
 void write_profiled_funcs(ProfDataSerializer& ser, ProfData* pd);
