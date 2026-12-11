@@ -1384,13 +1384,12 @@ bool process(CompilerOptions &po) {
       if (packageOverride) {
         return activeDeployment->getDeployKind(packageOverride->data());
       }
-      // match file with the include_path declarations and return
-      // if most precise one that matches belongs to the active deployment
-      auto file = filepath->slice();
-      for (auto const& it : pathsInDeployment) {
-        if (file.size() >= it.first.size() &&
-            std::equal(it.first.begin(), it.first.end(), file.begin())) {
-          return it.second;
+      auto const slice = filepath->slice();
+      auto const file = std::string_view{slice.data(), slice.size()};
+      for (auto const& [path, kind] : pathsInDeployment) {
+        auto const isDirectory = path.empty() || path.back() == '/';
+        if (isDirectory ? file.starts_with(path) : file == path) {
+          return kind;
         }
       }
     }

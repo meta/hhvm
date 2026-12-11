@@ -1,0 +1,8 @@
+[packages.prod]
+include_paths = ["//exact-file.php", "//src/"]
+
+[packages.intern]
+include_paths = ["//src/foo.inc.php"]
+
+[deployments.prod]
+packages = ["prod"]
