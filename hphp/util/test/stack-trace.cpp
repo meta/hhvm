@@ -16,6 +16,7 @@
 
 #include "hphp/util/stack-trace.h"
 
+#include <folly/CPortability.h>
 #include <gtest/gtest.h>
 
 namespace HPHP {
@@ -223,6 +224,21 @@ TEST(StackTraceTest, Cmp) {
   // a:    |
   // b:       |
   EXPECT_TRUE(rangeLt({1,1}, {2,2}));
+}
+
+static FOLLY_NOINLINE int translateTestFunction(int x) {
+  asm volatile("" : "+r"(x));
+  return x + 1;
+}
+
+TEST(StackTraceTest, TranslateNativeFunctionTwice) {
+  auto const addr = reinterpret_cast<void*>(&translateTestFunction);
+
+  auto const first = StackTrace::Translate(addr);
+  auto const second = StackTrace::Translate(addr);
+
+  EXPECT_NE(first->funcname.find("translateTestFunction"), std::string::npos);
+  EXPECT_EQ(first->toString(), second->toString());
 }
 
 }

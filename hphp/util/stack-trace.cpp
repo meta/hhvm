@@ -456,11 +456,20 @@ void StackTraceNoHeap::printStackTrace(int fd) const {
   }
 }
 
+folly::symbolizer::Symbolizer& cachingSymbolizer() {
+  // Never destroyed, as stack traces can be translated during static
+  // destruction.
+  static auto* const symbolizer = new folly::symbolizer::Symbolizer(
+      nullptr,
+      folly::symbolizer::Symbolizer::kDefaultLocationInfoMode,
+      folly::symbolizer::FastStackTracePrinter::kDefaultSymbolCacheSize);
+  return *symbolizer;
+}
+
 std::shared_ptr<StackFrameExtra> StackTrace::Translate(void* frame_addr,
                                                        PerfMap* pm) {
-  folly::symbolizer::Symbolizer symbolizer;
   folly::symbolizer::SymbolizedFrame sf;
-  symbolizer.symbolize((uintptr_t*)&frame_addr, &sf, 1);
+  cachingSymbolizer().symbolize((uintptr_t*)&frame_addr, &sf, 1);
 
   auto frame = std::make_shared<StackFrameExtra>(frame_addr);
   if (!sf.found ||

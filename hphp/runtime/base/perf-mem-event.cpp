@@ -272,12 +272,10 @@ bool record_low_mem_event(const void* addr, StructuredLogEntry& record) {
 
   // Try to symbolize `addr' if possible.
 #ifdef HHVM_FACEBOOK
-  using namespace folly::symbolizer;
-  Symbolizer symbolizer;
-  SymbolizedFrame frame;
+  folly::symbolizer::SymbolizedFrame frame;
 
   auto const iddr = reinterpret_cast<uintptr_t>(addr);
-  symbolizer.symbolize(iddr, frame);
+  cachingSymbolizer().symbolize(iddr, frame);
 
   auto const name = folly::demangle(frame.name);
   if (!name.empty()) record.setStr("symbol", name);

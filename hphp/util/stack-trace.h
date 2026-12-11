@@ -28,8 +28,18 @@
 
 #include <dlfcn.h>
 
+namespace folly::symbolizer {
+class Symbolizer;
+}
+
 namespace HPHP {
 ////////////////////////////////////////////////////////////////////////////////
+
+/*
+ * A Symbolizer shared by all threads, whose cache keeps the addresses it has
+ * symbolized. Not async-signal-safe.
+ */
+folly::symbolizer::Symbolizer& cachingSymbolizer();
 
 /*
  * An unsymbolized stack frame.

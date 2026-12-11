@@ -35,6 +35,8 @@
 
 #ifdef HHVM_FACEBOOK
 #include <folly/debugging/symbolizer/Symbolizer.h>
+
+#include "hphp/util/stack-trace.h"
 #endif
 
 namespace HPHP {
@@ -92,9 +94,8 @@ std::string getNativeFunctionName(void* codeAddr) {
   SymCleanup(process);
 #elif defined(FACEBOOK)
 
-  folly::symbolizer::Symbolizer symbolizer;
   folly::symbolizer::SymbolizedFrame frame;
-  if (symbolizer.symbolize(uintptr_t(codeAddr), frame)) {
+  if (cachingSymbolizer().symbolize(uintptr_t(codeAddr), frame)) {
     functionName = folly::demangle(frame.name).toStdString();
   }
 
