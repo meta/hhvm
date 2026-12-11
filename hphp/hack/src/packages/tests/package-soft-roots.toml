@@ -1,0 +1,23 @@
+[packages.core]
+
+[packages.telemetry]
+
+[packages.legacy]
+includes = ["core"]
+soft_includes = ["telemetry"]
+
+[deployments.soft_only]
+soft_packages = ["legacy"]
+
+[deployments.core_is_only_soft]
+soft_packages = ["legacy", "core", "telemetry"]
+
+[deployments.closed]
+packages = ["core"]
+soft_packages = ["legacy", "telemetry"]
+
+[implicit_packages.family]
+path = "//family/"
+
+[implicit_deployments.family]
+soft_packages = ["legacy", "telemetry"]

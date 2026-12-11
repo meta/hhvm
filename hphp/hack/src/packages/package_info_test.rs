@@ -171,6 +171,23 @@ fn test_soft() {
 }
 
 #[test]
+fn test_dependencies_of_standalone_soft_deployment_roots() {
+    let test_path = SRCDIR.as_path().join("tests/package-soft-roots.toml");
+    let info = PackageInfo::from_text_non_strict(true, test_path.to_str().unwrap()).unwrap();
+    let mut errors = info.errors().iter().map(Error::msg).collect::<Vec<_>>();
+    errors.sort();
+    assert_eq!(
+        errors,
+        [
+            "core_is_only_soft must deploy all nested included packages. Missing core",
+            "implicit_deployments.family must deploy all nested included packages. Missing core",
+            "soft_only must deploy all nested included packages. Missing core",
+            "soft_only must soft-deploy all nested soft-included packages. Missing telemetry",
+        ]
+    );
+}
+
+#[test]
 fn test_include_paths1() {
     let test_path = SRCDIR.as_path().join("tests/package-6.toml");
     let info = PackageInfo::from_text(true, false, test_path.to_str().unwrap()).unwrap();

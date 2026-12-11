@@ -427,24 +427,21 @@ fn qualified_implicit_deployment_name(family: &Spanned<String>) -> Spanned<Strin
     )
 }
 
-// The function takes a starting set of package names and a PackageMap, and
-// returns two HashSets: one with packages included by the starting set (transitive closure),
-// and the other with packages soft-included by the starting set (transitive closure) but not included.
+// Compute the hard and soft transitive requirements of the declared roots.
 fn analyze_includes<'a>(
-    starting_set: &'a NameSet,
+    hard_roots: &'a NameSet,
+    soft_roots: &'a NameSet,
     package_map: &'a PackageMap,
 ) -> (HashSet<&'a Spanned<String>>, HashSet<&'a Spanned<String>>) {
     // Sets to store packages that are included and soft-included, respectively
     let mut included = HashSet::default();
     let mut soft_included = HashSet::default();
 
-    // Queue of package names and whether the package is soft included
-    let mut queue = VecDeque::new();
-
-    // Add the starting set of package names to the queue, with 'is_soft' flag set to false
-    for package_name in starting_set.iter() {
-        queue.push_back((package_name, false));
-    }
+    let mut queue: VecDeque<_> = hard_roots
+        .iter()
+        .map(|name| (name, false))
+        .chain(soft_roots.iter().map(|name| (name, true)))
+        .collect();
 
     while let Some((current_package_name, is_soft)) = queue.pop_front() {
         if let Some(package) = package_map.get(current_package_name) {
@@ -487,7 +484,7 @@ fn find_missing_packages_from_transitive_closure(
     // every time they update the config.
     // TODO: simplify after incremental mode (T148526825)
 
-    let (included, soft_included) = analyze_includes(regular, package_map);
+    let (included, soft_included) = analyze_includes(regular, soft, package_map);
     let soft_or_regular = regular.union(soft).cloned().collect();
 
     fn get_missing<'a>(
