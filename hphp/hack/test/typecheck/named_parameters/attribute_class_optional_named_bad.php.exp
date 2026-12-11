@@ -1,1 +1,16 @@
-No errors
+error: Typing[4539] `OptionalNamedAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_optional_named_bad.php:3:13
+1 | <?hh
+2 | 
+3 | final class OptionalNamedAttr implements HH\MethodAttribute {
+  |             ^^^^^^^^^^^^^^^^^ [1]
+4 |   public function __construct(
+5 |     public string $reason,
+6 |     public named bool $strict = false,
+  |                       ^^^^^^^ [2]
+7 |   ) {}
+8 | }
+
+1 error found

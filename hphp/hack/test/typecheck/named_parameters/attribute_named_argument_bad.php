@@ -1,5 +1,4 @@
 <?hh
-// Each named attribute argument gets one parse error and is left out of the arguments.
 
 final class NamedArgumentAttr
   implements HH\ClassAttribute, HH\FunctionAttribute, HH\ParameterAttribute {

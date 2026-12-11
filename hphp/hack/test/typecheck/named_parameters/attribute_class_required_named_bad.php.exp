@@ -1,3 +1,16 @@
+error: Typing[4539] `RequiredNamedAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_required_named_bad.php:3:13
+1 | <?hh
+2 | 
+3 | final class RequiredNamedAttr implements HH\ClassAttribute {
+  |             ^^^^^^^^^^^^^^^^^ [1]
+4 |   public function __construct(public named string $owner) {}
+  |                                                   ^^^^^^ [2]
+5 | }
+6 | 
+
 error: Typing[4499] Missing required named argument: owner [1]
 -> Definition is here [2]
 
@@ -13,4 +26,4 @@ attribute_class_required_named_bad.php:7:3
 8 | class UsesRequiredNamedAttr {}
 9 | 
 
-1 error found
+2 errors found

@@ -1,1 +1,57 @@
-No errors
+error: Typing[4539] `ThroughInterfaceAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_inherited_named_bad.php:5:13
+3 | interface TaggingAttribute extends HH\ClassAttribute {}
+4 | 
+5 | final class ThroughInterfaceAttr implements TaggingAttribute {
+  |             ^^^^^^^^^^^^^^^^^^^^ [1]
+6 |   public function __construct(public named int $level = 0) {}
+  |                                                ^^^^^^ [2]
+7 | }
+8 | 
+
+error: Typing[4539] `InheritedConstructorAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_inherited_named_bad.php:13:13
+ 8 | 
+ 9 | abstract class NamedConstructorBase {
+10 |   public function __construct(public named int $level = 0) {}
+   |                                                ^^^^^^ [2]
+11 | }
+12 | 
+13 | final class InheritedConstructorAttr
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^ [1]
+14 |   extends NamedConstructorBase
+15 |   implements HH\ClassAttribute {}
+
+error: Typing[4539] `TraitConstructorAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_inherited_named_bad.php:21:13
+16 | 
+17 | trait NamedConstructorTrait {
+18 |   public function __construct(named int $level = 0) {}
+   |                                         ^^^^^^ [2]
+19 | }
+20 | 
+21 | final class TraitConstructorAttr implements HH\ClassAttribute {
+   |             ^^^^^^^^^^^^^^^^^^^^ [1]
+22 |   use NamedConstructorTrait;
+23 | }
+
+error: Typing[4539] `NamedChildAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_inherited_named_bad.php:29:13
+27 | }
+28 | 
+29 | final class NamedChildAttr extends PositionalParentAttr {
+   |             ^^^^^^^^^^^^^^ [1]
+30 |   public function __construct(named int $level = 0) {
+   |                                         ^^^^^^ [2]
+31 |     parent::__construct($level);
+32 |   }
+
+4 errors found

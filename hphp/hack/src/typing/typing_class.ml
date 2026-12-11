@@ -2104,6 +2104,44 @@ let check_no_redeclared_promoted_props env c (parents : class_parents) =
                        parent_name = parent_ce.ce_origin;
                      })))
 
+(** Attributes pass their arguments to the attribute class's constructor
+  positionally, so a concrete attribute class must not declare or inherit a
+  constructor with named parameters. *)
+let check_attribute_class_named_params env c tc =
+  let is_attribute_class () =
+    S_map.exists
+      (fun intf _ -> Cls.has_ancestor tc intf)
+      SN.AttributeKinds.plain_english_map
+  in
+  if Ast_defs.is_c_normal c.c_kind && is_attribute_class () then
+    match fst (Env.get_construct env tc) with
+    | None -> ()
+    | Some ce ->
+      (match get_node (Lazy.force ce.ce_type) with
+      | Tfun ft ->
+        let param_positions =
+          List.filter_map
+            (Typing_defs.ft_params_without_named_variadic ft)
+            ~f:(fun fp ->
+              Typing_defs.Named_params.name_of_named_param fp
+              |> Option.map ~f:(fun _ -> fp.fp_pos))
+          @ (Typing_defs.ft_named_variadic_param ft
+            |> Option.to_list
+            |> List.map ~f:(fun fp -> fp.fp_pos))
+        in
+        if not (List.is_empty param_positions) then
+          Typing_error_utils.add_typing_error
+            ~env
+            Typing_error.(
+              primary
+              @@ Primary.Attribute_class_named_params
+                   {
+                     pos = fst c.c_name;
+                     class_name = snd c.c_name;
+                     param_positions;
+                   })
+      | _ -> ())
+
 (** Perform all hierarchy checks,
   i.e. checking that making this class a child of its parents is legal:
   - requirements from `require` statements
@@ -2151,6 +2189,7 @@ let class_hierarchy_checks env c tc (parents : class_parents) =
     check_parent env c tc;
     check_no_redeclared_promoted_props env c parents;
     check_consistent_construct_not_abstract_final env c tc;
+    check_attribute_class_named_params env c tc;
     check_parents_sealed env c tc;
     check_sealed env c;
     let (_ : env) =

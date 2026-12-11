@@ -1,1 +1,14 @@
-No errors
+error: Typing[4539] `NamedVariadicAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_class_named_variadic_bad.php:3:13
+1 | <?hh
+2 | 
+3 | final class NamedVariadicAttr implements HH\ClassAttribute {
+  |             ^^^^^^^^^^^^^^^^^ [1]
+4 |   public function __construct(public int $x = 0, named int... ) {}
+  |                                                           ^^^ [2]
+5 | }
+6 | 
+
+1 error found

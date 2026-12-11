@@ -1,40 +1,54 @@
 error: Parsing[1002] Attributes do not accept named arguments (`y=`). Please pass arguments positionally. [1]
 
-attribute_named_argument_bad.php:9:21
- 7 | }
- 8 | 
- 9 | <<NamedArgumentAttr(y=1)>>
+attribute_named_argument_bad.php:8:21
+ 6 | }
+ 7 | 
+ 8 | <<NamedArgumentAttr(y=1)>>
    |                     ^^^ [1]
-10 | class OnlyNamedArgument {}
-11 | 
+ 9 | class OnlyNamedArgument {}
+10 | 
 
 error: Parsing[1002] Attributes do not accept named arguments (`y=`). Please pass arguments positionally. [1]
 
-attribute_named_argument_bad.php:12:21
-10 | class OnlyNamedArgument {}
-11 | 
-12 | <<NamedArgumentAttr(y=1, 2)>>
+attribute_named_argument_bad.php:11:21
+ 9 | class OnlyNamedArgument {}
+10 | 
+11 | <<NamedArgumentAttr(y=1, 2)>>
    |                     ^^^ [1]
-13 | class NamedThenPositionalArgument {}
-14 | 
+12 | class NamedThenPositionalArgument {}
+13 | 
 
 error: Parsing[1002] Attributes do not accept named arguments (`y=`). Please pass arguments positionally. [1]
 
-attribute_named_argument_bad.php:15:24
-13 | class NamedThenPositionalArgument {}
-14 | 
-15 | <<NamedArgumentAttr(1, y=2)>>
+attribute_named_argument_bad.php:14:24
+12 | class NamedThenPositionalArgument {}
+13 | 
+14 | <<NamedArgumentAttr(1, y=2)>>
    |                        ^^^ [1]
-16 | function positional_then_named_argument(
-17 |   <<NamedArgumentAttr(x=3)>> int $names_a_positional_parameter,
+15 | function positional_then_named_argument(
+16 |   <<NamedArgumentAttr(x=3)>> int $names_a_positional_parameter,
 
 error: Parsing[1002] Attributes do not accept named arguments (`x=`). Please pass arguments positionally. [1]
 
-attribute_named_argument_bad.php:17:23
-15 | <<NamedArgumentAttr(1, y=2)>>
-16 | function positional_then_named_argument(
-17 |   <<NamedArgumentAttr(x=3)>> int $names_a_positional_parameter,
+attribute_named_argument_bad.php:16:23
+14 | <<NamedArgumentAttr(1, y=2)>>
+15 | function positional_then_named_argument(
+16 |   <<NamedArgumentAttr(x=3)>> int $names_a_positional_parameter,
    |                       ^^^ [1]
-18 | ): void {}
+17 | ): void {}
 
-4 errors found
+error: Typing[4539] `NamedArgumentAttr` is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally. [1]
+-> Named parameter declared here. [2]
+
+attribute_named_argument_bad.php:3:13
+1 | <?hh
+2 | 
+3 | final class NamedArgumentAttr
+  |             ^^^^^^^^^^^^^^^^^ [1]
+4 |   implements HH\ClassAttribute, HH\FunctionAttribute, HH\ParameterAttribute {
+5 |   public function __construct(public int $x = 0, public named int $y = 0) {}
+  |                                                                   ^^ [2]
+6 | }
+7 | 
+
+5 errors found

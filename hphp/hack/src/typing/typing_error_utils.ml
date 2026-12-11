@@ -3630,6 +3630,21 @@ end = struct
     in
     create ~code:Error_code.WrongExpressionKindAttribute ~claim ~reasons ()
 
+  let attribute_class_named_params pos class_name param_positions =
+    let class_name = Render.strip_ns class_name |> Markdown_lite.md_codify in
+    let claim =
+      lazy
+        ( pos,
+          Printf.sprintf
+            "%s is an attribute class, so its constructor cannot have named parameters. Attributes pass their arguments to the constructor positionally."
+            class_name )
+    and reasons =
+      lazy
+        (List.map param_positions ~f:(fun p ->
+             (p, "Named parameter declared here.")))
+    in
+    create ~code:Error_code.AttributeClassNamedParameter ~claim ~reasons ()
+
   let ambiguous_object_access
       pos name self_pos vis subclass_pos class_self class_subclass =
     let reasons =
@@ -5857,6 +5872,8 @@ end = struct
         attr_class_pos
         attr_class_name
         intf_name
+    | Attribute_class_named_params { pos; class_name; param_positions } ->
+      attribute_class_named_params pos class_name param_positions
     | Ambiguous_object_access
         { pos; name; self_pos; vis; subclass_pos; class_self; class_subclass }
       ->

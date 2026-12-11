@@ -1055,6 +1055,11 @@ module Primary = struct
         attr_class_name: string;
         intf_name: string;
       }
+    | Attribute_class_named_params of {
+        pos: Pos.t;
+        class_name: string;
+        param_positions: Pos_or_decl.t list;
+      }
     | Ambiguous_object_access of {
         pos: Pos.t;
         name: string;
