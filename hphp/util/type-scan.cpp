@@ -16,9 +16,11 @@
 
 #include "hphp/util/type-scan.h"
 
+#include <cctype>
 #include <cstdio>
 #include <dlfcn.h>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <folly/container/F14Set.h>
@@ -98,6 +100,25 @@ std::string stripTemplateArgs(std::string name) {
   return name;
 }
 
+// Debug info names libc++ entities with its inline ABI namespace (for example
+// `std::__2::optional`), so drop it before matching against the lists above.
+std::string normalizeTypeName(const std::string& name) {
+  auto stripped = stripTemplateArgs(name);
+  constexpr std::string_view kAbiPrefix = "std::__";
+  if (!stripped.starts_with(kAbiPrefix)) return stripped;
+  auto end = kAbiPrefix.size();
+  while (end < stripped.size() &&
+         std::isdigit(static_cast<unsigned char>(stripped[end]))) {
+    ++end;
+  }
+  if (end == kAbiPrefix.size() || stripped.compare(end, 2, "::") != 0) {
+    return stripped;
+  }
+  constexpr std::size_t kStdPrefixSize = 5; // "std::"
+  stripped.erase(kStdPrefixSize, end + 2 - kStdPrefixSize);
+  return stripped;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 }
@@ -126,15 +147,15 @@ const Metadata* g_metadata_table = stub_metadata_table;
 std::size_t g_metadata_table_size = 2;
 
 bool isIgnoredType(const std::string& name) {
-  return ignored.contains(stripTemplateArgs(name));
+  return ignored.contains(normalizeTypeName(name));
 }
 
 bool isForbiddenTemplate(const std::string& name) {
-  return forbidden_template.contains(stripTemplateArgs(name));
+  return forbidden_template.contains(normalizeTypeName(name));
 }
 
 bool isForcedConservativeTemplate(const std::string& name) {
-  return forced_conservative.contains(stripTemplateArgs(name));
+  return forced_conservative.contains(normalizeTypeName(name));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
