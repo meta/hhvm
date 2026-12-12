@@ -579,7 +579,7 @@ bool ConcurrentTableSharedStore::checkExpire(const OptString& keyStr,
   auto bumpTTL = sval->bumpTTL.load(std::memory_order_acquire);
   if (bumpTTL != 0 && diff <= (bumpTTL / 2)) {
     auto maxExpireTime = sval->maxExpireTime.load(std::memory_order_acquire);
-    if (e < maxExpireTime) {
+    if (maxExpireTime == 0 || e < maxExpireTime) {
       uint32_t newExpire = now + bumpTTL;
       newExpire = maxExpireTime == 0
         ? newExpire : std::min(newExpire, maxExpireTime);

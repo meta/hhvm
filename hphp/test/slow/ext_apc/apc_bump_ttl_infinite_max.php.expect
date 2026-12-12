@@ -1,0 +1,28 @@
+vec(3) {
+  string(20) "nothot:keep: keepval"
+  string(20) "nothot:idle: idleval"
+  string(26) "nothot:addkeep: addkeepval"
+}
+vec(3) {
+  string(17) "hot:keep: keepval"
+  string(17) "hot:idle: idleval"
+  string(23) "hot:addkeep: addkeepval"
+}
+vec(2) {
+  string(20) "nothot:keep: keepval"
+  string(26) "nothot:addkeep: addkeepval"
+}
+vec(2) {
+  string(17) "hot:keep: keepval"
+  string(23) "hot:addkeep: addkeepval"
+}
+vec(3) {
+  string(20) "nothot:keep: keepval"
+  string(13) "nothot:idle: "
+  string(26) "nothot:addkeep: addkeepval"
+}
+vec(3) {
+  string(17) "hot:keep: keepval"
+  string(10) "hot:idle: "
+  string(23) "hot:addkeep: addkeepval"
+}
