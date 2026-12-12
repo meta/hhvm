@@ -239,17 +239,18 @@ function test_openssl_seal() :mixed{
   $sealed = null;
   $ekeys = null;
   $iv = null;
+  // The default cipher (RC4) is only in OpenSSL 3's legacy provider, so use
+  // one that is available on every OpenSSL version.
   VERIFY(openssl_seal($data, inout $sealed, inout $ekeys, vec[$pubkey],
-                      '', inout $iv));
+                      'AES-128-CBC', inout $iv));
   VERIFY(strlen($sealed) > 0);
   VS(count($ekeys), 1);
   VERIFY(strlen($ekeys[0]) > 0);
+  VS(strlen($iv), 16);
 
   $open_data = null;
-  VERIFY(openssl_open($sealed, inout $open_data, $ekeys[0], $privkey));
-  VS($open_data, $data);
-
-  VERIFY(openssl_open($sealed, inout $open_data, $ekeys[0], $privkey, 'RC4'));
+  VERIFY(openssl_open($sealed, inout $open_data, $ekeys[0], $privkey,
+                      'AES-128-CBC', $iv));
   VS($open_data, $data);
 
   VERIFY(openssl_seal($data, inout $sealed, inout $ekeys, vec[$pubkey],
