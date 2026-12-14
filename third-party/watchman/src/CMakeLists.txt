@@ -764,6 +764,10 @@ t_test(ignore watchman/test/IgnoreTest.cpp)
 #t_test(inmemoryview watchman/test/InMemoryViewTest.cpp)
 t_test(log watchman/test/LogTest.cpp)
 t_test(maputil watchman/test/MapUtilTest.cpp)
+t_test(pdu
+  watchman/test/PduTest.cpp
+  watchman/PDU.cpp
+  watchman/stream_stdout.cpp)
 t_test(pendingcollection watchman/test/PendingCollectionTest.cpp)
 # Linking this test needs the targets graph to be cleaned up.
 #t_test(perfsample watchman/test/PerfSampleTest.cpp)
