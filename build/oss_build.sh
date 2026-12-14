@@ -109,6 +109,7 @@ IMAGEMAGICK6_INCLUDE_DIRS="$IMAGEMAGICK6_PREFIX/include/ImageMagick-6;$IMAGEMAGI
 IMAGEMAGICK6_WAND_LIBRARY="$IMAGEMAGICK6_PREFIX/lib/libMagickWand-6.Q16.so"
 IMAGEMAGICK6_CORE_LIBRARY="$IMAGEMAGICK6_PREFIX/lib/libMagickCore-6.Q16.so"
 IMAGEMAGICK6_FORMATS_STAMP="$IMAGEMAGICK6_PREFIX/.hhvm-jpeg-png-formats-no-openmp"
+OPAM_VERSION="2.1.0"
 OPAM_REPOSITORY_REVISION="588f3130c1513932f63440010a91796ce12d54fa"
 OPAM_REPOSITORY_URL="https://github.com/ocaml/opam-repository/archive/${OPAM_REPOSITORY_REVISION}.tar.gz"
 OPAM_REPOSITORY_ARCHIVE="opam-repository-${OPAM_REPOSITORY_REVISION}.tar.gz"
@@ -147,11 +148,15 @@ case "$(uname -m)" in
   x86_64|amd64)
     HHVM_CMAKE_ARCHITECTURE="IS_X64"
     NEED_XED=true
+    OPAM_ARCH="x86_64"
+    OPAM_SHA512="03c6a85f13a452749fdb2271731f3624a3993498ff2b304123231a8f2b26ccf1182d12119466e9a85f4de370fca51bd61d0eefe6280d3ca087cf4620fdc59a22"
     RUST_TARGET="x86_64-unknown-linux-gnu"
     RUST_SHA256="3a97c5f0abfe5663d13c78b8c22e76c8f4d87b7dee26de8cdd86f698395dc09f"
     ;;
   aarch64|arm64)
     HHVM_CMAKE_ARCHITECTURE="IS_AARCH64"
+    OPAM_ARCH="arm64"
+    OPAM_SHA512="216185106deb81db0e9cb329dd7f01d097173e1e7a055a1af8525cdb4dde6d443e4bf4ef8377f1cbd4c9fecdc7ea03e6f294dad30b10a0e83959476018e24972"
     RUST_TARGET="aarch64-unknown-linux-gnu"
     RUST_SHA256="b0a70f82393ce4a9df4c5006806fc24537ea8e67293bb26737c32d0c99992d9a"
     ;;
@@ -160,6 +165,8 @@ case "$(uname -m)" in
     exit 1
     ;;
 esac
+OPAM_BINARY="opam-${OPAM_VERSION}-${OPAM_ARCH}-linux"
+OPAM_URL="https://github.com/ocaml/opam/releases/download/${OPAM_VERSION}/${OPAM_BINARY}"
 
 for build_target in "${HHVM_BUILD_TARGETS[@]}"; do
   if [ "$build_target" = "tc-print" ]; then
@@ -536,7 +543,6 @@ download_tarball() {
          "${proxy_args[@]}" \
          --retry 8 \
          --retry-all-errors \
-         --retry-delay 2 \
          "$url" \
          -o "$target" ||
        [ ! -s "$target" ]; then
@@ -606,6 +612,15 @@ download_libdwarf_source_archive() {
     "SHA512=$LIBDWARF_OSS_SHA512"
 }
 
+download_opam_binary() {
+  download_tarball \
+    "opam-${OPAM_VERSION}" \
+    "$OPAM_URL" \
+    "$DOWNLOAD_CACHE_DIR" \
+    "$OPAM_BINARY" \
+    "SHA512=$OPAM_SHA512"
+}
+
 download_release_train_archive() {
   local dep="$1" repo="$2" rev="$3" sha256="$4"
   local cache_dir="$DOWNLOAD_CACHE_DIR/release-train"
@@ -662,6 +677,7 @@ prepare_download_cache() {
     "$DOWNLOAD_CACHE_DIR" \
     "$IMAGEMAGICK6_ARCHIVE" \
     "SHA256=$IMAGEMAGICK6_SHA256"
+  download_opam_binary
   download_tarball \
     "opam-repository-${OPAM_REPOSITORY_REVISION}" \
     "$OPAM_REPOSITORY_URL" \
@@ -767,7 +783,7 @@ show_build_result() {
     echo "=== Build Failed ==="
     echo "See $build_dir/build.log"
     echo "Unique errors:"
-    grep "fatal error\|: error[: ]" "$build_dir/build.log" 2>/dev/null | sort -u | head -10
+    grep -E "fatal error|: error[: ]|CMake Error|error: downloading" "$build_dir/build.log" 2>/dev/null | sort -u | head -10 || true
   fi
   return 0
 }
@@ -1857,6 +1873,13 @@ extract_source_archive \
   "$DOWNLOAD_CACHE_DIR/$OPAM_REPOSITORY_ARCHIVE" \
   "$OPAM_REPOSITORY_SRC_DIR" \
   "repo"
+
+if ! command -v opam >/dev/null 2>&1; then
+  if ! download_opam_binary; then
+    echo "ERROR: Failed to download the bundled opam binary."
+    exit 1
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # Phase 5: Build jemalloc 5.3
