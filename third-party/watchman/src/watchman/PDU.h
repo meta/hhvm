@@ -15,6 +15,8 @@ namespace watchman {
 
 class Stream;
 
+uint32_t nextPduBufferCapacity(uint32_t current);
+
 enum PduType : uint32_t {
   need_data,
   is_json_compact,

@@ -16,6 +16,10 @@
 
 namespace watchman {
 
+uint32_t nextPduBufferCapacity(uint32_t current) {
+  return current * 2;
+}
+
 PduBuffer::PduBuffer()
     : buf((char*)malloc(WATCHMAN_IO_BUF_SIZE)), allocd(WATCHMAN_IO_BUF_SIZE) {
   if (!buf) {
@@ -51,13 +55,14 @@ bool PduBuffer::fillBuffer(watchman_stream* stm) {
 
   // Get some more space if we need it
   if (avail == 0) {
-    char* newBuf = (char*)realloc(buf, allocd * 2);
+    auto capacity = nextPduBufferCapacity(allocd);
+    char* newBuf = (char*)realloc(buf, capacity);
     if (!newBuf) {
       return false;
     }
 
     buf = newBuf;
-    allocd *= 2;
+    allocd = capacity;
 
     avail = allocd - wpos;
   }
@@ -208,7 +213,7 @@ std::optional<json_ref> PduBuffer::readBserPdu(
   if (val > allocd - wpos) {
     ideal = allocd;
     while ((ideal - wpos) < (uint32_t)val) {
-      ideal *= 2;
+      ideal = nextPduBufferCapacity(ideal);
     }
     if (ideal > allocd) {
       auto newBuf = (char*)realloc(buf, ideal);
