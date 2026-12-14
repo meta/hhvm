@@ -40,6 +40,17 @@ function main() :mixed{
 
   var_dump(array_slice(Map{6 => 1, "6" => 2, "4" => 3}, 0, 2, true));
   var_dump(array_slice(Map{6 => 1, "6" => 2, "4" => 3}, 0, 2, false));
+
+  // Slicing a Vector/ImmVector at a large offset must return the elements
+  // starting at that offset, with and without preserved keys.
+  $big = Vector {};
+  for ($i = 0; $i < 100000; $i++) {
+    $big[] = $i;
+  }
+  var_dump(array_slice($big, 99997));
+  var_dump(array_slice($big, 99997, null, true));
+  var_dump(array_slice($big.toImmVector(), 99998, 10));
+  var_dump(array_slice($big.toImmVector(), -2, 1, true));
 }
 
 <<__EntryPoint>>
