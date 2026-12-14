@@ -20,3 +20,7 @@ trait StaticsTrait {
 class UsesStaticsTrait {
   use StaticsTrait;
 }
+
+class ShapeFieldStatics {
+  private static ?shape('a' => this) $shape_field = null;
+}

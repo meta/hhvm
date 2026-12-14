@@ -32,8 +32,6 @@ module Hhconfig : sig
 
   val auto_namespace_map : string
 
-  val ban_this_in_non_lsb_static_shape_fields : string
-
   val ban_this_in_non_lsb_static_function_return_types : string
 
   val const_static_props : string

@@ -363,11 +363,10 @@ val contains_tvar_decl : Typing_defs.decl_ty -> bool
 val contains_generic_decl : Typing_defs.decl_ty -> Pos_or_decl.t option
 
 (** The position of a `this` in the type. [in_type_access_roots] also looks at
-    the root of a type constant access such as `this::T`, [in_shape_fields]
-    in shape field types, and [in_returns] in function return types. *)
+    the root of a type constant access such as `this::T`, and [in_returns] in
+    function return types. *)
 val find_this_decl :
   in_type_access_roots:bool ->
-  in_shape_fields:bool ->
   in_returns:bool ->
   Typing_defs.decl_ty ->
   Pos_or_decl.t option

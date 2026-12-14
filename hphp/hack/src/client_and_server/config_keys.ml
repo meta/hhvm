@@ -30,9 +30,6 @@ module Hhconfig = struct
 
   let auto_namespace_map = key "auto_namespace_map"
 
-  let ban_this_in_non_lsb_static_shape_fields =
-    key "ban_this_in_non_lsb_static_shape_fields"
-
   let ban_this_in_non_lsb_static_function_return_types =
     key "ban_this_in_non_lsb_static_function_return_types"
 

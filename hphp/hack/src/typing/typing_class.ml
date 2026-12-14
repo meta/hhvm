@@ -1111,9 +1111,6 @@ let class_type_param env ct =
 let check_static_property_types env tc =
   let is_trait = Ast_defs.is_c_trait (Cls.kind tc) in
   let ban_lsb_this = not (List.is_empty (Cls.tparams tc)) in
-  let in_shape_fields =
-    TCO.ban_this_in_non_lsb_static_shape_fields (Env.get_tcopt env)
-  in
   let in_returns =
     TCO.ban_this_in_non_lsb_static_function_return_types (Env.get_tcopt env)
   in
@@ -1134,11 +1131,7 @@ let check_static_property_types env tc =
          let declared_here = String.equal prop.ce_origin (Cls.name tc) in
          let lsb = get_ce_lsb prop in
          if (not lsb) && declared_here then
-           TUtils.find_this_decl
-             ~in_type_access_roots:true
-             ~in_shape_fields
-             ~in_returns
-             ty
+           TUtils.find_this_decl ~in_type_access_roots:true ~in_returns ty
            |> Option.iter ~f:(fun this_pos ->
                   add_error this_pos (fun pos ->
                       Typing_error.Primary.Static_prop_type_this_not_lsb
@@ -1152,7 +1145,6 @@ let check_static_property_types env tc =
            | None when ban_lsb_this && lsb ->
              TUtils.find_this_decl
                ~in_type_access_roots:false
-               ~in_shape_fields:true
                ~in_returns:true
                ty
              |> Option.iter ~f:(fun this_pos ->
