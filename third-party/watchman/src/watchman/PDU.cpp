@@ -7,6 +7,7 @@
 
 #include "watchman/PDU.h"
 #include <folly/Range.h>
+#include <folly/ScopeGuard.h>
 #include <folly/String.h>
 #include "watchman/Constants.h"
 #include "watchman/Logging.h"
@@ -16,8 +17,11 @@
 
 namespace watchman {
 
-uint32_t nextPduBufferCapacity(uint32_t current) {
-  return current * 2;
+std::optional<uint32_t> nextPduBufferCapacity(uint32_t current) {
+  if (current == 0 || current >= kMaxPduBufferSize) {
+    return std::nullopt;
+  }
+  return current > kMaxPduBufferSize / 2 ? kMaxPduBufferSize : current * 2;
 }
 
 PduBuffer::PduBuffer()
@@ -56,13 +60,18 @@ bool PduBuffer::fillBuffer(watchman_stream* stm) {
   // Get some more space if we need it
   if (avail == 0) {
     auto capacity = nextPduBufferCapacity(allocd);
-    char* newBuf = (char*)realloc(buf, capacity);
+    if (!capacity) {
+      errno = EOVERFLOW;
+      return false;
+    }
+    char* newBuf = (char*)realloc(buf, *capacity);
     if (!newBuf) {
+      errno = ENOMEM;
       return false;
     }
 
     buf = newBuf;
-    allocd = capacity;
+    allocd = *capacity;
 
     avail = allocd - wpos;
   }
@@ -102,6 +111,13 @@ std::optional<json_ref> PduBuffer::readJsonPrettyPdu(
     // Maybe we can fill more data into the buffer and retry?
     if (!fillBuffer(stm)) {
       // No, then error is terminal
+      if (errno == EOVERFLOW || errno == ENOMEM) {
+        snprintf(
+            jerr->text,
+            sizeof(jerr->text),
+            "JSON buffer: %s",
+            folly::errnoStr(errno).c_str());
+      }
       return std::nullopt;
     }
     // Recompute end of buffer
@@ -134,6 +150,13 @@ std::optional<json_ref> PduBuffer::readJsonPdu(
         // We only allow this on EOF when reading from stdin
         nl = buf + wpos;
         break;
+      }
+      if (errno == EOVERFLOW || errno == ENOMEM) {
+        snprintf(
+            jerr->text,
+            sizeof(jerr->text),
+            "JSON buffer: %s",
+            folly::errnoStr(errno).c_str());
       }
       return std::nullopt;
     }
@@ -197,39 +220,57 @@ std::optional<json_ref> PduBuffer::readBserPdu(
     uint32_t bser_version,
     json_error_t* jerr) {
   json_int_t val;
-  json_int_t bser_capabilities;
-  uint32_t ideal;
+  json_int_t bser_capabilities = 0;
   int r;
 
   rpos += 2;
 
   // We don't handle EAGAIN cleanly in here
   stm->setNonBlock(false);
+  SCOPE_EXIT {
+    const auto savedErrno = errno;
+    stm->setNonBlock(true);
+    errno = savedErrno;
+  };
   if (!decodePduInfo(stm, bser_version, &val, &bser_capabilities, jerr)) {
     return std::nullopt;
   }
 
-  // val tells us exactly how much storage we need for this PDU
-  if (val > allocd - wpos) {
-    ideal = allocd;
-    while ((ideal - wpos) < (uint32_t)val) {
-      ideal = nextPduBufferCapacity(ideal);
-    }
-    if (ideal > allocd) {
-      auto newBuf = (char*)realloc(buf, ideal);
+  if (val < 0 || rpos > kMaxPduBufferSize ||
+      static_cast<uint64_t>(val) > kMaxPduBufferSize - rpos) {
+    errno = val < 0 ? EINVAL : EOVERFLOW;
+    snprintf(
+        jerr->text,
+        sizeof(jerr->text),
+        "invalid BSER PDU size: %" PRIi64,
+        static_cast<int64_t>(val));
+    return std::nullopt;
+  }
 
-      if (!newBuf) {
-        snprintf(
-            jerr->text,
-            sizeof(jerr->text),
-            "out of memory while allocating %" PRIu32 " bytes",
-            ideal);
-        return std::nullopt;
-      }
-
-      buf = newBuf;
-      allocd = ideal;
+  const auto required = rpos + static_cast<uint32_t>(val);
+  auto ideal = allocd;
+  while (ideal < required) {
+    const auto capacity = nextPduBufferCapacity(ideal);
+    if (!capacity) {
+      errno = EOVERFLOW;
+      snprintf(jerr->text, sizeof(jerr->text), "BSER PDU buffer cannot grow");
+      return std::nullopt;
     }
+    ideal = *capacity;
+  }
+  if (ideal > allocd) {
+    auto newBuf = (char*)realloc(buf, ideal);
+    if (!newBuf) {
+      errno = ENOMEM;
+      snprintf(
+          jerr->text,
+          sizeof(jerr->text),
+          "out of memory while allocating %" PRIu32 " bytes",
+          ideal);
+      return std::nullopt;
+    }
+    buf = newBuf;
+    allocd = ideal;
   }
 
   // We have enough room for the whole thing, let's read it in
@@ -272,7 +313,6 @@ std::optional<json_ref> PduBuffer::readBserPdu(
   // Ensure that we move the read position to the wpos; we consumed it all
   rpos = wpos;
 
-  stm->setNonBlock(true);
   return obj;
 }
 

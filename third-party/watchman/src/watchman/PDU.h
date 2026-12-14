@@ -8,6 +8,8 @@
 #pragma once
 
 #include <stdint.h>
+#include <limits>
+#include <optional>
 #include "watchman/Result.h"
 #include "watchman/thirdparty/jansson/jansson.h"
 
@@ -15,7 +17,10 @@ namespace watchman {
 
 class Stream;
 
-uint32_t nextPduBufferCapacity(uint32_t current);
+// Stream read/write lengths and parser positions use signed int.
+inline constexpr uint32_t kMaxPduBufferSize = std::numeric_limits<int>::max();
+
+std::optional<uint32_t> nextPduBufferCapacity(uint32_t current);
 
 enum PduType : uint32_t {
   need_data,
