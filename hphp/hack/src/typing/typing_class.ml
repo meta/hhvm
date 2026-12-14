@@ -1106,13 +1106,11 @@ let class_type_param env ct =
 (** Check whether the type of a static property (class variable) mentions a
     type that can differ between the readers that share the property: a class
     type parameter, which every instantiation shares (allowed in traits), or
-    `this`, which every subclass shares unless the property is `<<__LSB>>`. *)
+    `this`, which every subclass shares unless the property is `<<__LSB>>`,
+    and every instantiation of a generic class shares even then. *)
 let check_static_property_types env tc =
   let is_trait = Ast_defs.is_c_trait (Cls.kind tc) in
-  let ban_lsb_this =
-    TCO.ban_lsb_this_in_generic_classes (Env.get_tcopt env)
-    && not (List.is_empty (Cls.tparams tc))
-  in
+  let ban_lsb_this = not (List.is_empty (Cls.tparams tc)) in
   let in_shape_fields =
     TCO.ban_this_in_non_lsb_static_shape_fields (Env.get_tcopt env)
   in

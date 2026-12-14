@@ -597,10 +597,6 @@ impl HhConfig {
                 "missing_targs_as_fresh_generics",
                 default.tco_missing_targs_as_fresh_generics,
             )?,
-            tco_ban_lsb_this_in_generic_classes: hhconfig.get_bool_or(
-                "ban_lsb_this_in_generic_classes",
-                default.tco_ban_lsb_this_in_generic_classes,
-            )?,
             tco_ban_this_in_non_lsb_static_shape_fields: hhconfig.get_bool_or(
                 "ban_this_in_non_lsb_static_shape_fields",
                 default.tco_ban_this_in_non_lsb_static_shape_fields,

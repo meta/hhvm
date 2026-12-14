@@ -300,9 +300,6 @@ let tests_bypass_visibility_static_properties t =
 let missing_targs_as_fresh_generics t =
   t.Global_options.tco_missing_targs_as_fresh_generics
 
-let ban_lsb_this_in_generic_classes t =
-  t.Global_options.tco_ban_lsb_this_in_generic_classes
-
 let ban_this_in_non_lsb_static_shape_fields t =
   t.Global_options.tco_ban_this_in_non_lsb_static_shape_fields
 
