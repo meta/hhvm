@@ -945,12 +945,12 @@ TypedValue HHVM_FUNCTION(array_slice,
     auto const ad = [&]() -> const ArrayData* {
       if (tvIsVec(cell_input)) return val(cell_input).parr;
       if (cell_input.m_type == KindOfObject) {
-        return static_cast<const BaseVector*>(val(cell_input).pobj)
-          ->arrayData();
+        return collections::asArray(val(cell_input).pobj);
       }
       return nullptr;
     }();
     if (ad != nullptr && ad->isVanillaVec()) {
+      assertx(offset + len <= static_cast<int64_t>(ad->size()));
       if (offset == 0 || !preserve_keys) {
         VecInit ret(len);
         for (auto i = offset; i < offset + len; ++i) {
