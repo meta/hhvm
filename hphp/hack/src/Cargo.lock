@@ -76,7 +76,7 @@ name = "analysis"
 version = "0.0.0"
 dependencies = [
  "ir_core",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "newtype",
  "print",
 ]
@@ -267,7 +267,7 @@ dependencies = [
  "anyhow",
  "hash",
  "ir_core",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "naming_special_names_rust",
  "parse_macro_ir",
@@ -278,7 +278,7 @@ name = "assemble_opcode_macro"
 version = "0.0.0"
 dependencies = [
  "hhbc-gen",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -467,7 +467,7 @@ dependencies = [
  "hhbc_string_utils",
  "hhvm_hhbc_defs_ffi",
  "hhvm_types_ffi",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "print_opcode",
  "relative_path",
  "thiserror",
@@ -670,7 +670,7 @@ dependencies = [
  "hash",
  "hhbc",
  "hhbc_string_utils",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_special_names_rust",
  "oxidized",
  "stack_limit",
@@ -761,7 +761,7 @@ dependencies = [
  "hhbc",
  "hhbc_string_utils",
  "intern",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "options",
  "oxidized",
  "parser_core_types",
@@ -822,7 +822,7 @@ dependencies = [
  "hhbc",
  "hhbc_string_utils",
  "indexmap",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_special_names_rust",
  "oxidized",
  "stack_limit",
@@ -1133,7 +1133,7 @@ dependencies = [
  "dep_graph_delta",
  "depgraph_reader",
  "hash",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "ocamlrep",
  "ocamlrep_custom",
  "oxidized",
@@ -1254,7 +1254,7 @@ dependencies = [
  "hash",
  "hh_autoimport_rust",
  "hhbc_string_utils",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "namespaces_rust",
  "naming_special_names_rust",
  "ocaml_helper",
@@ -1307,7 +1307,7 @@ dependencies = [
  "hash",
  "hhbc_string_utils",
  "intern",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_special_names_rust",
  "oxidized",
  "relative_path",
@@ -1392,7 +1392,7 @@ dependencies = [
  "hhvm_types_ffi",
  "indexmap",
  "instruction_sequence",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "label_rewriter",
  "naming_special_names_rust",
  "options",
@@ -1536,7 +1536,7 @@ version = "0.0.0"
 dependencies = [
  "hash",
  "hhbc_string_utils",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_special_names_rust",
  "oxidized",
  "serde",
@@ -1834,7 +1834,7 @@ dependencies = [
  "hhvm_options",
  "ir",
  "ir_to_bc",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jwalk",
  "log",
  "multifile_rust",
@@ -2303,7 +2303,7 @@ dependencies = [
  "hhbc",
  "instruction_sequence",
  "ir",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "smallvec",
  "stack_depth",
@@ -2337,9 +2337,9 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -2542,7 +2542,7 @@ dependencies = [
  "hash",
  "hhbc_string_utils",
  "html_entities",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "lint_rust",
  "naming_special_names_rust",
  "ocaml_helper",
@@ -3105,7 +3105,7 @@ dependencies = [
  "hh24_types",
  "hh_autoimport_rust",
  "hh_hash",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_types",
  "no_pos_hash",
  "ocamlrep",
@@ -3253,7 +3253,7 @@ version = "0.0.0"
 dependencies = [
  "bitflags",
  "bumpalo",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "line_break_map",
  "ocaml_helper",
  "ocamlrep",
@@ -3281,7 +3281,7 @@ dependencies = [
  "analysis",
  "hash",
  "ir_core",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "newtype",
  "print",
@@ -3928,7 +3928,7 @@ dependencies = [
  "escaper",
  "hash",
  "hh_autoimport_rust",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "naming_special_names_rust",
  "oxidized",
  "parser_core_types",
@@ -4060,7 +4060,7 @@ dependencies = [
  "hash",
  "hhbc",
  "hhbc-gen",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "newtype",
 ]
@@ -4664,7 +4664,7 @@ dependencies = [
  "hhbc",
  "hhbc_string_utils",
  "ir",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "naming_special_names_rust",
  "newtype",
@@ -4677,7 +4677,7 @@ dependencies = [
 name = "textual_macros"
 version = "0.0.0"
 dependencies = [
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -5041,7 +5041,7 @@ version = "0.0.0"
 dependencies = [
  "analysis",
  "ir_core",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "print",
 ]
 

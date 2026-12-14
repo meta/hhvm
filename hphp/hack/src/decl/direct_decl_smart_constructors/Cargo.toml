@@ -17,7 +17,7 @@ flatten_smart_constructors = { path = "../../parser/cargo/flatten_smart_construc
 hash = { path = "../../utils/hash" }
 hh_autoimport_rust = { path = "../../parser/cargo/hh_autoimport" }
 hhbc_string_utils = { path = "../../hackc/utils/cargo/hhbc_string_utils" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 namespaces_rust = { path = "../../parser/cargo/namespaces" }
 naming_special_names_rust = { path = "../../naming" }
 ocaml_helper = { path = "../../utils/ocaml_helper" }

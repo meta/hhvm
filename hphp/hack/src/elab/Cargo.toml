@@ -18,7 +18,7 @@ hack_macros = { path = "../utils/hack_macros/cargo/hack_macros" }
 hash = { path = "../utils/hash" }
 hhbc_string_utils = { path = "../hackc/utils/cargo/hhbc_string_utils" }
 intern = { version = "0.1.0", path = "../utils/intern" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_special_names_rust = { path = "../naming" }
 oxidized = { path = "../oxidized" }
 relative_path = { path = "../utils/rust/relative_path" }

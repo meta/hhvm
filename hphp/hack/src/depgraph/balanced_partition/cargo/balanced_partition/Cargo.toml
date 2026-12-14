@@ -12,6 +12,6 @@ path = "../../lib.rs"
 crate-type = ["lib", "staticlib"]
 
 [dependencies]
-itertools = "0.15.0"
+itertools = "0.16.0"
 log = { version = "0.4.35", features = ["kv_unstable", "kv_unstable_std"] }
 rayon = "1.12.0"

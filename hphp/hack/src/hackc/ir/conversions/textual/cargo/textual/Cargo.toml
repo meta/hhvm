@@ -19,7 +19,7 @@ hash = { path = "../../../../../../utils/hash" }
 hhbc = { path = "../../../../../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../../../../../utils/cargo/hhbc_string_utils" }
 ir = { path = "../../../.." }
-itertools = "0.15.0"
+itertools = "0.16.0"
 log = { version = "0.4.35", features = ["kv_unstable", "kv_unstable_std"] }
 naming_special_names_rust = { path = "../../../../../../naming" }
 newtype = { path = "../../../../../../utils/newtype" }

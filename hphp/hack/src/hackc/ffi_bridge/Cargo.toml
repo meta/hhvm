@@ -22,7 +22,7 @@ facts = { path = "../facts/cargo/facts_rust" }
 hhbc = { path = "../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../utils/cargo/hhbc_string_utils" }
 intern = { version = "0.1.0", path = "../../utils/intern" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 options = { path = "../compile/cargo/options" }
 oxidized = { path = "../../oxidized" }
 parser_core_types = { path = "../../parser/cargo/core_types" }

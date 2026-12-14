@@ -13,7 +13,7 @@ path = "../../facts.rs"
 [dependencies]
 hash = { path = "../../../../utils/hash" }
 hhbc_string_utils = { path = "../../../utils/cargo/hhbc_string_utils" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_special_names_rust = { path = "../../../../naming" }
 oxidized = { path = "../../../../oxidized" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }

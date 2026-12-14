@@ -25,7 +25,7 @@ hash = { path = "../utils/hash" }
 hh24_types = { path = "../utils/hh24_types" }
 hh_autoimport_rust = { path = "../parser/cargo/hh_autoimport" }
 hh_hash = { path = "../utils/hh_hash" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_types = { path = "../naming/rust/naming_types" }
 no_pos_hash = { path = "../utils/no_pos_hash" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

@@ -19,7 +19,7 @@ file_provider = { path = "../../../file_provider/cargo/file_provider" }
 folded_decl_provider = { path = "../../../folded_decl_provider/cargo/folded_decl_provider" }
 hackrs_test_utils = { path = "../../../hackrs_test_utils/cargo/hackrs_test_utils" }
 hh24_test = { path = "../../../../utils/cargo/hh24_test" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 maplit = "1.0"
 naming_provider = { path = "../../../naming_provider/cargo/naming_provider" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

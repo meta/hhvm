@@ -19,7 +19,7 @@ hack_macros = { path = "../../../../utils/hack_macros/cargo/hack_macros" }
 hash = { path = "../../../../utils/hash" }
 hhbc = { path = "../../../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../../../utils/cargo/hhbc_string_utils" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_special_names_rust = { path = "../../../../naming" }
 oxidized = { path = "../../../../oxidized" }
 stack_limit = { path = "../../../../utils/stack_limit" }

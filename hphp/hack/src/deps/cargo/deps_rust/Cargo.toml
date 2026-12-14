@@ -15,7 +15,7 @@ crate-type = ["lib", "staticlib"]
 dep_graph_delta = { path = "../.." }
 depgraph_reader = { path = "../../../depgraph/cargo/depgraph_reader" }
 hash = { path = "../../../utils/hash" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 ocamlrep_custom = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 oxidized = { path = "../../../oxidized" }

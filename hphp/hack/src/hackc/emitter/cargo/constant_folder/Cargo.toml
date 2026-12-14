@@ -16,7 +16,7 @@ env = { path = "../env" }
 hhbc = { path = "../../../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../../../utils/cargo/hhbc_string_utils" }
 indexmap = { version = "2.14.2", features = ["arbitrary", "rayon", "serde"] }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_special_names_rust = { path = "../../../../naming" }
 oxidized = { path = "../../../../oxidized" }
 stack_limit = { path = "../../../../utils/stack_limit" }

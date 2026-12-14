@@ -15,7 +15,7 @@ anyhow = "1.0.105"
 datastore = { path = "../../../datastore" }
 decl_parser = { path = "../../../decl_parser/cargo/decl_parser" }
 hh24_types = { path = "../../../../utils/hh24_types" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_provider = { path = "../../../naming_provider/cargo/naming_provider" }
 oxidized = { path = "../../../../oxidized" }
 pos = { path = "../../../pos/cargo/pos" }

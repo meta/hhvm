@@ -13,5 +13,5 @@ path = "lib.rs"
 [dependencies]
 analysis = { path = "../analysis" }
 ir_core = { path = "../ir_core" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 print = { path = "../print" }

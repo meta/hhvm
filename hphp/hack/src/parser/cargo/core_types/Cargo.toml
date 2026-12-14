@@ -13,7 +13,7 @@ path = "../../parser_core_types_lib.rs"
 [dependencies]
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
-itertools = "0.15.0"
+itertools = "0.16.0"
 line_break_map = { path = "../../../utils/line_break_map" }
 ocaml_helper = { path = "../../../utils/ocaml_helper" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }

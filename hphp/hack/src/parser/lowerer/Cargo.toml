@@ -17,7 +17,7 @@ escaper = { path = "../../utils/escaper" }
 hash = { path = "../../utils/hash" }
 hhbc_string_utils = { path = "../../hackc/utils/cargo/hhbc_string_utils" }
 html_entities = { path = "../../utils/html_entities" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 lint_rust = { path = "../../utils/lint" }
 naming_special_names_rust = { path = "../../naming" }
 ocaml_helper = { path = "../../utils/ocaml_helper" }

@@ -16,7 +16,7 @@ doctest = false
 escaper = { path = "../../../utils/escaper" }
 hash = { path = "../../../utils/hash" }
 hh_autoimport_rust = { path = "../hh_autoimport" }
-itertools = "0.15.0"
+itertools = "0.16.0"
 naming_special_names_rust = { path = "../../../naming" }
 oxidized = { path = "../../../oxidized" }
 parser_core_types = { path = "../core_types" }
