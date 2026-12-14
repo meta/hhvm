@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <limits.h>
 #include <ruby.h> // @manual
 #include <stddef.h>
 #include <stdint.h>
@@ -67,12 +68,23 @@ static const char watchman_nil = WATCHMAN_NIL;
  * Will attempt to reallocate the underlying storage if it is not sufficient.
  */
 void watchman_append(watchman_t* w, const char* data, size_t len) {
-  if (w->len + len > w->cap) {
-    w->cap += w->len + WATCHMAN_DEFAULT_STORAGE;
-    REALLOC_N(w->data, uint8_t, w->cap);
+  if (len > SIZE_MAX - w->len) {
+    rb_raise(rb_eRangeError, "serialized value is too large");
+  }
+  size_t required = w->len + len;
+  if (required > LONG_MAX) {
+    rb_raise(rb_eRangeError, "serialized value is too large");
+  }
+  if (required > w->cap) {
+    size_t capacity = required;
+    if (w->cap <= (size_t)LONG_MAX / 2 && w->cap * 2 > capacity) {
+      capacity = w->cap * 2;
+    }
+    REALLOC_N(w->data, uint8_t, capacity);
+    w->cap = capacity;
   }
   memcpy(w->data + w->len, data, len);
-  w->len += len;
+  w->len = required;
 }
 
 /**

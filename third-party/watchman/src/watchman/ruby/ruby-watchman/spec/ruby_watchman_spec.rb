@@ -49,6 +49,24 @@ describe RubyWatchman do
     expect(roundtrip('/foo/bar/baz')).to eq('/foo/bar/baz')
   end
 
+  [0, 4095, 4096, 4097, 8191, 8192, 8193, 10000, 16384].each do |length|
+    it "roundtrips a string with #{length} bytes across encoder growth" do
+      value = 'x' * length
+      expect(roundtrip(value)).to eq(value)
+    end
+  end
+
+  it 'roundtrips nested binary values across encoder growth' do
+    value = binary((0..255).to_a.pack('C*') * 64)
+    nested = [value, { 'binary' => value, 'tail' => 'done' }, [value, nil]]
+    expect(roundtrip(nested)).to eq(nested)
+  end
+
+  it 'roundtrips many appends across encoder growth' do
+    value = Array.new(1000) { 'a' * 31 }
+    expect(roundtrip(value)).to eq(value)
+  end
+
   it 'roundtrips uint8_t integers' do
     expect(roundtrip(0)).to eq(0)
     expect(roundtrip(1)).to eq(1)
