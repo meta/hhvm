@@ -13,7 +13,7 @@ path = "../../pos.rs"
 [dependencies]
 arena_trait = { path = "../../../../arena_trait" }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 eq_modulo_pos = { path = "../../../../utils/eq_modulo_pos" }
 hh24_types = { path = "../../../../utils/hh24_types" }
 indexmap = { version = "2.14.2", features = ["arbitrary", "rayon", "serde"] }

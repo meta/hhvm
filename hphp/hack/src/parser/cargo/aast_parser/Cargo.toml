@@ -12,7 +12,7 @@ path = "../../aast_parser_lib.rs"
 
 [dependencies]
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 core_utils_rust = { path = "../../../utils/core" }
 decl_mode_parser = { path = "../../api/cargo/decl_mode_parser" }
 hash = { path = "../../../utils/hash" }

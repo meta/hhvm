@@ -13,6 +13,6 @@ test = false
 doctest = false
 
 [dependencies]
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 decl_mode_smart_constructors = { path = "../../../cargo/decl_mode_parser" }
 parser = { path = "../../../core" }

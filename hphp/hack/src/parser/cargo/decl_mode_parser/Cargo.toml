@@ -13,7 +13,7 @@ test = false
 doctest = false
 
 [dependencies]
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 parser_core_types = { path = "../core_types" }
 smart_constructors = { path = "../smart_constructors" }

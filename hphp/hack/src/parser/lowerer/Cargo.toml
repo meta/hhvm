@@ -12,7 +12,7 @@ path = "lib.rs"
 
 [dependencies]
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 escaper = { path = "../../utils/escaper" }
 hash = { path = "../../utils/hash" }
 hhbc_string_utils = { path = "../../hackc/utils/cargo/hhbc_string_utils" }

@@ -11,6 +11,6 @@ license = "MIT"
 path = "../../mode_parser.rs"
 
 [dependencies]
-bumpalo = { version = "3.20.3", features = ["allocator_api", "collections"] }
+bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 parser_core_types = { path = "../core_types" }
 positioned_by_ref_parser = { path = "../../api/cargo/positioned_by_ref_parser" }
