@@ -597,10 +597,6 @@ impl HhConfig {
                 "missing_targs_as_fresh_generics",
                 default.tco_missing_targs_as_fresh_generics,
             )?,
-            tco_ban_this_in_non_lsb_static_function_return_types: hhconfig.get_bool_or(
-                "ban_this_in_non_lsb_static_function_return_types",
-                default.tco_ban_this_in_non_lsb_static_function_return_types,
-            )?,
             tco_repo_stdlib_path: hhconfig.get_str("repo_stdlib_path").map(|p| p.to_string()),
         };
         let mut c = Self::default();

@@ -24,3 +24,7 @@ class UsesStaticsTrait {
 class ShapeFieldStatics {
   private static ?shape('a' => this) $shape_field = null;
 }
+
+class FunctionReturnStatics {
+  private static ?(function(): this) $function_return = null;
+}

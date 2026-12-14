@@ -30,9 +30,6 @@ module Hhconfig = struct
 
   let auto_namespace_map = key "auto_namespace_map"
 
-  let ban_this_in_non_lsb_static_function_return_types =
-    key "ban_this_in_non_lsb_static_function_return_types"
-
   let const_static_props = key "const_static_props"
 
   let deregister_php_stdlib = key "deregister_php_stdlib"

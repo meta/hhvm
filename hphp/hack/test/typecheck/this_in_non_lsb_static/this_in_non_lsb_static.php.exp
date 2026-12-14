@@ -115,5 +115,18 @@ this_in_non_lsb_static.php:25:32
 25 |   private static ?shape('a' => this) $shape_field = null;
    |                                ^^^^ [1]
 26 | }
+27 | 
 
-8 errors found
+error: Typing[4279] `this` cannot be used in the type of a static property unless it is `<<__LSB>>` [1]
+-> This class and all its subclasses share the property, so `this` could be read back as another class [2]
+
+this_in_non_lsb_static.php:29:32
+26 | }
+27 | 
+28 | class FunctionReturnStatics {
+   |       ^^^^^^^^^^^^^^^^^^^^^ [2]
+29 |   private static ?(function(): this) $function_return = null;
+   |                                ^^^^ [1]
+30 | }
+
+9 errors found

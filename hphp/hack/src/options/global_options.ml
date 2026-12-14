@@ -193,7 +193,6 @@ type t = {
   tco_permits_bypassing_visibility: string list;
   tco_tests_bypass_visibility_static_properties: bool;
   tco_missing_targs_as_fresh_generics: bool;
-  tco_ban_this_in_non_lsb_static_function_return_types: bool;
 }
 [@@deriving eq, show]
 
@@ -305,7 +304,6 @@ let default =
     tco_permits_bypassing_visibility = [];
     tco_tests_bypass_visibility_static_properties = false;
     tco_missing_targs_as_fresh_generics = false;
-    tco_ban_this_in_non_lsb_static_function_return_types = false;
   }
 
 let set
@@ -414,7 +412,6 @@ let set
     ?tco_permits_bypassing_visibility
     ?tco_tests_bypass_visibility_static_properties
     ?tco_missing_targs_as_fresh_generics
-    ?tco_ban_this_in_non_lsb_static_function_return_types
     options =
   let setting setting option =
     match setting with
@@ -717,10 +714,6 @@ let set
       setting
         tco_missing_targs_as_fresh_generics
         options.tco_missing_targs_as_fresh_generics;
-    tco_ban_this_in_non_lsb_static_function_return_types =
-      setting
-        tco_ban_this_in_non_lsb_static_function_return_types
-        options.tco_ban_this_in_non_lsb_static_function_return_types;
   }
 
 let so_naming_sqlite_path t = t.so_naming_sqlite_path

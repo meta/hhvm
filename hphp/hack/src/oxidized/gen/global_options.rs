@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<d513e57a8ed4dcdd16a01fae9ab4b2a6>>
+// @generated SignedSource<<6a4b3334f474430c5134cecd539a3ada>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -409,6 +409,4 @@ pub struct GlobalOptions {
     pub tco_tests_bypass_visibility_static_properties: bool,
     /// Give a generic class named without type arguments in a `catch` clause or `C::class` fresh rigid type arguments, as `is C<_>` does, instead of inference variables.
     pub tco_missing_targs_as_fresh_generics: bool,
-    /// Reject `this` in the function return types of a non-`<<__LSB>>` static property, as elsewhere in its type. Every subclass shares the property, so a value stored as one subclass's `this` could be read back as another's.
-    pub tco_ban_this_in_non_lsb_static_function_return_types: bool,
 }
