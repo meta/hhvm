@@ -994,6 +994,7 @@ void attributeStaticPropFootprint(hphp_fast_map<ClassProp, ObjprofMetrics>* hist
     auto const n_SProps = cls->numStaticProperties();
     for (Slot i = 0; i < n_SProps; ++i) {
       auto const& prop = static_props[i];
+      if (!cls->declaredOnThisClass(prop)) continue;
       auto tv = cls->getSPropData(i);
       if (tv == nullptr || tv->m_type == KindOfUninit) {
         continue;
