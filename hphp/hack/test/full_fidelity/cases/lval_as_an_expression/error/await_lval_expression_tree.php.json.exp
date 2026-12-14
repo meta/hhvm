@@ -1,0 +1,1092 @@
+{
+  "kind": "script",
+  "script_declarations": {
+    "kind": "list",
+    "elements": [
+      {
+        "kind": "markup_section",
+        "markup_suffix": {
+          "kind": "markup_suffix",
+          "markup_suffix_less_than_question": {
+            "kind": "token",
+            "token": {
+              "kind": "<?",
+              "text": "<?",
+              "offset": 0,
+              "leading_width": 0,
+              "width": 2,
+              "trailing_width": 0,
+              "leading": [],
+              "trailing": [],
+              "line_number": 1
+            }
+          },
+          "markup_suffix_name": {
+            "kind": "token",
+            "token": {
+              "kind": "name",
+              "text": "hh",
+              "offset": 2,
+              "leading_width": 0,
+              "width": 2,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "end_of_line",
+                  "text": "\n",
+                  "offset": 4,
+                  "width": 1
+                }
+              ],
+              "line_number": 1
+            }
+          }
+        }
+      },
+      {
+        "kind": "file_attribute_specification",
+        "file_attribute_specification_left_double_angle": {
+          "kind": "token",
+          "token": {
+            "kind": "<<",
+            "text": "<<",
+            "offset": 5,
+            "leading_width": 0,
+            "width": 2,
+            "trailing_width": 0,
+            "leading": [],
+            "trailing": [],
+            "line_number": 2
+          }
+        },
+        "file_attribute_specification_keyword": {
+          "kind": "token",
+          "token": {
+            "kind": "file",
+            "text": "file",
+            "offset": 7,
+            "leading_width": 0,
+            "width": 4,
+            "trailing_width": 0,
+            "leading": [],
+            "trailing": [],
+            "line_number": 2
+          }
+        },
+        "file_attribute_specification_colon": {
+          "kind": "token",
+          "token": {
+            "kind": ":",
+            "text": ":",
+            "offset": 11,
+            "leading_width": 0,
+            "width": 1,
+            "trailing_width": 0,
+            "leading": [],
+            "trailing": [],
+            "line_number": 2
+          }
+        },
+        "file_attribute_specification_attributes": {
+          "kind": "list",
+          "elements": [
+            {
+              "kind": "list_item",
+              "list_item": {
+                "kind": "constructor_call",
+                "constructor_call_type": {
+                  "kind": "simple_type_specifier",
+                  "simple_type_specifier": {
+                    "kind": "token",
+                    "token": {
+                      "kind": "name",
+                      "text": "__EnableUnstableFeatures",
+                      "offset": 12,
+                      "leading_width": 0,
+                      "width": 24,
+                      "trailing_width": 0,
+                      "leading": [],
+                      "trailing": [],
+                      "line_number": 2
+                    }
+                  }
+                },
+                "constructor_call_left_paren": {
+                  "kind": "token",
+                  "token": {
+                    "kind": "(",
+                    "text": "(",
+                    "offset": 36,
+                    "leading_width": 0,
+                    "width": 1,
+                    "trailing_width": 0,
+                    "leading": [],
+                    "trailing": [],
+                    "line_number": 2
+                  }
+                },
+                "constructor_call_argument_list": {
+                  "kind": "list",
+                  "elements": [
+                    {
+                      "kind": "list_item",
+                      "list_item": {
+                        "kind": "literal",
+                        "literal_expression": {
+                          "kind": "token",
+                          "token": {
+                            "kind": "single_quoted_string_literal",
+                            "text": "'expression_trees'",
+                            "offset": 37,
+                            "leading_width": 0,
+                            "width": 18,
+                            "trailing_width": 0,
+                            "leading": [],
+                            "trailing": [],
+                            "line_number": 2
+                          }
+                        }
+                      },
+                      "list_separator": {
+                        "kind": "token",
+                        "token": {
+                          "kind": ",",
+                          "text": ",",
+                          "offset": 55,
+                          "leading_width": 0,
+                          "width": 1,
+                          "trailing_width": 1,
+                          "leading": [],
+                          "trailing": [
+                            {
+                              "kind": "whitespace",
+                              "text": " ",
+                              "offset": 56,
+                              "width": 1
+                            }
+                          ],
+                          "line_number": 2
+                        }
+                      }
+                    },
+                    {
+                      "kind": "list_item",
+                      "list_item": {
+                        "kind": "literal",
+                        "literal_expression": {
+                          "kind": "token",
+                          "token": {
+                            "kind": "single_quoted_string_literal",
+                            "text": "'await_in_splice'",
+                            "offset": 57,
+                            "leading_width": 0,
+                            "width": 17,
+                            "trailing_width": 0,
+                            "leading": [],
+                            "trailing": [],
+                            "line_number": 2
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "constructor_call_right_paren": {
+                  "kind": "token",
+                  "token": {
+                    "kind": ")",
+                    "text": ")",
+                    "offset": 74,
+                    "leading_width": 0,
+                    "width": 1,
+                    "trailing_width": 0,
+                    "leading": [],
+                    "trailing": [],
+                    "line_number": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "file_attribute_specification_right_double_angle": {
+          "kind": "token",
+          "token": {
+            "kind": ">>",
+            "text": ">>",
+            "offset": 75,
+            "leading_width": 0,
+            "width": 2,
+            "trailing_width": 1,
+            "leading": [],
+            "trailing": [
+              {
+                "kind": "end_of_line",
+                "text": "\n",
+                "offset": 77,
+                "width": 1
+              }
+            ],
+            "line_number": 2
+          }
+        }
+      },
+      {
+        "kind": "function_declaration",
+        "function_declaration_header": {
+          "kind": "function_declaration_header",
+          "function_modifiers": {
+            "kind": "list",
+            "elements": [
+              {
+                "kind": "token",
+                "token": {
+                  "kind": "async",
+                  "text": "async",
+                  "offset": 78,
+                  "leading_width": 1,
+                  "width": 5,
+                  "trailing_width": 1,
+                  "leading": [
+                    {
+                      "kind": "end_of_line",
+                      "text": "\n",
+                      "offset": 78,
+                      "width": 1
+                    }
+                  ],
+                  "trailing": [
+                    {
+                      "kind": "whitespace",
+                      "text": " ",
+                      "offset": 84,
+                      "width": 1
+                    }
+                  ],
+                  "line_number": 4
+                }
+              }
+            ]
+          },
+          "function_keyword": {
+            "kind": "token",
+            "token": {
+              "kind": "function",
+              "text": "function",
+              "offset": 85,
+              "leading_width": 0,
+              "width": 8,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "whitespace",
+                  "text": " ",
+                  "offset": 93,
+                  "width": 1
+                }
+              ],
+              "line_number": 4
+            }
+          },
+          "function_name": {
+            "kind": "token",
+            "token": {
+              "kind": "name",
+              "text": "quoted_branches",
+              "offset": 94,
+              "leading_width": 0,
+              "width": 15,
+              "trailing_width": 0,
+              "leading": [],
+              "trailing": [],
+              "line_number": 4
+            }
+          },
+          "function_left_paren": {
+            "kind": "token",
+            "token": {
+              "kind": "(",
+              "text": "(",
+              "offset": 109,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 0,
+              "leading": [],
+              "trailing": [],
+              "line_number": 4
+            }
+          },
+          "function_parameter_list": {
+            "kind": "list",
+            "elements": [
+              {
+                "kind": "list_item",
+                "list_item": {
+                  "kind": "parameter_declaration",
+                  "parameter_type": {
+                    "kind": "simple_type_specifier",
+                    "simple_type_specifier": {
+                      "kind": "token",
+                      "token": {
+                        "kind": "int",
+                        "text": "int",
+                        "offset": 110,
+                        "leading_width": 0,
+                        "width": 3,
+                        "trailing_width": 1,
+                        "leading": [],
+                        "trailing": [
+                          {
+                            "kind": "whitespace",
+                            "text": " ",
+                            "offset": 113,
+                            "width": 1
+                          }
+                        ],
+                        "line_number": 4
+                      }
+                    }
+                  },
+                  "parameter_name": {
+                    "kind": "token",
+                    "token": {
+                      "kind": "variable",
+                      "text": "$x",
+                      "offset": 114,
+                      "leading_width": 0,
+                      "width": 2,
+                      "trailing_width": 0,
+                      "leading": [],
+                      "trailing": [],
+                      "line_number": 4
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "function_right_paren": {
+            "kind": "token",
+            "token": {
+              "kind": ")",
+              "text": ")",
+              "offset": 116,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 0,
+              "leading": [],
+              "trailing": [],
+              "line_number": 4
+            }
+          },
+          "function_colon": {
+            "kind": "token",
+            "token": {
+              "kind": ":",
+              "text": ":",
+              "offset": 117,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "whitespace",
+                  "text": " ",
+                  "offset": 118,
+                  "width": 1
+                }
+              ],
+              "line_number": 4
+            }
+          },
+          "function_type": {
+            "kind": "generic_type_specifier",
+            "generic_class_type": {
+              "kind": "token",
+              "token": {
+                "kind": "name",
+                "text": "Awaitable",
+                "offset": 119,
+                "leading_width": 0,
+                "width": 9,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 4
+              }
+            },
+            "generic_argument_list": {
+              "kind": "type_arguments",
+              "type_arguments_left_angle": {
+                "kind": "token",
+                "token": {
+                  "kind": "<",
+                  "text": "<",
+                  "offset": 128,
+                  "leading_width": 0,
+                  "width": 1,
+                  "trailing_width": 0,
+                  "leading": [],
+                  "trailing": [],
+                  "line_number": 4
+                }
+              },
+              "type_arguments_types": {
+                "kind": "list",
+                "elements": [
+                  {
+                    "kind": "list_item",
+                    "list_item": {
+                      "kind": "simple_type_specifier",
+                      "simple_type_specifier": {
+                        "kind": "token",
+                        "token": {
+                          "kind": "void",
+                          "text": "void",
+                          "offset": 129,
+                          "leading_width": 0,
+                          "width": 4,
+                          "trailing_width": 0,
+                          "leading": [],
+                          "trailing": [],
+                          "line_number": 4
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "type_arguments_right_angle": {
+                "kind": "token",
+                "token": {
+                  "kind": ">",
+                  "text": ">",
+                  "offset": 133,
+                  "leading_width": 0,
+                  "width": 1,
+                  "trailing_width": 1,
+                  "leading": [],
+                  "trailing": [
+                    {
+                      "kind": "whitespace",
+                      "text": " ",
+                      "offset": 134,
+                      "width": 1
+                    }
+                  ],
+                  "line_number": 4
+                }
+              }
+            }
+          }
+        },
+        "function_body": {
+          "kind": "compound_statement",
+          "compound_left_brace": {
+            "kind": "token",
+            "token": {
+              "kind": "{",
+              "text": "{",
+              "offset": 135,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "end_of_line",
+                  "text": "\n",
+                  "offset": 136,
+                  "width": 1
+                }
+              ],
+              "line_number": 4
+            }
+          },
+          "compound_statements": {
+            "kind": "list",
+            "elements": [
+              {
+                "kind": "expression_statement",
+                "expression_statement_expression": {
+                  "kind": "prefixed_code",
+                  "prefixed_code_prefix": {
+                    "kind": "simple_type_specifier",
+                    "simple_type_specifier": {
+                      "kind": "token",
+                      "token": {
+                        "kind": "name",
+                        "text": "ExampleDsl",
+                        "offset": 137,
+                        "leading_width": 2,
+                        "width": 10,
+                        "trailing_width": 0,
+                        "leading": [
+                          {
+                            "kind": "whitespace",
+                            "text": "  ",
+                            "offset": 137,
+                            "width": 2
+                          }
+                        ],
+                        "trailing": [],
+                        "line_number": 5
+                      }
+                    }
+                  },
+                  "prefixed_code_left_backtick": {
+                    "kind": "token",
+                    "token": {
+                      "kind": "`",
+                      "text": "`",
+                      "offset": 149,
+                      "leading_width": 0,
+                      "width": 1,
+                      "trailing_width": 0,
+                      "leading": [],
+                      "trailing": [],
+                      "line_number": 5
+                    }
+                  },
+                  "prefixed_code_body": {
+                    "kind": "compound_statement",
+                    "compound_left_brace": {
+                      "kind": "token",
+                      "token": {
+                        "kind": "{",
+                        "text": "{",
+                        "offset": 150,
+                        "leading_width": 0,
+                        "width": 1,
+                        "trailing_width": 1,
+                        "leading": [],
+                        "trailing": [
+                          {
+                            "kind": "end_of_line",
+                            "text": "\n",
+                            "offset": 151,
+                            "width": 1
+                          }
+                        ],
+                        "line_number": 5
+                      }
+                    },
+                    "compound_statements": {
+                      "kind": "list",
+                      "elements": [
+                        {
+                          "kind": "if_statement",
+                          "if_keyword": {
+                            "kind": "token",
+                            "token": {
+                              "kind": "if",
+                              "text": "if",
+                              "offset": 152,
+                              "leading_width": 4,
+                              "width": 2,
+                              "trailing_width": 1,
+                              "leading": [
+                                {
+                                  "kind": "whitespace",
+                                  "text": "    ",
+                                  "offset": 152,
+                                  "width": 4
+                                }
+                              ],
+                              "trailing": [
+                                {
+                                  "kind": "whitespace",
+                                  "text": " ",
+                                  "offset": 158,
+                                  "width": 1
+                                }
+                              ],
+                              "line_number": 6
+                            }
+                          },
+                          "if_left_paren": {
+                            "kind": "token",
+                            "token": {
+                              "kind": "(",
+                              "text": "(",
+                              "offset": 159,
+                              "leading_width": 0,
+                              "width": 1,
+                              "trailing_width": 0,
+                              "leading": [],
+                              "trailing": [],
+                              "line_number": 6
+                            }
+                          },
+                          "if_condition": {
+                            "kind": "et_splice_expression",
+                            "et_splice_expression_dollar": {
+                              "kind": "token",
+                              "token": {
+                                "kind": "$",
+                                "text": "$",
+                                "offset": 160,
+                                "leading_width": 0,
+                                "width": 1,
+                                "trailing_width": 0,
+                                "leading": [],
+                                "trailing": [],
+                                "line_number": 6
+                              }
+                            },
+                            "et_splice_expression_left_brace": {
+                              "kind": "token",
+                              "token": {
+                                "kind": "{",
+                                "text": "{",
+                                "offset": 161,
+                                "leading_width": 0,
+                                "width": 1,
+                                "trailing_width": 0,
+                                "leading": [],
+                                "trailing": [],
+                                "line_number": 6
+                              }
+                            },
+                            "et_splice_expression_expression": {
+                              "kind": "prefix_unary_expression",
+                              "prefix_unary_operator": {
+                                "kind": "token",
+                                "token": {
+                                  "kind": "await",
+                                  "text": "await",
+                                  "offset": 162,
+                                  "leading_width": 0,
+                                  "width": 5,
+                                  "trailing_width": 1,
+                                  "leading": [],
+                                  "trailing": [
+                                    {
+                                      "kind": "whitespace",
+                                      "text": " ",
+                                      "offset": 167,
+                                      "width": 1
+                                    }
+                                  ],
+                                  "line_number": 6
+                                }
+                              },
+                              "prefix_unary_operand": {
+                                "kind": "function_call_expression",
+                                "function_call_receiver": {
+                                  "kind": "token",
+                                  "token": {
+                                    "kind": "name",
+                                    "text": "bool_tree",
+                                    "offset": 168,
+                                    "leading_width": 0,
+                                    "width": 9,
+                                    "trailing_width": 0,
+                                    "leading": [],
+                                    "trailing": [],
+                                    "line_number": 6
+                                  }
+                                },
+                                "function_call_left_paren": {
+                                  "kind": "token",
+                                  "token": {
+                                    "kind": "(",
+                                    "text": "(",
+                                    "offset": 177,
+                                    "leading_width": 0,
+                                    "width": 1,
+                                    "trailing_width": 0,
+                                    "leading": [],
+                                    "trailing": [],
+                                    "line_number": 6
+                                  }
+                                },
+                                "function_call_right_paren": {
+                                  "kind": "token",
+                                  "token": {
+                                    "kind": ")",
+                                    "text": ")",
+                                    "offset": 178,
+                                    "leading_width": 0,
+                                    "width": 1,
+                                    "trailing_width": 0,
+                                    "leading": [],
+                                    "trailing": [],
+                                    "line_number": 6
+                                  }
+                                }
+                              }
+                            },
+                            "et_splice_expression_right_brace": {
+                              "kind": "token",
+                              "token": {
+                                "kind": "}",
+                                "text": "}",
+                                "offset": 179,
+                                "leading_width": 0,
+                                "width": 1,
+                                "trailing_width": 0,
+                                "leading": [],
+                                "trailing": [],
+                                "line_number": 6
+                              }
+                            }
+                          },
+                          "if_right_paren": {
+                            "kind": "token",
+                            "token": {
+                              "kind": ")",
+                              "text": ")",
+                              "offset": 180,
+                              "leading_width": 0,
+                              "width": 1,
+                              "trailing_width": 1,
+                              "leading": [],
+                              "trailing": [
+                                {
+                                  "kind": "whitespace",
+                                  "text": " ",
+                                  "offset": 181,
+                                  "width": 1
+                                }
+                              ],
+                              "line_number": 6
+                            }
+                          },
+                          "if_statement": {
+                            "kind": "compound_statement",
+                            "compound_left_brace": {
+                              "kind": "token",
+                              "token": {
+                                "kind": "{",
+                                "text": "{",
+                                "offset": 182,
+                                "leading_width": 0,
+                                "width": 1,
+                                "trailing_width": 1,
+                                "leading": [],
+                                "trailing": [
+                                  {
+                                    "kind": "end_of_line",
+                                    "text": "\n",
+                                    "offset": 183,
+                                    "width": 1
+                                  }
+                                ],
+                                "line_number": 6
+                              }
+                            },
+                            "compound_statements": {
+                              "kind": "list",
+                              "elements": [
+                                {
+                                  "kind": "expression_statement",
+                                  "expression_statement_expression": {
+                                    "kind": "et_splice_expression",
+                                    "et_splice_expression_dollar": {
+                                      "kind": "token",
+                                      "token": {
+                                        "kind": "$",
+                                        "text": "$",
+                                        "offset": 184,
+                                        "leading_width": 6,
+                                        "width": 1,
+                                        "trailing_width": 0,
+                                        "leading": [
+                                          {
+                                            "kind": "whitespace",
+                                            "text": "      ",
+                                            "offset": 184,
+                                            "width": 6
+                                          }
+                                        ],
+                                        "trailing": [],
+                                        "line_number": 7
+                                      }
+                                    },
+                                    "et_splice_expression_left_brace": {
+                                      "kind": "token",
+                                      "token": {
+                                        "kind": "{",
+                                        "text": "{",
+                                        "offset": 191,
+                                        "leading_width": 0,
+                                        "width": 1,
+                                        "trailing_width": 0,
+                                        "leading": [],
+                                        "trailing": [],
+                                        "line_number": 7
+                                      }
+                                    },
+                                    "et_splice_expression_expression": {
+                                      "kind": "function_call_expression",
+                                      "function_call_receiver": {
+                                        "kind": "token",
+                                        "token": {
+                                          "kind": "name",
+                                          "text": "int_tree",
+                                          "offset": 192,
+                                          "leading_width": 0,
+                                          "width": 8,
+                                          "trailing_width": 0,
+                                          "leading": [],
+                                          "trailing": [],
+                                          "line_number": 7
+                                        }
+                                      },
+                                      "function_call_left_paren": {
+                                        "kind": "token",
+                                        "token": {
+                                          "kind": "(",
+                                          "text": "(",
+                                          "offset": 200,
+                                          "leading_width": 0,
+                                          "width": 1,
+                                          "trailing_width": 0,
+                                          "leading": [],
+                                          "trailing": [],
+                                          "line_number": 7
+                                        }
+                                      },
+                                      "function_call_argument_list": {
+                                        "kind": "list",
+                                        "elements": [
+                                          {
+                                            "kind": "list_item",
+                                            "list_item": {
+                                              "kind": "decorated_expression",
+                                              "decorated_expression_decorator": {
+                                                "kind": "token",
+                                                "token": {
+                                                  "kind": "inout",
+                                                  "text": "inout",
+                                                  "offset": 201,
+                                                  "leading_width": 0,
+                                                  "width": 5,
+                                                  "trailing_width": 1,
+                                                  "leading": [],
+                                                  "trailing": [
+                                                    {
+                                                      "kind": "whitespace",
+                                                      "text": " ",
+                                                      "offset": 206,
+                                                      "width": 1
+                                                    }
+                                                  ],
+                                                  "line_number": 7
+                                                }
+                                              },
+                                              "decorated_expression_expression": {
+                                                "kind": "variable",
+                                                "variable_expression": {
+                                                  "kind": "token",
+                                                  "token": {
+                                                    "kind": "variable",
+                                                    "text": "$x",
+                                                    "offset": 207,
+                                                    "leading_width": 0,
+                                                    "width": 2,
+                                                    "trailing_width": 0,
+                                                    "leading": [],
+                                                    "trailing": [],
+                                                    "line_number": 7
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "function_call_right_paren": {
+                                        "kind": "token",
+                                        "token": {
+                                          "kind": ")",
+                                          "text": ")",
+                                          "offset": 209,
+                                          "leading_width": 0,
+                                          "width": 1,
+                                          "trailing_width": 0,
+                                          "leading": [],
+                                          "trailing": [],
+                                          "line_number": 7
+                                        }
+                                      }
+                                    },
+                                    "et_splice_expression_right_brace": {
+                                      "kind": "token",
+                                      "token": {
+                                        "kind": "}",
+                                        "text": "}",
+                                        "offset": 210,
+                                        "leading_width": 0,
+                                        "width": 1,
+                                        "trailing_width": 0,
+                                        "leading": [],
+                                        "trailing": [],
+                                        "line_number": 7
+                                      }
+                                    }
+                                  },
+                                  "expression_statement_semicolon": {
+                                    "kind": "token",
+                                    "token": {
+                                      "kind": ";",
+                                      "text": ";",
+                                      "offset": 211,
+                                      "leading_width": 0,
+                                      "width": 1,
+                                      "trailing_width": 1,
+                                      "leading": [],
+                                      "trailing": [
+                                        {
+                                          "kind": "end_of_line",
+                                          "text": "\n",
+                                          "offset": 212,
+                                          "width": 1
+                                        }
+                                      ],
+                                      "line_number": 7
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "compound_right_brace": {
+                              "kind": "token",
+                              "token": {
+                                "kind": "}",
+                                "text": "}",
+                                "offset": 213,
+                                "leading_width": 4,
+                                "width": 1,
+                                "trailing_width": 1,
+                                "leading": [
+                                  {
+                                    "kind": "whitespace",
+                                    "text": "    ",
+                                    "offset": 213,
+                                    "width": 4
+                                  }
+                                ],
+                                "trailing": [
+                                  {
+                                    "kind": "end_of_line",
+                                    "text": "\n",
+                                    "offset": 218,
+                                    "width": 1
+                                  }
+                                ],
+                                "line_number": 8
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "compound_right_brace": {
+                      "kind": "token",
+                      "token": {
+                        "kind": "}",
+                        "text": "}",
+                        "offset": 219,
+                        "leading_width": 2,
+                        "width": 1,
+                        "trailing_width": 0,
+                        "leading": [
+                          {
+                            "kind": "whitespace",
+                            "text": "  ",
+                            "offset": 219,
+                            "width": 2
+                          }
+                        ],
+                        "trailing": [],
+                        "line_number": 9
+                      }
+                    }
+                  },
+                  "prefixed_code_right_backtick": {
+                    "kind": "token",
+                    "token": {
+                      "kind": "`",
+                      "text": "`",
+                      "offset": 222,
+                      "leading_width": 0,
+                      "width": 1,
+                      "trailing_width": 0,
+                      "leading": [],
+                      "trailing": [],
+                      "line_number": 9
+                    }
+                  }
+                },
+                "expression_statement_semicolon": {
+                  "kind": "token",
+                  "token": {
+                    "kind": ";",
+                    "text": ";",
+                    "offset": 223,
+                    "leading_width": 0,
+                    "width": 1,
+                    "trailing_width": 1,
+                    "leading": [],
+                    "trailing": [
+                      {
+                        "kind": "end_of_line",
+                        "text": "\n",
+                        "offset": 224,
+                        "width": 1
+                      }
+                    ],
+                    "line_number": 9
+                  }
+                }
+              }
+            ]
+          },
+          "compound_right_brace": {
+            "kind": "token",
+            "token": {
+              "kind": "}",
+              "text": "}",
+              "offset": 225,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "end_of_line",
+                  "text": "\n",
+                  "offset": 226,
+                  "width": 1
+                }
+              ],
+              "line_number": 10
+            }
+          }
+        }
+      },
+      {
+        "kind": "end_of_file",
+        "end_of_file_token": {
+          "kind": "token",
+          "token": {
+            "kind": "end_of_file",
+            "text": "",
+            "offset": 227,
+            "leading_width": 0,
+            "width": 0,
+            "trailing_width": 0,
+            "leading": [],
+            "trailing": [],
+            "line_number": 11
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+(14,36)-(14,38) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(15,42)-(15,44) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(16,34)-(16,36) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(17,39)-(17,41) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(18,51)-(18,53) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(19,43)-(19,45) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(20,40)-(20,42) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(24,42)-(24,44) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(25,37)-(25,39) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(26,19)-(26,21) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(28,39)-(28,41) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
+(30,39)-(30,41) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.

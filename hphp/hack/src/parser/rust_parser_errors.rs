@@ -3222,9 +3222,11 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
         Self::rec_walk_impl(&mut vec![], &f, node, acc)
     }
 
-    fn find_invalid_lval_usage(&self, node: S<'a>) -> Vec<SyntaxError> {
-        self.rec_walk(
-            |node, parents, mut acc| match &node.children {
+    fn find_invalid_lval_usage(&self, node: S<'a>, parent: Option<S<'a>>) -> Vec<SyntaxError> {
+        let mut parents = parent.into_iter().collect();
+        Self::rec_walk_impl(
+            &mut parents,
+            &|node, parents, mut acc: Vec<SyntaxError>| match &node.children {
                 AnonymousFunction(_) | LambdaExpression(_) | AwaitableCreationExpression(_) => {
                     (false, acc)
                 }
@@ -3244,6 +3246,44 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
             node,
             vec![],
         )
+    }
+
+    fn await_lval_errors(&mut self, await_node: S<'a>) {
+        let mut ancestors = self.parents.iter().rev().copied();
+        let mut expression = await_node;
+        let statement = loop {
+            let Some(parent) = ancestors.next() else {
+                return;
+            };
+            match &parent.children {
+                ExpressionStatement(_)
+                | ReturnStatement(_)
+                | UnsetStatement(_)
+                | EchoStatement(_)
+                | ThrowStatement(_)
+                | IfStatement(_)
+                | ForStatement(_)
+                | SwitchStatement(_)
+                | ForeachStatement(_) => break parent,
+                _ => expression = parent,
+            }
+        };
+
+        let statement_is_quoted = ancestors
+            .find_map(|parent| match &parent.children {
+                PrefixedCodeExpression(_) => Some(true),
+                ETSpliceExpression(_) => Some(false),
+                _ => None,
+            })
+            .unwrap_or(false);
+
+        let errors = if statement_is_quoted {
+            // Splices execute outside the quoted control flow, across its branches.
+            self.find_invalid_lval_usage(statement, None)
+        } else {
+            self.find_invalid_lval_usage(expression, Some(statement))
+        };
+        self.errors.extend(errors);
     }
 
     fn await_as_an_expression_errors(&mut self, await_node: S<'a>) {
@@ -3484,29 +3524,7 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
                 _ => false,
             });
         if !is_in_concurrent {
-            let await_node_statement_parent =
-                self.parents
-                    .iter()
-                    .rev()
-                    .find(|parent| match &parent.children {
-                        ExpressionStatement(_)
-                        | ReturnStatement(_)
-                        | UnsetStatement(_)
-                        | EchoStatement(_)
-                        | ThrowStatement(_)
-                        | IfStatement(_)
-                        | ForStatement(_)
-                        | SwitchStatement(_)
-                        | ForeachStatement(_) => true,
-                        _ => false,
-                    });
-            if let Some(x) = await_node_statement_parent {
-                for error in self.find_invalid_lval_usage(x) {
-                    self.errors.push(error)
-                }
-            } else {
-                // We must have already errored in for loop
-            }
+            self.await_lval_errors(await_node);
         }
     }
 
@@ -5858,7 +5876,7 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
                     }
                 }
                 for n in statement_list() {
-                    for error in self.find_invalid_lval_usage(n) {
+                    for error in self.find_invalid_lval_usage(n, None) {
                         self.errors.push(error)
                     }
                 }

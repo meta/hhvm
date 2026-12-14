@@ -1,0 +1,1 @@
+(7,24)-(7,26) An `inout` argument cannot be combined with `await` in the same statement. Pull it out into a separate statement.
