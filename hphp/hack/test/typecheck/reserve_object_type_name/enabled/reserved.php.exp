@@ -1,0 +1,33 @@
+error: Parsing[1002] Cannot use `Object` as a type name as it is reserved [1]
+
+reserved.php--class.php:3:7
+1 | <?hh
+2 | namespace ObjectDeclaration;
+3 | class Object<T> {}
+  |       ^^^^^^ [1]
+
+error: Parsing[1002] Cannot use `object` as a type name as it is reserved [1]
+
+reserved.php--newtype.php:3:9
+1 | <?hh
+2 | namespace ObjectAliasDeclaration;
+3 | newtype object = int;
+  |         ^^^^^^ [1]
+
+error: Parsing[1002] Cannot use `Object` as a type name as it is reserved [1]
+
+reserved.php--non_generic_class.php:3:7
+1 | <?hh
+2 | namespace NonGenericObject;
+3 | class Object {}
+  |       ^^^^^^ [1]
+
+error: Parsing[1002] Cannot use `object` as a type name as it is reserved [1]
+
+reserved.php--type_alias.php:3:6
+1 | <?hh
+2 | namespace ObjectTransparentAliasDeclaration;
+3 | type object = int;
+  |      ^^^^^^ [1]
+
+4 errors found

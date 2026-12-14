@@ -62,6 +62,8 @@ module Hhconfig : sig
 
   val package_support_multifile_tests : string
 
+  val reserve_object_type_name : string
+
   val treat_non_annotated_memoize_as_kbic : string
 
   val union_intersection_type_hints : string

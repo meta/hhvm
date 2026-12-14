@@ -23,6 +23,7 @@ type t = {
   hhvm_compat_mode: bool;
   hhi_mode: bool;
   codegen: bool;  (** Are we emitting bytecode? *)
+  reserve_object_type_name: bool;
   disable_xhp_children_declarations: bool;
       (** Disable `children (foo|bar+|pcdata)` declarations as they can be implemented without special syntax *)
   interpret_soft_types_as_like_types: bool;  (** <<__Soft>> T -> ~T *)
@@ -84,6 +85,7 @@ type ffi_t = {
   abstract_static_props: bool;
   enable_xhp_class_modifier: bool;
   disable_xhp_element_mangling: bool;
+  reserve_object_type_name: bool;
   disable_xhp_children_declarations: bool;
   allow_unstable_features: bool;
   interpret_soft_types_as_like_types: bool;
