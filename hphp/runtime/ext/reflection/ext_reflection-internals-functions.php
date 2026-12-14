@@ -23,6 +23,7 @@ function hphp_get_extension_info(string $name)[]: darray<string, mixed>;
  * @return mixed - The result of the invoked method.
  */
 <<__Native("NoInjection", "NoRecording")>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function hphp_invoke_method(?\HH\object $obj, string $cls, string $name,
                             mixed $params): mixed;
 
@@ -50,6 +51,7 @@ function hphp_invoke_callable_named_args(mixed $callable, mixed $params,
 function hphp_create_object(
   string $name,
   ?varray<mixed> $params,
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 )[defaults]: \HH\object;
 
 /**
@@ -61,6 +63,7 @@ function hphp_create_object(
  * @return object - The newly created object
  */
 <<__Native("NoInjection")>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function hphp_create_object_without_constructor(string $name)[]: \HH\object;
 
 /**
@@ -75,6 +78,7 @@ function hphp_create_object_without_constructor(string $name)[]: \HH\object;
  */
 <<__Native("NoInjection")>>
 function hphp_get_property(
+  /* HH_FIXME[2049] Until HH\object is a Hack type. */
   \HH\object $obj,
   string $cls,
   string $prop,
@@ -92,6 +96,7 @@ function hphp_get_property(
  */
 <<__Native("NoInjection")>>
 function hphp_set_property(
+  /* HH_FIXME[2049] Until HH\object is a Hack type. */
   \HH\object $obj,
   string $cls,
   string $prop,

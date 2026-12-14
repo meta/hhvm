@@ -61,6 +61,7 @@ function get_class_vars(string $class_name): mixed;
  *   instance.
  */
 <<__Native("NoRecording")>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function get_class(readonly HH\object $object)[]: string;
 
 /**
@@ -105,6 +106,7 @@ function get_declared_traits(): varray<string>;
  *   NULL value.
  */
 <<__Native>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function get_object_vars(\HH\object $object)[]: darray<string, mixed>;
 
 /**

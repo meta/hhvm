@@ -103,6 +103,7 @@ function spl_classes(): darray<classname<mixed>, classname<mixed>> {
  * and is always the same for each object.
  */
 <<__Native>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function spl_object_hash(readonly \HH\object $obj)[]: ?string;
 
 /** This function returns low level raw pointer the object. Used by closure and
@@ -111,6 +112,7 @@ function spl_object_hash(readonly \HH\object $obj)[]: ?string;
  * @return int - Low level ObjectData pointer.
  */
 <<__Native("NoInjection")>>
+/* HH_FIXME[2049] Until HH\object is a Hack type. */
 function hphp_object_pointer(\HH\object $obj): int;
 
 /** This function returns this object if present, or NULL.

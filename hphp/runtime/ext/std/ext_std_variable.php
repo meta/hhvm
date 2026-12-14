@@ -334,6 +334,7 @@ namespace HH {
    */
   <<__Native>>
   function object_prop_array(
+    /* HH_FIXME[2049] Until HH\object is a Hack type. */
     \HH\object $obj,
     bool $ignore_late_init = false,
   )[]: darray<string, mixed>;
@@ -345,6 +346,7 @@ namespace HH {
    * or is inaccessible in the current context.
    */
   <<__Native, \NoDoc>>
+  /* HH_FIXME[2049] Until HH\object is a Hack type. */
   function is_late_init_prop_init(\HH\object $obj, string $prop): bool;
 
   /*

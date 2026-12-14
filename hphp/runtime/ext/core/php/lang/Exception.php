@@ -79,6 +79,7 @@ class Exception implements Throwable {
           return $fallback($throwable);
         } else {
           return 'Message ommitted because ' .
+            /* HH_FIXME[4110] Until HH\object is a Hack type. */
             HH\FIXME\UNSAFE_CAST<mixed, string>(get_class($throwable)) .
             ' does not implement ' . nameof IExceptionWithPureGetMessage;
         }

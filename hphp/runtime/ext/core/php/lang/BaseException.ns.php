@@ -181,6 +181,7 @@ trait BaseException {
   }
 
   private static function getClassOfThrowable(\Throwable $ex)[]: string {
+    /* HH_FIXME[4110] Until HH\object is a Hack type. */
     $cls = HH\FIXME\UNSAFE_CAST<mixed, string>(\get_class($ex));
     if (\substr($cls, 0, \strlen("__SystemLib\\")) === "__SystemLib\\") {
       $cls = HH\FIXME\UNSAFE_CAST<mixed, string>(

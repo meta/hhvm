@@ -38,6 +38,7 @@ class ArrayIterator implements \HH\Iterator<mixed> {
     if (HH\is_any_array($array)) {
       $this->vals = $array;
     } else if (gettype($array) === 'object') {
+      /* HH_FIXME[4110] Until HH\object is a Hack type. */
       $this->vals = get_object_vars($array);
     } else {
       throw new InvalidArgumentException(

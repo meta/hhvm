@@ -16,6 +16,7 @@ function invariant_violation_helper(mixed $arg)[]: mixed {
     return $arg;
   }
   return 'Object of type '.
+    /* HH_FIXME[4110] Until HH\object is a Hack type. */
     HH\FIXME\UNSAFE_CAST<mixed, string>(\get_class($arg));
 }
 

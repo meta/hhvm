@@ -126,6 +126,7 @@ class SimpleXMLElement implements ArrayAccess<mixed, mixed>, Traversable<mixed>,
    */
   <<__Native>>
   public function attributes(string $ns = "",
+                             /* HH_FIXME[2049] Until HH\object is a Hack type. */
                              bool $is_prefix = false): ?\HH\object;
 
   /** @param string $qname
