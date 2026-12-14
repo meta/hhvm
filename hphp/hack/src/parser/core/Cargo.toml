@@ -12,7 +12,7 @@ path = "lib.rs"
 
 [dependencies]
 hack_name = { path = "../../utils/hack_name/cargo" }
-heapless = "0.9.3"
+heapless = "0.9.4"
 operator = { path = "../cargo/operator" }
 parser_core_types = { path = "../cargo/core_types" }
 smallvec = { version = "1.16.5", features = ["const_generics", "impl_bincode", "serde", "specialization", "union", "write"] }
