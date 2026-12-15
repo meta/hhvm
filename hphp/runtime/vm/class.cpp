@@ -1432,7 +1432,7 @@ Class::PropValLookup Class::getSPropIgnoreLateInit(
   const MemberLookupContext& ctx,
   const StringData* sPropName
 ) const {
-  initialize();
+  if (numStaticProperties() > 0 && needsInitSProps()) initSProps();
   auto const lookup = findSProp(ctx, sPropName);
   if (lookup.slot == kInvalidSlot) {
     return PropValLookup { nullptr, kInvalidSlot, false, false, false, false };

@@ -1088,7 +1088,8 @@ public:
    * getSProp() will throw if the property is AttrLateInit and the value is
    * Uninit. getSPropIgnoreLateInit() will not.
    *
-   * May perform initialization.
+   * Initializes the class's static properties if needed, but not its instance
+   * properties, as the JIT does for a static property of a known class.
    */
   PropValLookup getSProp(const MemberLookupContext&, const StringData*) const;
   PropValLookup getSPropIgnoreLateInit(const MemberLookupContext&, const StringData*) const;

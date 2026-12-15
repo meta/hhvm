@@ -1,0 +1,5 @@
+int(0)
+int(0)
+int(1)
+
+Fatal error: Class undefined: MissingClass in %s on line 6
