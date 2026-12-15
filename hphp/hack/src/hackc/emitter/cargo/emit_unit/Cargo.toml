@@ -13,7 +13,7 @@ path = "../../emit_unit.rs"
 [dependencies]
 ast_scope = { path = "../ast_scope" }
 bit-set = "0.11.1"
-bit-vec = "0.10.1"
+bit-vec = "0.10.2"
 bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 constant_folder = { path = "../constant_folder" }
