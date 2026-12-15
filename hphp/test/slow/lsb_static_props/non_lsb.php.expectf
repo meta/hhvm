@@ -1,0 +1,3 @@
+int(1)
+
+Fatal error: Invalid static property access: B::priv in %s on line %d

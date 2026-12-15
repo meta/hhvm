@@ -1207,6 +1207,10 @@ MemEffects memory_effects_impl(const IRInstruction& inst) {
     // Only reads the memo value (which isn't modeled here).
     return may_load_store(AEmpty, AEmpty);
 
+  case LdLSBSPropAddr:
+    // Only reads class metadata and the sprop init flag (neither is modeled).
+    return may_load_store(AEmpty, AEmpty);
+
   case MemoSetStaticValue:
   case MemoSetLSBValue:
   case MemoSetInstanceValue:

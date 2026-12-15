@@ -3434,6 +3434,7 @@ X(CheckFuncNeedsCoverage,       FuncData);
 X(RecordFuncCall,               FuncData);
 X(LdClsPropAddrOrNull,          ReadonlyData);
 X(LdClsPropAddrOrRaise,         ReadonlyData);
+X(LdLSBSPropAddr,               IndexData);
 X(EqClassId,                    ClassIdData);
 X(EqFuncId,                     FuncData);
 X(LdMBase,                      AliasClassData);

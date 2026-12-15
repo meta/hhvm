@@ -1391,6 +1391,18 @@ public:
            offsetof(LSBMemoExtra, m_handles);
   }
 
+  /*
+   * Offsets of the static property links and of the handle of their
+   * is-initialized flag. Used by the JIT.
+   */
+  static constexpr size_t sPropCacheOffset() {
+    return offsetof(Class, m_sPropCache);
+  }
+  static constexpr size_t sPropCacheInitHandleOffset() {
+    return offsetof(Class, m_sPropCacheInit) +
+           decltype(m_sPropCacheInit)::handleOff();
+  }
+
   /////////////////////////////////////////////////////////////////////////////
   // Other methods.
   //

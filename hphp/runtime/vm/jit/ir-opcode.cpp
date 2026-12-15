@@ -787,6 +787,7 @@ bool opcodeMayRaise(Opcode opc) {
   case LdIterEnd:
   case LdIterPos:
   case LdLazyClsName:
+  case LdLSBSPropAddr:
   case LdLoc:
   case LdLocAddr:
   case LdLocForeign:

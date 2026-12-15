@@ -1,0 +1,5 @@
+int(31)
+int(31)
+int(31)
+
+Fatal error: Invalid static property access: C1::x in %s on line %d

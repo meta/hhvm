@@ -64,6 +64,57 @@ void destroyName(IRGS& env, SSATmp* name) {
   popDecRef(env);
 }
 
+SSATmp* ldClsPropAddrGeneric(IRGS& env, SSATmp* ssaCls, SSATmp* ssaName,
+                             const LdClsPropOptions& opts, Type knownType) {
+  return gen(
+    env,
+    opts.raise ? LdClsPropAddrOrRaise : LdClsPropAddrOrNull,
+    ReadonlyData{ opts.readOnlyCheck },
+    knownType,
+    ssaCls,
+    ssaName,
+    cns(env, curFunc(env)),
+    cns(env, opts.ignoreLateInit),
+    cns(env, opts.writeMode)
+  );
+}
+
+/*
+ * The address of the LSB static that `lookup' found on `base', in the class
+ * `ssaCls', which is `base' or a subclass. Each of them has the static at
+ * `lookup.slot' with its own RDS link, so once the class's statics are
+ * initialized in this request the address needs no lookup.
+ */
+SSATmp* ldLSBSPropAddr(IRGS& env, SSATmp* ssaCls, SSATmp* ssaName,
+                       const Class* base, const Class::PropSlotLookup& lookup,
+                       const LdClsPropOptions& opts, Type knownType) {
+  // Without these, LdLSBSPropAddr would read another property's RDS link.
+  auto const& prop = base->staticProperties()[lookup.slot];
+  always_assert(isNormalClass(base) && ssaCls->isA(Type::SubCls(base)));
+  always_assert((prop.attrs & AttrLSB) && !(prop.attrs & AttrPersistent));
+
+  // The generic lookup's checks, which LdLSBSPropAddr doesn't do.
+  assertx(lookup.accessible && !lookup.readonly && !lookup.internal);
+  assertx(!opts.writeMode || !lookup.constant);
+  assertx(opts.ignoreLateInit || !(prop.attrs & AttrLateInit));
+  assertx(opts.readOnlyCheck != ReadonlyOp::Readonly &&
+          opts.readOnlyCheck != ReadonlyOp::CheckROCOW);
+  assertx(knownType == (opts.ignoreLateInit ? TCell : TInitCell));
+
+  return cond(
+    env,
+    [&] (Block* taken) {
+      return gen(env, LdLSBSPropAddr, IndexData { lookup.slot }, taken,
+                 ssaCls);
+    },
+    [&] (SSATmp* addr) { return addr; },
+    [&] {
+      hint(env, Block::Hint::Unlikely);
+      return ldClsPropAddrGeneric(env, ssaCls, ssaName, opts, knownType);
+    }
+  );
+}
+
 //////////////////////////////////////////////////////////////////////
 
 }
@@ -200,54 +251,50 @@ ClsPropLookup ldClsPropAddr(IRGS& env, SSATmp* ssaCls, SSATmp* ssaName,
   assertx(ssaCls->isA(TCls));
   assertx(ssaName->isA(TStr));
 
-  /*
-   * We can use ldClsPropAddrKnown if either we know which property it is and
-   * that it is visible && accessible, or we know it is a property on this
-   * class itself.
-   */
-  auto const sPropKnown = [&] {
-    if (!ssaName->hasConstVal()) return false;
-    auto const propName = ssaName->strVal();
+  auto const knownType = opts.ignoreLateInit ? TCell : TInitCell;
+  auto const generic = [&] {
+    return ClsPropLookup {
+      ldClsPropAddrGeneric(env, ssaCls, ssaName, opts, knownType),
+      knownType,
+      nullptr,
+      kInvalidSlot
+    };
+  };
 
-    if (!ssaCls->hasConstVal()) return false;
-    auto const cls = ssaCls->clsVal();
+  // Look the property up on the class if we know it, or else on the class
+  // that every possible value derives from (as with static::).
+  auto const spec = ssaCls->type().clsSpec();
+  if (!ssaName->hasConstVal() || !spec) return generic();
+  auto const cls = spec.cls();
+  auto const name = ssaName->strVal();
+  auto const lookup = cls->findSProp(
+    MemberLookupContext(curClass(env), curUnit(env)->moduleName()),
+    name
+  );
+  if (lookup.slot == kInvalidSlot || !lookup.accessible) return generic();
+  if (opts.writeMode && lookup.constant) return generic();
 
-    auto const lookup = cls->findSProp(MemberLookupContext(curClass(env), curUnit(env)->moduleName()), propName);
-
-    if (lookup.slot == kInvalidSlot) return false;
-    if (!lookup.accessible) return false;
-    if (opts.writeMode && lookup.constant) return false;
-    return true;
-  }();
-
-  if (sPropKnown) {
-    auto const lookup = ldClsPropAddrKnown(
-      env,
-      ssaCls->clsVal(),
-      ssaName->strVal(),
-      opts.ignoreLateInit,
-      opts.writeMode,
-      opts.readOnlyCheck
-    );
-    if (lookup.propPtr) return lookup;
+  if (spec.exact()) {
+    return ldClsPropAddrKnown(env, cls, name, opts.ignoreLateInit,
+                              opts.writeMode, opts.readOnlyCheck);
   }
 
-  auto const ctxFunc = cns(env, curFunc(env));
-  auto const data = ReadonlyData{ opts.readOnlyCheck };
-  auto const knownType = opts.ignoreLateInit ? TCell : TInitCell;
-  auto const propAddr = gen(
-    env,
-    opts.raise ? LdClsPropAddrOrRaise : LdClsPropAddrOrNull,
-    data,
-    knownType,
-    ssaCls,
-    ssaName,
-    ctxFunc,
-    cns(env, opts.ignoreLateInit),
-    cns(env, opts.writeMode)
-  );
+  /*
+   * Only a normal class's LSB static has the same declaration and slot in every
+   * class derived from it: classes don't inherit an interface's or a trait's
+   * statics. Its address comes from the request's RDS, so anything that needs
+   * more than that address keeps the generic lookup.
+   */
+  auto const attrs = cls->staticProperties()[lookup.slot].attrs;
+  if (!isNormalClass(cls) || !(attrs & AttrLSB) || (attrs & AttrPersistent) ||
+      lookup.readonly || lookup.internal ||
+      ((attrs & AttrLateInit) && !opts.ignoreLateInit) ||
+      opts.readOnlyCheck == ReadonlyOp::Readonly ||
+      opts.readOnlyCheck == ReadonlyOp::CheckROCOW) {
+    return generic();
+  }
   return {
-    propAddr,
+    ldLSBSPropAddr(env, ssaCls, ssaName, cls, lookup, opts, knownType),
     knownType,
     nullptr,
     kInvalidSlot

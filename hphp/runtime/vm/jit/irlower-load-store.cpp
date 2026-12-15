@@ -480,6 +480,32 @@ void cgLdInitPropAddr(IRLS& env, const IRInstruction* inst) {
 IMPL_OPCODE_CALL(LdClsPropAddrOrNull)
 IMPL_OPCODE_CALL(LdClsPropAddrOrRaise)
 
+void cgLdLSBSPropAddr(IRLS& env, const IRInstruction* inst) {
+  auto const slot = inst->extra<LdLSBSPropAddr>()->index;
+  auto const cls = srcLoc(env, inst, 0).reg();
+  auto const dst = dstLoc(env, inst, 0).reg();
+  auto& v = vmain(env);
+
+  // The sprop links are bound and the sprops initialized once the init flag
+  // is bound and set in this request. The property isn't persistent, so the
+  // flag is in normal RDS.
+  auto const initHandle = v.makeReg();
+  v << loadzlq{cls[Class::sPropCacheInitHandleOffset()], initHandle};
+  auto const sfBound = v.makeReg();
+  v << cmpqi{safe_cast<int32_t>(rds::kBeingBoundWithWaiters), initHandle,
+             sfBound};
+  fwdJcc(v, env, CC_BE, sfBound, inst->taken());
+  auto const sfInit = checkRDSHandleInitialized(v, initHandle);
+  fwdJcc(v, env, CC_NE, sfInit, inst->taken());
+
+  using Link = rds::Link<StaticPropData, rds::Mode::NonNormal>;
+  auto const links = v.makeReg();
+  v << load{cls[Class::sPropCacheOffset()], links};
+  auto const handle = v.makeReg();
+  v << loadzlq{links[slot * sizeof(Link) + Link::handleOff()], handle};
+  v << lea{handle[rvmtl()], dst};
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 
 void cgCheckRDSInitialized(IRLS& env, const IRInstruction* inst) {

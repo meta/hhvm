@@ -1,0 +1,8 @@
+int(11)
+int(11)
+int(61)
+bool(false)
+Accessing <<__LateInit>> static property 'Base::late' before initialization
+bool(true)
+int(7)
+bool(false)

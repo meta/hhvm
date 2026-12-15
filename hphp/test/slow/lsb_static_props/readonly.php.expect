@@ -1,0 +1,3 @@
+Property ro of class B must be mutable.
+Property ro of class B is readonly, but isn't enclosed in a readonly expression.
+Cannot store readonly value in a non-readonly property objs of class B.

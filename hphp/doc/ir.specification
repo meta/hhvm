@@ -1200,6 +1200,12 @@ To string conversions:
   and the property is constant. An exception is also thrown if there is a
   readonly violation with the readonly op.
 
+| LdLSBSPropAddr<slot>, D(PtrToSProp), S(Cls), B
+
+  Loads a pointer to the static property at `slot' of class S0, which must be a
+  non-persistent LSB static property. No access checks are done. Branch if S0's
+  static properties have not been initialized in this request.
+
 | LookupSPropSlot, D(Int), S(Cls) S(Str), NF
 
   Lookup the slot index of the static property with the name S1 on the class

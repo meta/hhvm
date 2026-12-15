@@ -708,6 +708,7 @@ bool canDCE(const IRInstruction& inst) {
   case LogGuardFailure:
   case LogClsSpeculation:
   case ProfileInstanceCheck:
+  case LdLSBSPropAddr:
   case MemoGetStaticValue:
   case MemoGetStaticCache:
   case MemoGetLSBValue:
