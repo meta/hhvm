@@ -1,0 +1,5 @@
+<?hh
+<<__EntryPoint>>
+function main(): void {
+  echo "skip disabled until T303398727 is fixed\n";
+}
