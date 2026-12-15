@@ -1095,7 +1095,8 @@ impl<'opts> LiftAwait<'opts> {
                     // we still need to visit both LHS and RHS to update any
                     // pipe variable references.
                     (op, AwaitUsage::NoAwait, _) | (op, _, AwaitUsage::NoAwait) => {
-                        self.extract_await(lhs, con, seq, tmps);
+                        let exprs = extract_subexprs(lhs);
+                        self.concurrentise(pos, exprs, con, seq, tmps);
                         if op.is_none() {
                             self.leave_await = leave_await;
                         }
