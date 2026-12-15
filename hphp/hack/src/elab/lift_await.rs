@@ -30,6 +30,7 @@ use oxidized::aast_visitor::VisitorMut;
 use oxidized::ast_defs::Bop;
 use oxidized::ast_defs::FunKind;
 use oxidized::ast_defs::OperatorNullFlavor;
+use oxidized::ast_defs::Uop;
 use oxidized::experimental_features::FeatureName;
 use oxidized::naming_phase_error::NamingPhaseError;
 use oxidized::nast;
@@ -1496,7 +1497,17 @@ impl<'a> VisitorMut<'a> for LiftAwait<'_> {
                         }
                         Stmt(_, Stmt_::Expr(deref!(expr))) => {
                             expr.accept(env, self.object())?;
-                            exprs.push(expr);
+                            if matches!(
+                                expr.2,
+                                Expr_::Unop(deref!((
+                                    Uop::Uincr | Uop::Udecr | Uop::Upincr | Uop::Updecr,
+                                    _
+                                )))
+                            ) {
+                                exprs.append(&mut extract_subexprs(expr));
+                            } else {
+                                exprs.push(expr);
+                            }
                         }
                         _ => panic!(
                             "Concurrent block contains a statement that is not an expression-statement."
