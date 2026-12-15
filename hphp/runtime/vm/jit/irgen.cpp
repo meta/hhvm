@@ -234,9 +234,9 @@ void incProfCounter(IRGS& env, TransID transId) {
 
 void checkCold(IRGS& env, TransID transId) {
   if (mcgen::isAsyncJitEnabled(TransKind::Profile)) {
-    ifThen(
+    ifElse(
       env,
-      [&] (Block* taken) { gen(env, CheckCold, taken, TransIDData(transId)); },
+      [&] (Block* next) { gen(env, CheckCold, next, TransIDData(transId)); },
       [&] {
         hint(env, Block::Hint::Unlikely);
         gen(env, RetranslateOptAsync);
