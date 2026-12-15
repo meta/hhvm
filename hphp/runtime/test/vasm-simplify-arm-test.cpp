@@ -16,6 +16,7 @@
 
 #ifdef __aarch64__
 
+#include "hphp/runtime/base/datatype.h"
 #include "hphp/runtime/vm/jit/abi.h"
 #include "hphp/runtime/vm/jit/abi-arm.h"
 #include "hphp/runtime/vm/jit/containers.h"
@@ -1663,6 +1664,176 @@ void testArmFoldTestJccNonAdjacentRejectsClobber() {
   EXPECT_EQ(code[2].op, Vinstr::jcc);
 }
 
+void testArmFoldMovsblCmpliFromLoadb() {
+  auto const check = [] (const char* name, ConditionCode cc, DataType dt,
+                         bool viaCopy) {
+    SCOPED_TRACE(name);
+    Vunit unit;
+    unit.entry = unit.makeBlock(AreaIndex::Main, 1);
+    auto const taken = unit.makeBlock(AreaIndex::Main, 1);
+    auto const next = unit.makeBlock(AreaIndex::Main, 1);
+    Vout v(unit, unit.entry);
+    Vout vt(unit, taken);
+    Vout vn(unit, next);
+
+    auto const base = Vreg64{Reg64{0}};
+    auto const loaded = Vreg8{v.makeReg()};
+    auto const data = Vreg64{v.makeReg()};
+    auto const typeIn = viaCopy ? Vreg8{v.makeReg()} : loaded;
+    auto const ext = Vreg32{v.makeReg()};
+    auto const sf = v.makeReg();
+
+    v << loadb{Vptr8{base[8]}, loaded};
+    v << load{Vptr64{base[0]}, data};
+    if (viaCopy) v << copy{loaded, typeIn};
+    v << movsbl{typeIn, ext};
+    v << cmpli{static_cast<data_type_t>(dt), ext, sf};
+    v << jcc{cc, sf, {next, taken}, StringTag{}};
+    vt << ret{RegSet{}};
+    vn << ret{RegSet{}};
+
+    annotateSFUses(unit);
+    simplify(unit);
+
+    auto const& code = unit.blocks[unit.entry].code;
+    for (auto const& inst : code) {
+      EXPECT_NE(inst.op, Vinstr::movsbl) << stripWhitespace(show(unit));
+    }
+    auto const cmpIdx = viaCopy ? 3u : 2u;
+    ASSERT_GT(code.size(), cmpIdx);
+    ASSERT_EQ(code[cmpIdx].op, Vinstr::cmpli);
+    EXPECT_EQ(Vreg{code[cmpIdx].cmpli_.s1}, Vreg{typeIn});
+  };
+
+  check("equality after loadTV", CC_NE, KindOfObject, false);
+  check("unsigned range check", CC_BE, KindOfKeyset, false);
+  check("via same-block copy", CC_E, KindOfUninit, true);
+}
+
+void testArmFoldMovsblCmpliPreservesUnsafeCases() {
+  auto const checkPreserved = [] (const char* name,
+                                  auto emitProducer,
+                                  int32_t imm,
+                                  ConditionCode cc,
+                                  bool extraUse) {
+    SCOPED_TRACE(name);
+    Vunit unit;
+    unit.entry = unit.makeBlock(AreaIndex::Main, 1);
+    auto const taken = unit.makeBlock(AreaIndex::Main, 1);
+    auto const next = unit.makeBlock(AreaIndex::Main, 1);
+    Vout v(unit, unit.entry);
+    Vout vt(unit, taken);
+    Vout vn(unit, next);
+
+    auto const typeIn = emitProducer(v);
+    auto const ext = Vreg32{v.makeReg()};
+    auto const sf = v.makeReg();
+
+    v << movsbl{typeIn, ext};
+    v << cmpli{imm, ext, sf};
+    if (extraUse) v << storel{ext, Vptr32{Vreg64{Reg64{0}}[0]}};
+    v << jcc{cc, sf, {next, taken}, StringTag{}};
+    vt << ret{RegSet{}};
+    vn << ret{RegSet{}};
+
+    annotateSFUses(unit);
+    simplify(unit);
+
+    bool foundMovsbl = false;
+    for (auto const& inst : unit.blocks[unit.entry].code) {
+      if (inst.op == Vinstr::movsbl) foundMovsbl = true;
+    }
+    EXPECT_TRUE(foundMovsbl) << stripWhitespace(show(unit));
+  };
+
+  checkPreserved(
+    "64-bit load may carry nonzero upper padding bytes",
+    [] (Vout& v) {
+      auto const r = v.makeReg();
+      v << load{Vptr64{Vreg64{Reg64{0}}[8]}, r};
+      return Vreg8{r};
+    },
+    static_cast<data_type_t>(KindOfVec),
+    CC_NE,
+    false
+  );
+
+  checkPreserved(
+    "physical ABI return register may carry nonzero padding",
+    [] (Vout&) { return Vreg8{Vreg{arm::rret_type()}}; },
+    static_cast<data_type_t>(KindOfVec),
+    CC_NE,
+    false
+  );
+
+  checkPreserved(
+    "signed comparison depends on sign extension",
+    [] (Vout& v) {
+      auto const r = Vreg8{v.makeReg()};
+      v << loadb{Vptr8{Vreg64{Reg64{0}}[8]}, r};
+      v << load{Vptr64{Vreg64{Reg64{0}}[0]}, v.makeReg()};
+      return r;
+    },
+    static_cast<data_type_t>(KindOfObject),
+    CC_L,
+    false
+  );
+
+  checkPreserved(
+    "negative immediate requires sign extension",
+    [] (Vout& v) {
+      auto const r = Vreg8{v.makeReg()};
+      v << loadb{Vptr8{Vreg64{Reg64{0}}[8]}, r};
+      v << load{Vptr64{Vreg64{Reg64{0}}[0]}, v.makeReg()};
+      return r;
+    },
+    static_cast<data_type_t>(kInvalidDataType),
+    CC_E,
+    false
+  );
+
+  checkPreserved(
+    "extended register with multiple uses stays live",
+    [] (Vout& v) {
+      auto const r = Vreg8{v.makeReg()};
+      v << loadb{Vptr8{Vreg64{Reg64{0}}[8]}, r};
+      v << load{Vptr64{Vreg64{Reg64{0}}[0]}, v.makeReg()};
+      return r;
+    },
+    static_cast<data_type_t>(KindOfObject),
+    CC_NE,
+    true
+  );
+}
+
+void testArmSingleBitTypeTestFoldsToTbz() {
+  Vunit unit;
+  unit.entry = unit.makeBlock(AreaIndex::Main, 1);
+  auto const taken = unit.makeBlock(AreaIndex::Main, 1);
+  auto const next = unit.makeBlock(AreaIndex::Main, 1);
+  Vout v(unit, unit.entry);
+  Vout vt(unit, taken);
+  Vout vn(unit, next);
+
+  auto const typeReg = Vreg8{Vreg{arm::rret_type()}};
+  auto const sf = v.makeReg();
+  v << testbi{kRefCountedBit, typeReg, sf};
+  v << jcc{CC_Z, sf, {next, taken}, StringTag{}};
+  vt << ret{RegSet{}};
+  vn << ret{RegSet{}};
+
+  annotateSFUses(unit);
+  simplify(unit);
+
+  auto const& code = unit.blocks[unit.entry].code;
+  ASSERT_EQ(code.size(), 1) << stripWhitespace(show(unit));
+  ASSERT_EQ(code[0].op, Vinstr::tbzl);
+  EXPECT_EQ(code[0].tbzl_.bit.l(), 0);
+  EXPECT_EQ(Vreg{code[0].tbzl_.s}, Vreg{typeReg});
+  EXPECT_EQ(code[0].tbzl_.targets[0], next);
+  EXPECT_EQ(code[0].tbzl_.targets[1], taken);
+}
+
 }
 
 TEST(Vasm, ArmLeaLowering) {
@@ -1827,6 +1998,18 @@ TEST(Vasm, ArmFoldTestJccNonAdjacent) {
 
 TEST(Vasm, ArmFoldTestJccNonAdjacentRejectsClobber) {
   testArmFoldTestJccNonAdjacentRejectsClobber();
+}
+
+TEST(Vasm, ArmFoldMovsblCmpliFromLoadb) {
+  testArmFoldMovsblCmpliFromLoadb();
+}
+
+TEST(Vasm, ArmFoldMovsblCmpliPreservesUnsafeCases) {
+  testArmFoldMovsblCmpliPreservesUnsafeCases();
+}
+
+TEST(Vasm, ArmSingleBitTypeTestFoldsToTbz) {
+  testArmSingleBitTypeTestFoldsToTbz();
 }
 
 }

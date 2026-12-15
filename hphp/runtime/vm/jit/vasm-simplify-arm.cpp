@@ -615,6 +615,64 @@ bool simplify(Env& env, const movzbl& inst, Vlabel b, size_t i) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+bool is_zero_extended_byte_def(Vinstr::Opcode op) {
+  switch (op) {
+    case Vinstr::loadb:
+    case Vinstr::loadzbl:
+    case Vinstr::loadzbq:
+    case Vinstr::loadtqb:
+    case Vinstr::movtqb:
+    case Vinstr::ldimmb:
+    case Vinstr::andbi:
+    case Vinstr::setcc:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool is_byte_clean(Env& env, Vlabel b, size_t before, Vreg r) {
+  for (int depth = 0; depth < 8 && r.isVirt(); ++depth) {
+    auto const op = env.def_insts[r];
+    if (is_zero_extended_byte_def(op)) return true;
+    if (op != Vinstr::copy) return false;
+    auto const idx = find_def_index(env, b, r, before);
+    if (idx == kInvalidIndex) return false;
+    auto const& def = env.unit.blocks[b].code[idx];
+    if (def.op != Vinstr::copy || def.copy_.d != r) return false;
+    r = def.copy_.s;
+    before = idx;
+  }
+  return false;
+}
+
+bool simplify(Env& env, const movsbl& inst, Vlabel b, size_t i) {
+  // movsbl{s, tmp}; cmpli{imm, tmp, sf} -> cmpli{imm, s, sf}
+  // Safe when s already holds a zero-extended byte in [0, 255], imm is in
+  // [0, 127], and only equality/unsigned flags (Z/C) are consumed. Values
+  // in [128, 255] remain > imm under unsigned comparison both before and
+  // after sign-extension, while signed N/V flags differ.
+  return if_inst<Vinstr::cmpli>(env, b, i + 1, [&] (const cmpli& cmp) {
+    if (inst.d != cmp.s1 || env.use_counts[inst.d] != 1) return false;
+    if (!is_byte_clean(env, b, i, inst.s)) return false;
+
+    auto const imm = cmp.s0.l();
+    if (imm < 0 || imm > 127) return false;
+
+    if (env.use_counts[cmp.sf] != 0) {
+      if (cmp.fl == 0 ||
+          (cmp.fl & static_cast<Vflags>(StatusFlags::NV)) != 0) {
+        return false;
+      }
+    }
+
+    return simplify_impl(env, b, i, [&] (Vout& v) {
+      v << cmpli{cmp.s0, Vreg32{Vreg{inst.s}}, cmp.sf, cmp.fl};
+      return 2;
+    });
+  });
+}
+
 bool simplify(Env& env, const movsbq& inst, Vlabel b, size_t i) {
   // movsbq{s, tmp}; shlqi{imm, tmp, d} -> sbfizq{imm, 8, s, d}
   return if_inst<Vinstr::shlqi>(env, b, i + 1, [&] (const shlqi& sh) {

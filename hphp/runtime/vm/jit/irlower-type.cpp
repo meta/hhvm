@@ -39,13 +39,62 @@
 #include "hphp/runtime/vm/jit/vasm-reg.h"
 
 #include "hphp/util/address-range.h"
+#include "hphp/util/arch.h"
 #include "hphp/util/asm-x64.h"
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/trace.h"
 
+#include <folly/lang/Bits.h>
+
 namespace HPHP::jit::irlower {
 
 TRACE_SET_MOD(irlower)
+
+namespace {
+
+// Find a single DataType bit (0..6) that partitions passTypes from failTypes.
+// Single-bit tests ignore upper padding/aux bytes in srcType and fold to
+// TBZ/TBNZ on AArch64.
+Optional<std::pair<uint8_t, ConditionCode>>
+findSingleBitTypeTest(Type passTypes, Type failTypes) {
+  uint8_t passAnd = 0xff;
+  uint8_t passOr = 0;
+  uint8_t failAnd = 0xff;
+  uint8_t failOr = 0;
+  bool hasPass = false;
+  bool hasFail = false;
+
+  auto const visit = [&](DataType dt) {
+    auto const bits = static_cast<uint8_t>(dt);
+    auto const ty = Type(dt);
+    if (passTypes.maybe(ty)) {
+      passAnd &= bits;
+      passOr |= bits;
+      hasPass = true;
+    }
+    if (failTypes.maybe(ty)) {
+      failAnd &= bits;
+      failOr |= bits;
+      hasFail = true;
+    }
+  };
+#define DT(name, ...) visit(KindOf##name);
+  DATATYPES
+#undef DT
+
+  if (!hasPass || !hasFail) return std::nullopt;
+  if (auto const passOnly = static_cast<uint8_t>(passAnd & ~failOr)) {
+    auto const bit = folly::findFirstSet(passOnly) - 1;
+    return std::make_pair(static_cast<uint8_t>(1u << bit), CC_NZ);
+  }
+  if (auto const failOnly = static_cast<uint8_t>(failAnd & ~passOr)) {
+    auto const bit = folly::findFirstSet(failOnly) - 1;
+    return std::make_pair(static_cast<uint8_t>(1u << bit), CC_Z);
+  }
+  return std::nullopt;
+}
+
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -149,6 +198,13 @@ void cgCheckType(IRLS& env, const IRInstruction* inst) {
     assertx(srcType != InvalidReg);
     auto const sf = v.makeReg();
     auto const cc = [&] {
+      if (arch::any<arch::ARM>() && known <= TCell) {
+        if (auto const bitTest =
+              findSingleBitTypeTest(known & tagType, known - tagType)) {
+          emitTestTVType(v, sf, bitTest->first, srcType);
+          return bitTest->second;
+        }
+      }
       auto const cmp = [&] (DataType kind, ConditionCode cc) {
         emitCmpTVType(v, sf, kind, srcType);
         return cc;
