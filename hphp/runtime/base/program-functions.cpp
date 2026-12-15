@@ -282,6 +282,7 @@ struct ProgramOptions {
   std::vector<std::string> args;
   std::string buildId;
   std::string instanceId;
+  std::string dumpJumpstart;
   std::string show;
   std::string parse;
   int vsDebugPort;
@@ -1595,6 +1596,10 @@ static int execute_program_impl(int argc, char** argv) {
     ("php", "emulate the standard php command line")
     ("compiler-id", "display the git hash for the compiler")
     ("repo-schema", "display the repository schema id")
+    ("dump-jumpstart",
+     value<std::string>(&po.dumpJumpstart),
+     "print the contents of a jumpstart profile written by this build as "
+     "JSON and exit (currently its header and preload unit list)")
     ("repo-option-hash", "print the repo-options hash for the specified file "
      "and exit")
     ("mode,m", value<ExecutionMode>(&po.mode)->default_value(ExecutionMode::RUN, "run"),
@@ -1820,6 +1825,28 @@ static int execute_program_impl(int argc, char** argv) {
 
   if (vm.contains("repo-schema")) {
     cout << repoSchemaId() << "\n";
+    return 0;
+  }
+
+  if (vm.contains("dump-jumpstart")) {
+    try {
+      auto const profile = jit::readProfDataUnits(po.dumpJumpstart);
+      auto const& metadata = profile.metadata;
+      folly::dynamic units = folly::dynamic::array;
+      for (auto const& unit : profile.units) units.push_back(unit);
+      cout << folly::toJson(folly::dynamic::object
+        ("repo_schema", metadata.repoSchema)
+        ("repo_signature", std::to_string(metadata.repoSignature))
+        ("producer_host", metadata.producerHost)
+        ("tag", metadata.tag)
+        ("created_at", metadata.createdAt)
+        ("profiled_unit_count", profile.profiledUnitCount)
+        ("units", std::move(units))) << "\n";
+    } catch (const std::exception& e) {
+      std::cerr << "Failed to read " << po.dumpJumpstart << ": "
+                << e.what() << "\n";
+      return HPHP_EXIT_FAILURE;
+    }
     return 0;
   }
 

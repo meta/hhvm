@@ -2296,6 +2296,34 @@ void dumpJitProfileLivenessCSV(ProfData* pd) {
   });
 }
 
+ProfDataUnits readProfDataUnits(const std::string& filename) {
+  ProfDataDeserializer ser{filename};
+  ProfDataUnits result;
+  auto& metadata = result.metadata;
+  auto const readBytes = [&] (void* data, size_t size) {
+    read_raw(ser, data, size);
+    return true;
+  };
+  if (!readProfileMetadata(metadata, readBytes, kMaxCppStringLen) ||
+      metadata.magic != kMagic) {
+    throw std::runtime_error("Not a profile-data dump");
+  }
+  if (metadata.repoSchema != repoSchemaId()) {
+    throw std::runtime_error(
+      fmt::format("Mismatched repo-schema (expected schema_id '{}', got '{}')",
+                  repoSchemaId(), metadata.repoSchema));
+  }
+  read_rds_ordering(ser);
+  result.profiledUnitCount = read_raw<uint32_t>(ser);
+  read_container(ser, [&] { result.units.push_back(read_cpp_string(ser)); });
+  if (result.profiledUnitCount > result.units.size()) {
+    throw std::runtime_error(
+      fmt::format("Profiled unit count {} exceeds unit count {}",
+                  result.profiledUnitCount, result.units.size()));
+  }
+  return result;
+}
+
 std::string deserializeProfData(const std::string& filename,
                                 int numWorkers,
                                 bool rds) {

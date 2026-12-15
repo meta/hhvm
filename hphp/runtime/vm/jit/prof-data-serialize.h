@@ -19,6 +19,7 @@
 #include "hphp/runtime/base/repo-auth-type.h"
 
 #include "hphp/runtime/vm/jit/containers.h"
+#include "hphp/runtime/vm/jit/prof-data-metadata.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/class-meth-data-ref.h"
 #include "hphp/runtime/vm/prologue-id.h"
@@ -314,6 +315,20 @@ std::string deserializeProfData(const std::string& filename,
 bool tryDeserializePartialProfData(const std::string& filename,
                                    int numWorkers,
                                    bool loadRDS);
+
+struct ProfDataUnits {
+  ProfileMetadata metadata;
+  // The first profiledUnitCount units contain profiled code; the rest were
+  // only loaded.
+  uint32_t profiledUnitCount{0};
+  std::vector<std::string> units;
+};
+
+// Read the header and preload unit list of a JIT profile written by this
+// build, without starting the VM. Reads only up to the end of the unit list,
+// so a prefix of the file is enough. Throws on a malformed profile or one from
+// a different repo schema.
+ProfDataUnits readProfDataUnits(const std::string& filename);
 
 std::string deserializeSBProfData(const std::string& root,
                                   const std::string& filename,
