@@ -5,6 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <folly/ConstexprMath.h>
+#include <algorithm>
+#include <limits>
+#include <utility>
 #include "watchman/CommandRegistry.h"
 #include "watchman/Errors.h"
 #include "watchman/query/FileResult.h"
@@ -144,17 +148,45 @@ static_assert(
     return json_integer(stat->member);         \
   }
 
-#define MAKE_TIME_INT_FIELD(name, member, scale)                  \
-  static std::optional<json_ref> make_##name(                     \
-      FileResult* file, const QueryContext*) {                    \
-    auto spec = file->member();                                   \
-    if (!spec.has_value()) {                                      \
-      /* need to load data */                                     \
-      return std::nullopt;                                        \
-    }                                                             \
-    return json_integer(                                          \
-        ((int64_t)spec->tv_sec * scale) +                         \
-        ((int64_t)spec->tv_nsec * scale / WATCHMAN_NSEC_IN_SEC)); \
+template <int64_t Scale>
+int64_t scaleTimestamp(const timespec& timestamp) {
+  static_assert(Scale > 0 && WATCHMAN_NSEC_IN_SEC % Scale == 0);
+  constexpr auto max = std::numeric_limits<int64_t>::max();
+  constexpr auto min = std::numeric_limits<int64_t>::min();
+
+  // Divide first to get the same truncation without multiplying nanoseconds.
+  const auto fraction =
+      static_cast<int64_t>(timestamp.tv_nsec) / (WATCHMAN_NSEC_IN_SEC / Scale);
+  auto remainder = fraction % Scale;
+  auto seconds = folly::constexpr_add_overflow_clamped(
+      static_cast<int64_t>(timestamp.tv_sec), fraction / Scale);
+
+  // Make both parts agree in sign, so bounding their sum also bounds the
+  // intermediate product. The original parts can cancel near either limit.
+  if (seconds > 0 && remainder < 0) {
+    --seconds;
+    remainder += Scale;
+  } else if (seconds < 0 && remainder > 0) {
+    ++seconds;
+    remainder -= Scale;
+  }
+
+  const auto [whole, tail] = std::clamp(
+      std::pair{seconds, remainder},
+      std::pair{min / Scale, min % Scale},
+      std::pair{max / Scale, max % Scale});
+  return whole * Scale + tail;
+}
+
+#define MAKE_TIME_INT_FIELD(name, member, scale)       \
+  static std::optional<json_ref> make_##name(          \
+      FileResult* file, const QueryContext*) {         \
+    auto spec = file->member();                        \
+    if (!spec.has_value()) {                           \
+      /* need to load data */                          \
+      return std::nullopt;                             \
+    }                                                  \
+    return json_integer(scaleTimestamp<scale>(*spec)); \
   }
 
 #define MAKE_TIME_DOUBLE_FIELD(name, member)               \

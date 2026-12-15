@@ -8,6 +8,7 @@
 #include "watchman/InMemoryView.h"
 #include <folly/executors/ManualExecutor.h>
 #include <folly/portability/GTest.h>
+#include <limits>
 #include <map>
 #include <set>
 #include <string>
@@ -60,6 +61,56 @@ class InMemoryViewTest : public testing::TestWithParam<bool /* pwalk */> {
   std::map<std::string, std::string> changesAfterReplacing(
       const std::vector<std::pair<const char*, PendingFlags>>& reported);
 };
+
+TEST(InMemoryViewFieldTest, integerTimestampsPreserveSubsecondTruncation) {
+  auto node = watchman_file::make("file.txt", nullptr);
+  node->stat.mtime = {-2, 345'678'901};
+  InMemoryViewCaches caches{FAKEFS_ROOT "root", 1, 1, std::chrono::seconds{1}};
+  InMemoryFileResult file{node.get(), caches};
+
+  QueryFieldList fields;
+  fields.add("mtime");
+  fields.add("mtime_ms");
+  fields.add("mtime_us");
+  fields.add("mtime_ns");
+
+  std::vector<int64_t> actual;
+  for (const auto* field : fields) {
+    actual.push_back(field->make(&file, nullptr).value().asInt());
+  }
+  EXPECT_EQ(
+      (std::vector<int64_t>{-2, -1'655, -1'654'322, -1'654'321'099}), actual);
+}
+
+TEST(
+    InMemoryViewFieldTest,
+    nanosecondTimestampsSaturateOnlyOutsideIntegerLimits) {
+  constexpr auto max = std::numeric_limits<int64_t>::max();
+  constexpr auto min = std::numeric_limits<int64_t>::min();
+  const struct {
+    timespec timestamp;
+    int64_t expected;
+  } cases[] = {
+      {{9'223'372'036, 854'775'806}, max - 1},
+      {{9'223'372'036, 854'775'808}, max},
+      {{9'223'372'037, 0}, max},
+      {{9'223'372'037, -145'224'194}, max - 1},
+      {{-9'223'372'037, 145'224'193}, min + 1},
+      {{-9'223'372'037, 145'224'191}, min},
+  };
+
+  auto node = watchman_file::make("file.txt", nullptr);
+  InMemoryViewCaches caches{FAKEFS_ROOT "root", 1, 1, std::chrono::seconds{1}};
+  InMemoryFileResult file{node.get(), caches};
+  QueryFieldList fields;
+  fields.add("mtime_ns");
+  for (const auto& [timestamp, expected] : cases) {
+    SCOPED_TRACE(
+        testing::Message() << timestamp.tv_sec << ":" << timestamp.tv_nsec);
+    node->stat.mtime = timestamp;
+    EXPECT_EQ(expected, fields.front()->make(&file, nullptr).value().asInt());
+  }
+}
 
 TEST_P(InMemoryViewTest, can_construct) {
   fs.defineContents({
