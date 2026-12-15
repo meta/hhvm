@@ -44,6 +44,7 @@
 #include "hphp/runtime/vm/jit/cprof-reader.h"
 #include "hphp/runtime/vm/jit/cprof-serde.h"
 #include "hphp/runtime/vm/treadmill.h"
+#include "hphp/runtime/vm/type-profile.h"
 #include "hphp/util/blob-encoder.h"
 #include "hphp/util/build-info.h"
 #include "hphp/util/configs/jit.h"
@@ -885,6 +886,48 @@ TEST(ContProfCheckpoint, ActivatesOnlyWhileWriterIsRunning) {
 
   stopContProfCheckpointWriter();
   EXPECT_EQ(expectedCounters, writerCounters());
+}
+
+TEST(ContProfCheckpoint, WriterDoesNotAdvanceRequestCounters) {
+  folly::test::TemporaryDirectory temp{"cont-prof-checkpoint-requests"};
+  auto const oldServerMode = std::exchange(Cfg::Server::Mode, true);
+  auto const oldCapture = std::exchange(Cfg::Jit::ContProfCaptureEnabled, true);
+  auto const oldInterval = std::exchange(
+    Cfg::Jit::ContProfCheckpointIntervalSeconds, uint32_t{3600}
+  );
+  auto const oldDirectory = std::exchange(
+    Cfg::Jit::ContProfCheckpointDirectory, temp.path().native()
+  );
+  SCOPE_EXIT {
+    stopContProfCheckpointWriter();
+    Cfg::Server::Mode = oldServerMode;
+    Cfg::Jit::ContProfCaptureEnabled = oldCapture;
+    Cfg::Jit::ContProfCheckpointIntervalSeconds = oldInterval;
+    Cfg::Jit::ContProfCheckpointDirectory = oldDirectory;
+  };
+
+  auto const record = makeRecord("writer_request_accounting", 74, 7);
+  ASSERT_TRUE(retainContProfProfileRecord(record));
+  auto const requests = requestCount();
+  auto const vmRequests = ServiceData::exportCounterByKey(
+    "vm.requests.sum"
+  ).value_or(0);
+
+  startContProfCheckpointWriter();
+  ASSERT_TRUE(contProfActive());
+  stopContProfCheckpointWriter();
+
+  auto const checkpoint = readContProfCheckpointFile(
+    (temp.path() / kContProfCheckpointFilename).native()
+  );
+  ASSERT_TRUE(checkpoint);
+  EXPECT_NE(checkpoint->records.end(), std::find(
+    checkpoint->records.begin(), checkpoint->records.end(), record
+  ));
+  EXPECT_EQ(requests, requestCount());
+  EXPECT_EQ(vmRequests, ServiceData::exportCounterByKey(
+    "vm.requests.sum"
+  ).value_or(0));
 }
 
 TEST(ContProfCheckpoint, WriterPreservesAPCKeysAcrossFailedSnapshots) {

@@ -50,6 +50,7 @@
 #include "hphp/runtime/vm/repo-file.h"
 #include "hphp/runtime/vm/repo-global-data.h"
 #include "hphp/runtime/vm/treadmill.h"
+#include "hphp/runtime/vm/type-profile.h"
 #include "hphp/util/build-info.h"
 #include "hphp/util/configs/jit.h"
 #include "hphp/util/configs/repo.h"
@@ -858,6 +859,7 @@ private:
     try {
       hphp_thread_init();
       SCOPE_EXIT { hphp_thread_exit(); };
+      ProfileNonVMThread nonVM;
 
       folly::setThreadName("cont-prof");
 
