@@ -6,19 +6,17 @@
 use bitflags::bitflags;
 use serde::Serialize;
 
-use crate::BodyImpl;
+use crate::Body;
 use crate::MethodName;
 use crate::Visibility;
-
-pub type Method = MethodImpl<crate::BcRepr>;
 
 /// A Hack method contained within a Class.
 #[derive(Debug, Clone, Serialize)]
 #[repr(C)]
-pub struct MethodImpl<R> {
+pub struct Method {
     pub visibility: Visibility,
     pub name: MethodName,
-    pub body: BodyImpl<R>,
+    pub body: Body,
     pub flags: MethodFlags,
 }
 
@@ -33,7 +31,7 @@ bitflags! {
     }
 }
 
-impl<R> MethodImpl<R> {
+impl Method {
     pub fn is_closure_body(&self) -> bool {
         self.flags.contains(MethodFlags::IS_CLOSURE_BODY)
     }

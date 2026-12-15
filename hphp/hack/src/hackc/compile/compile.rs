@@ -7,10 +7,8 @@
 
 pub mod dump_expr_tree;
 
-use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
-use std::time::Instant;
 
 use aast_parser::AastParser;
 use aast_parser::Error as AastError;
@@ -80,14 +78,6 @@ pub struct EnvFlags {
     /// Disable namespace elaboration for toplevel definitions
     #[clap(long)]
     pub disable_toplevel_elaboration: bool,
-
-    /// Dump IR instead of HHAS
-    #[clap(long)]
-    pub dump_ir: bool,
-
-    /// Compile files using the IR pass
-    #[clap(long)]
-    pub enable_ir: bool,
 }
 
 impl NativeEnv {
@@ -116,12 +106,6 @@ pub struct Profile {
     /// Time in seconds spent in bytecode_printer.
     pub printing_t: Duration,
 
-    /// Time taken by bc_to_ir
-    pub bc_to_ir_t: Duration,
-
-    /// Time taken by ir_to_bc
-    pub ir_to_bc_t: Duration,
-
     /// Emitter arena allocation volume in bytes.
     pub codegen_bytes: u64,
 
@@ -142,9 +126,6 @@ impl Profile {
             printing_t: a.printing_t + b.printing_t,
             codegen_bytes: a.codegen_bytes + b.codegen_bytes,
 
-            bc_to_ir_t: a.bc_to_ir_t + b.bc_to_ir_t,
-            ir_to_bc_t: a.ir_to_bc_t + b.ir_to_bc_t,
-
             rewrite_peak: std::cmp::max(a.rewrite_peak, b.rewrite_peak),
             emitter_peak: std::cmp::max(a.emitter_peak, b.emitter_peak),
 
@@ -153,11 +134,7 @@ impl Profile {
     }
 
     pub fn total_t(&self) -> Duration {
-        self.parser_profile.total_t
-            + self.codegen_t
-            + self.bc_to_ir_t
-            + self.ir_to_bc_t
-            + self.printing_t
+        self.parser_profile.total_t + self.codegen_t + self.printing_t
     }
 }
 
@@ -170,30 +147,8 @@ pub fn from_text(
     native_env: &NativeEnv,
     profile: &mut Profile,
 ) -> Result<()> {
-    let mut emitter = create_emitter(native_env);
-    let mut unit = emit_unit_from_text(
-        &mut emitter,
-        &native_env.flags,
-        source_text,
-        profile,
-        &elab::CodegenOpts {
-            emit_checked_unsafe_cast: native_env.hhbc_flags.emit_checked_unsafe_cast,
-            ..Default::default()
-        },
-    )?;
-
-    if native_env.flags.enable_ir {
-        let bc_to_ir_t = Instant::now();
-        let ir = bc_to_ir::bc_to_ir(unit);
-        profile.bc_to_ir_t = bc_to_ir_t.elapsed();
-
-        let ir_to_bc_t = Instant::now();
-        unit = ir_to_bc::ir_to_bc(ir);
-        profile.ir_to_bc_t = ir_to_bc_t.elapsed();
-    }
-
-    unit_to_string(native_env, writer, &unit, profile)?;
-    Ok(())
+    let unit = unit_from_text(source_text, native_env, profile)?;
+    unit_to_string(native_env, writer, &unit, profile)
 }
 
 fn rewrite_and_emit<'p, 'd>(
@@ -228,21 +183,16 @@ pub fn unit_from_text(
     native_env: &NativeEnv,
     profile: &mut Profile,
 ) -> Result<Unit> {
-    let opts = &elab::CodegenOpts {
-        emit_checked_unsafe_cast: native_env.hhbc_flags.emit_checked_unsafe_cast,
-        ..Default::default()
-    };
-    unit_from_text_with_opts(source_text, native_env, profile, opts)
-}
-
-pub fn unit_from_text_with_opts(
-    source_text: SourceText<'_>,
-    native_env: &NativeEnv,
-    profile: &mut Profile,
-    opts: &elab::CodegenOpts,
-) -> Result<Unit> {
     let mut emitter = create_emitter(native_env);
-    emit_unit_from_text(&mut emitter, &native_env.flags, source_text, profile, opts)
+    emit_unit_from_text(
+        &mut emitter,
+        &native_env.flags,
+        source_text,
+        profile,
+        &elab::CodegenOpts {
+            emit_checked_unsafe_cast: native_env.hhbc_flags.emit_checked_unsafe_cast,
+        },
+    )
 }
 
 pub fn unit_to_string(
@@ -251,27 +201,11 @@ pub fn unit_to_string(
     unit: &Unit,
     profile: &mut Profile,
 ) -> Result<()> {
-    if native_env.flags.dump_ir {
-        let ir = bc_to_ir::bc_to_ir(unit.clone());
-        struct FmtFromIo<'a>(&'a mut dyn std::io::Write);
-        impl fmt::Write for FmtFromIo<'_> {
-            fn write_str(&mut self, s: &str) -> fmt::Result {
-                self.0.write_all(s.as_bytes()).map_err(|_| fmt::Error)
-            }
-        }
-        let print_result;
-        (print_result, profile.printing_t) = profile_rust::time(|| {
-            let verbose = false;
-            ir::print_unit(&mut FmtFromIo(writer), &ir, verbose)
-        });
-        print_result?;
-    } else {
-        let print_result;
-        (print_result, profile.printing_t) = profile_rust::time(|| {
-            bytecode_printer::print_unit(&Context::new(Some(&native_env.filepath)), writer, unit)
-        });
-        print_result?;
-    }
+    let print_result;
+    (print_result, profile.printing_t) = profile_rust::time(|| {
+        bytecode_printer::print_unit(&Context::new(Some(&native_env.filepath)), writer, unit)
+    });
+    print_result?;
     Ok(())
 }
 

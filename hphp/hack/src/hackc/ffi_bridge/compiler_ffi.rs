@@ -56,7 +56,6 @@ mod ffi {
         is_systemlib: bool,
         for_debugger_eval: bool,
         disable_toplevel_elaboration: bool,
-        enable_ir: bool,
     }
 
     struct DeclParserConfig {
@@ -560,8 +559,6 @@ impl ffi::NativeEnv {
                 is_systemlib: self.flags.is_systemlib,
                 for_debugger_eval: self.flags.for_debugger_eval,
                 disable_toplevel_elaboration: self.flags.disable_toplevel_elaboration,
-                enable_ir: self.flags.enable_ir,
-                ..Default::default()
             },
         })
     }

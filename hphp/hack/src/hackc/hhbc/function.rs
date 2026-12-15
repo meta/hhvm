@@ -6,18 +6,16 @@
 use bitflags::bitflags;
 use serde::Serialize;
 
-use crate::BodyImpl;
+use crate::Body;
 use crate::FunctionName;
 use crate::ParamEntry;
-
-pub type Function = FunctionImpl<crate::BcRepr>;
 
 /// A top-level Hack function.
 #[derive(Debug, Clone, Serialize)]
 #[repr(C)]
-pub struct FunctionImpl<R> {
+pub struct Function {
     pub name: FunctionName,
-    pub body: BodyImpl<R>,
+    pub body: Body,
     pub flags: FunctionFlags,
 }
 

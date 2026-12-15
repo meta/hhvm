@@ -72,16 +72,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
-name = "analysis"
-version = "0.0.0"
-dependencies = [
- "ir_core",
- "itertools 0.16.0",
- "newtype",
- "print",
-]
-
-[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -236,12 +226,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
-name = "ascii"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d92bec98840b8f03a5ff5413de5293bfcd8bf96467cf5452609f939ec6f5de16"
-
-[[package]]
 name = "assemble"
 version = "0.0.0"
 dependencies = [
@@ -258,19 +242,6 @@ dependencies = [
  "parse_macro",
  "stack_depth",
  "strum",
-]
-
-[[package]]
-name = "assemble_ir"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "hash",
- "ir_core",
- "itertools 0.16.0",
- "log",
- "naming_special_names_rust",
- "parse_macro_ir",
 ]
 
 [[package]]
@@ -299,32 +270,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "b2i_macros"
-version = "0.0.0"
-dependencies = [
- "hhbc-gen",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
-
-[[package]]
-name = "bc_to_ir"
-version = "0.0.0"
-dependencies = [
- "b2i_macros",
- "ffi",
- "hhbc",
- "ir",
- "log",
- "newtype",
-]
 
 [[package]]
 name = "bincode"
@@ -685,7 +634,6 @@ dependencies = [
  "hash",
  "hhbc",
  "hhvm_types_ffi",
- "ir",
  "naming_special_names_rust",
 ]
 
@@ -721,7 +669,6 @@ version = "0.0.0"
 dependencies = [
  "aast_parser",
  "anyhow",
- "bc_to_ir",
  "bstr",
  "bytecode_printer",
  "clap",
@@ -731,8 +678,6 @@ dependencies = [
  "error",
  "hash",
  "hhbc",
- "ir",
- "ir_to_bc",
  "options",
  "oxidized",
  "parser_core_types",
@@ -1815,7 +1760,6 @@ dependencies = [
  "aast_parser",
  "anyhow",
  "assemble",
- "bc_to_ir",
  "bumpalo",
  "byte-unit",
  "bytecode_printer",
@@ -1823,7 +1767,6 @@ dependencies = [
  "cmp",
  "compile",
  "direct_decl_parser",
- "elab",
  "env_logger",
  "facts",
  "ffi",
@@ -1832,8 +1775,6 @@ dependencies = [
  "hhbc",
  "hhvm_config",
  "hhvm_options",
- "ir",
- "ir_to_bc",
  "itertools 0.16.0",
  "jwalk",
  "log",
@@ -1850,10 +1791,8 @@ dependencies = [
  "rayon",
  "regex",
  "relative_path",
- "sem_diff",
  "serde_json",
  "strum",
- "textual",
  "thiserror",
 ]
 
@@ -2265,51 +2204,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ir"
-version = "0.0.0"
-dependencies = [
- "analysis",
- "assemble_ir",
- "ir_core",
- "passes",
- "print",
- "testutils",
- "verify",
-]
-
-[[package]]
-name = "ir_core"
-version = "0.0.0"
-dependencies = [
- "ffi",
- "hash",
- "hhbc",
- "hhvm_types_ffi",
- "indexmap",
- "intern",
- "macros",
- "maplit",
- "naming_special_names_rust",
- "newtype",
- "static_assertions",
- "strum",
-]
-
-[[package]]
-name = "ir_to_bc"
-version = "0.0.0"
-dependencies = [
- "hash",
- "hhbc",
- "instruction_sequence",
- "ir",
- "itertools 0.16.0",
- "log",
- "smallvec",
- "stack_depth",
-]
-
-[[package]]
 name = "is-terminal"
 version = "0.4.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2648,15 +2542,6 @@ name = "macro_test_util"
 version = "0.0.0"
 dependencies = [
  "proc-macro2",
-]
-
-[[package]]
-name = "macros"
-version = "0.0.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -3224,16 +3109,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "parse_macro_ir"
-version = "0.0.0"
-dependencies = [
- "macro_test_util",
- "proc-macro-error2",
- "proc-macro2",
- "quote",
-]
-
-[[package]]
 name = "parser"
 version = "0.0.0"
 dependencies = [
@@ -3272,22 +3147,6 @@ dependencies = [
  "positioned_full_trivia_parser",
  "relative_path",
  "serde_json",
-]
-
-[[package]]
-name = "passes"
-version = "0.0.0"
-dependencies = [
- "analysis",
- "hash",
- "ir_core",
- "itertools 0.16.0",
- "log",
- "newtype",
- "print",
- "rand 0.10.3",
- "testutils",
- "verify",
 ]
 
 [[package]]
@@ -3422,13 +3281,6 @@ checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
 dependencies = [
  "proc-macro2",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "print"
-version = "0.0.0"
-dependencies = [
- "ir_core",
 ]
 
 [[package]]
@@ -4052,20 +3904,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d68f2ec51b097e4c1a75b681a8bec621909b5e91f15bb7b840c4f2f7b01148b2"
 
 [[package]]
-name = "sem_diff"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "ffi",
- "hash",
- "hhbc",
- "hhbc-gen",
- "itertools 0.16.0",
- "log",
- "newtype",
-]
-
-[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4644,46 +4482,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "testutils"
-version = "0.0.0"
-dependencies = [
- "hash",
- "ir_core",
- "print",
-]
-
-[[package]]
-name = "textual"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "ascii",
- "bstr",
- "escaper",
- "hash",
- "hhbc",
- "hhbc_string_utils",
- "ir",
- "itertools 0.16.0",
- "log",
- "naming_special_names_rust",
- "newtype",
- "regex",
- "strum",
- "textual_macros",
-]
-
-[[package]]
-name = "textual_macros"
-version = "0.0.0"
-dependencies = [
- "itertools 0.16.0",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5033,16 +4831,6 @@ dependencies = [
  "anyhow",
  "rustversion",
  "time",
-]
-
-[[package]]
-name = "verify"
-version = "0.0.0"
-dependencies = [
- "analysis",
- "ir_core",
- "itertools 0.16.0",
- "print",
 ]
 
 [[package]]

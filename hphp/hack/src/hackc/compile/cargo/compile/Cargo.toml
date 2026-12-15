@@ -13,7 +13,6 @@ path = "../../compile.rs"
 [dependencies]
 aast_parser = { path = "../../../../parser/cargo/aast_parser" }
 anyhow = "1.0.105"
-bc_to_ir = { path = "../../../ir/conversions/bc_to_ir" }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 bytecode_printer = { path = "../../../bytecode_printer" }
 clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
@@ -23,8 +22,6 @@ env = { path = "../../../emitter/cargo/env" }
 error = { path = "../../../error/cargo/error" }
 hash = { path = "../../../../utils/hash" }
 hhbc = { path = "../../../hhbc/cargo/hhbc" }
-ir = { path = "../../../ir" }
-ir_to_bc = { path = "../../../ir/conversions/ir_to_bc" }
 options = { path = "../options" }
 oxidized = { path = "../../../../oxidized" }
 parser_core_types = { path = "../../../../parser/cargo/core_types" }

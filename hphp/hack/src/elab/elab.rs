@@ -49,7 +49,6 @@ use vec1::Vec1;
 /// Provided for use in hackc as a simple collection of knobs outside of namespace env.
 #[derive(Clone, Debug, Default)]
 pub struct CodegenOpts {
-    pub textual_remove_memoize: bool,
     pub emit_checked_unsafe_cast: bool,
 }
 
@@ -254,19 +253,14 @@ fn elaborate_package_expr<T: Transform>(env: &Env, node: &mut T) {
 }
 
 fn elaborate_for_codegen<T: Transform>(env: &Env, node: &mut T, opts: &CodegenOpts) {
-    let mut passes: Vec<Box<dyn Pass>> = Vec::new();
-
-    if opts.textual_remove_memoize {
-        passes.push(Box::<passes::remove_memo_attr::RemoveMemoAttr>::default());
-    }
-    // Insert assertion that the package being require-package accessed is loaded
-    passes.push(Box::<passes::elab_require_package::ElabRequirePackagePass>::default());
-
-    passes.push(Box::new(passes::drop_unsafe_cast::DropUnsafeCast {
-        emit_checked_unsafe_cast: opts.emit_checked_unsafe_cast,
-    }));
-
-    let mut passes = pass::Passes { passes };
+    let mut passes = pass::Passes {
+        passes: vec![
+            Box::<passes::elab_require_package::ElabRequirePackagePass>::default(),
+            Box::new(passes::drop_unsafe_cast::DropUnsafeCast {
+                emit_checked_unsafe_cast: opts.emit_checked_unsafe_cast,
+            }),
+        ],
+    };
     node.transform(env, &mut passes);
     env.assert_no_errors();
 }

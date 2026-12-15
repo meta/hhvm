@@ -41,8 +41,6 @@ enum VerifyError {
     CompileError(String),
     #[error("i/o error: {0}")]
     IoError(String),
-    #[error("ir units mismatch: {0}")]
-    IrUnitMismatchError(String),
     #[error("multifile error: {0}")]
     MultifileError(String),
     #[error("panic {0}")]
@@ -57,8 +55,6 @@ enum VerifyError {
     RuntimeError(String, SrcLoc),
     #[error("units mismatch: {0}")]
     UnitMismatchError(cmp::CmpError),
-    #[error("semantic units mismatch: {0}")]
-    SemanticUnitMismatchError(String),
 }
 
 impl VerifyError {
@@ -68,13 +64,11 @@ impl VerifyError {
             VerifyError::AssembleError(_)
             | VerifyError::CompileError(_)
             | VerifyError::IoError(_)
-            | VerifyError::IrUnitMismatchError(_)
             | VerifyError::MultifileError(_)
             | VerifyError::Panic(_)
             | VerifyError::PrintError(_)
             | VerifyError::ReadError(_)
-            | VerifyError::UnitMismatchError(_)
-            | VerifyError::SemanticUnitMismatchError(_) => None,
+            | VerifyError::UnitMismatchError(_) => None,
         }
     }
 }
@@ -134,7 +128,6 @@ impl AssembleOpts {
             content,
             &self.common.single_file_opts,
             &mut compile_profile,
-            false,
         )?;
 
         let mut output: Vec<u8> = Vec::new();
@@ -187,7 +180,6 @@ impl CompileOpts {
             content,
             &self.common.single_file_opts,
             &mut compile_profile,
-            false,
         )?;
 
         profile.fold_with(ProfileAcc {
@@ -216,124 +208,6 @@ impl CompileOpts {
     }
 }
 
-#[derive(Args, Debug)]
-struct IrOpts {
-    #[command(flatten)]
-    common: CommonOpts,
-}
-
-impl IrOpts {
-    fn verify_file(&self, path: &Path, content: Vec<u8>, profile: &mut ProfileAcc) -> Result<()> {
-        let mut compile_profile = compile::Profile::default();
-        let (_env, pre_unit) = compile_php_file(
-            path,
-            content,
-            &self.common.single_file_opts,
-            &mut compile_profile,
-            true,
-        )?;
-
-        // We only want to measure how long bc_to_ir() takes, not counting the time
-        // it takes to clone pre_unit. Clone first before we start the stopwatch.
-        let pre_unit2 = pre_unit.clone();
-        let (ir, bc_to_ir_t) = Timing::time(path, || bc_to_ir::bc_to_ir(pre_unit2));
-
-        self.verify_print_roundtrip(&ir)?;
-
-        let (post_unit, ir_to_bc_t) = Timing::time(path, || ir_to_bc::ir_to_bc(ir));
-
-        let (result, verify_t) =
-            Timing::time(path, || sem_diff::sem_diff_unit(&pre_unit, &post_unit));
-
-        let total_t = compile_profile.codegen_t
-            + compile_profile.parser_profile.total_t
-            + bc_to_ir_t.total()
-            + ir_to_bc_t.total()
-            + verify_t.total();
-
-        profile.fold_with(ProfileAcc {
-            total_t: Timing::from_duration(total_t, path),
-            codegen_t: Timing::from_duration(compile_profile.codegen_t, path),
-            parsing_t: Timing::from_duration(compile_profile.parser_profile.parsing_t, path),
-            lowering_t: Timing::from_duration(compile_profile.parser_profile.lowering_t, path),
-            bc_to_ir_t,
-            ir_to_bc_t,
-            verify_t,
-            ..Default::default()
-        });
-
-        result.map_err(|err| VerifyError::SemanticUnitMismatchError(err.root_cause().to_string()))
-    }
-
-    fn verify_print_roundtrip(&self, ir: &ir::Unit) -> Result<()> {
-        let mut as_string = String::new();
-        ir::print::print_unit(&mut as_string, ir, false)
-            .map_err(|err| VerifyError::PrintError(err.to_string()))?;
-        let ir2 = ir::assemble::unit_from_string(&as_string).map_err(|err| {
-            let mut err = err.root_cause().to_string();
-            let err = if let Some(idx) = err.find(':') {
-                err.split_off(idx)
-            } else {
-                err
-            };
-            VerifyError::AssembleError(err)
-        })?;
-        cmp::cmp_ir::cmp_ir(ir, &ir2)
-            .map_err(|err| VerifyError::IrUnitMismatchError(err.to_string()))
-    }
-}
-
-#[derive(Args, Debug)]
-struct InferOpts {
-    #[clap(flatten)]
-    common: CommonOpts,
-
-    /// Attempt to keep going instead of panicking on unimplemented code.
-    #[clap(long)]
-    keep_going: bool,
-}
-
-impl InferOpts {
-    fn setup(&self) {
-        textual::KEEP_GOING.store(self.keep_going, std::sync::atomic::Ordering::Release);
-    }
-
-    fn verify_file(&self, path: &Path, content: Vec<u8>, profile: &mut ProfileAcc) -> Result<()> {
-        // For Infer verify we just make sure that the file can compile without
-        // errors.
-        let mut compile_profile = compile::Profile::default();
-        let (_env, unit) = compile_php_file(
-            path,
-            content,
-            &self.common.single_file_opts,
-            &mut compile_profile,
-            true,
-        )?;
-        let (ir, bc_to_ir_t) = Timing::time(path, || bc_to_ir::bc_to_ir(unit));
-
-        let (result, textual_t) = Timing::time(path, || {
-            let mut out = Vec::new();
-            textual::textual_writer(&mut out, path, ir, false, false, false)
-        });
-
-        let total_t = compile_profile.codegen_t
-            + compile_profile.parser_profile.total_t
-            + bc_to_ir_t.total()
-            + textual_t.total();
-
-        profile.fold_with(ProfileAcc {
-            total_t: Timing::from_duration(total_t, path),
-            codegen_t: Timing::from_duration(compile_profile.codegen_t, path),
-            parsing_t: Timing::from_duration(compile_profile.parser_profile.parsing_t, path),
-            lowering_t: Timing::from_duration(compile_profile.parser_profile.lowering_t, path),
-            bc_to_ir_t,
-            ..Default::default()
-        });
-
-        result.map_err(|err| VerifyError::CompileError(format!("{err:?}")))
-    }
-}
-
 #[derive(Parser, Debug)]
 enum Mode {
     /// Assemble the input HHAS files to verify that they can be assembled
@@ -344,40 +218,20 @@ enum Mode {
     /// successfully.  This is similar to the 'compile' major mode but doesn't
     /// produce any output files.
     Compile(CompileOpts),
-    /// Compile the input Hack files and convert to Infer to verify that they
-    /// can compile successfully. This is similar to the 'compile-infer' major
-    /// mode but doesn't produce any output files.
-    Infer(InferOpts),
-    /// Compile the input Hack files into HHAS, convert them to IR, convert the
-    /// resulting IR back to HHAS and then verify that the resulting HHAS
-    /// matches the original HHAS to ensure that the HHAS -> IR -> HHAS pipeline
-    /// is working properly.
-    Ir(IrOpts),
 }
 
 impl Mode {
     fn common(&self) -> &CommonOpts {
         match self {
             Mode::Assemble(AssembleOpts { common, .. })
-            | Mode::Compile(CompileOpts { common, .. })
-            | Mode::Infer(InferOpts { common, .. })
-            | Mode::Ir(IrOpts { common, .. }) => common,
+            | Mode::Compile(CompileOpts { common, .. }) => common,
         }
     }
 
     fn common_mut(&mut self) -> &mut CommonOpts {
         match self {
             Mode::Assemble(AssembleOpts { common, .. })
-            | Mode::Compile(CompileOpts { common, .. })
-            | Mode::Infer(InferOpts { common, .. })
-            | Mode::Ir(IrOpts { common, .. }) => common,
-        }
-    }
-
-    fn setup(&self) {
-        match self {
-            Mode::Assemble(_) | Mode::Compile(_) | Mode::Ir(_) => {}
-            Mode::Infer(opts) => opts.setup(),
+            | Mode::Compile(CompileOpts { common, .. }) => common,
         }
     }
 
@@ -385,8 +239,6 @@ impl Mode {
         match self {
             Mode::Assemble(opts) => opts.verify_file(path, content, profile),
             Mode::Compile(opts) => opts.verify_file(path, content, profile),
-            Mode::Infer(opts) => opts.verify_file(path, content, profile),
-            Mode::Ir(opts) => opts.verify_file(path, content, profile),
         }
     }
 }
@@ -397,22 +249,16 @@ pub struct Opts {
     mode: Mode,
 }
 
-fn compile_php_file<'a>(
-    path: &'a Path,
+fn compile_php_file(
+    path: &Path,
     content: Vec<u8>,
-    single_file_opts: &'a SingleFileOpts,
+    single_file_opts: &SingleFileOpts,
     profile: &mut compile::Profile,
-    for_ir: bool,
 ) -> Result<(compile::NativeEnv, hhbc::Unit)> {
     let filepath = RelativePath::make(Prefix::Dummy, path.to_path_buf());
     let source_text = SourceText::make(Arc::new(filepath.clone()), &content);
-    let mut env = crate::compile::native_env(filepath, single_file_opts)
+    let env = crate::compile::native_env(filepath, single_file_opts)
         .map_err(|err| VerifyError::CompileError(err.to_string()))?;
-    if for_ir {
-        // This optimization should have no affect on program behavior.
-        env.hhbc_flags.optimize_local_iterators = false;
-    }
-
     let unit = compile::unit_from_text(source_text, &env, profile)
         .map_err(|err| VerifyError::CompileError(err.to_string()))?;
     Ok((env, unit))
@@ -466,9 +312,7 @@ struct ProfileAcc {
     passed: bool,
     error_histogram: HashMap<String, ErrorStat>,
     assemble_t: Timing,
-    bc_to_ir_t: Timing,
     codegen_t: Timing,
-    ir_to_bc_t: Timing,
     parsing_t: Timing,
     lowering_t: Timing,
     printing_t: Timing,
@@ -482,9 +326,7 @@ impl std::default::Default for ProfileAcc {
             passed: true,
             error_histogram: Default::default(),
             assemble_t: Default::default(),
-            bc_to_ir_t: Default::default(),
             codegen_t: Default::default(),
-            ir_to_bc_t: Default::default(),
             parsing_t: Default::default(),
             lowering_t: Default::default(),
             printing_t: Default::default(),
@@ -508,9 +350,7 @@ impl ProfileAcc {
             e.count += stat.count;
         }
         self.assemble_t.fold_with(other.assemble_t);
-        self.bc_to_ir_t.fold_with(other.bc_to_ir_t);
         self.codegen_t.fold_with(other.codegen_t);
-        self.ir_to_bc_t.fold_with(other.ir_to_bc_t);
         self.parsing_t.fold_with(other.parsing_t);
         self.lowering_t.fold_with(other.lowering_t);
         self.printing_t.fold_with(other.printing_t);
@@ -587,8 +427,6 @@ impl ProfileAcc {
         profile::report_stat(&mut w, "  ", "codegen time", &self.codegen_t)?;
         profile::report_stat(&mut w, "  ", "printing time", &self.printing_t)?;
         profile::report_stat(&mut w, "  ", "assemble time", &self.assemble_t)?;
-        profile::report_stat(&mut w, "  ", "bc_to_ir time", &self.bc_to_ir_t)?;
-        profile::report_stat(&mut w, "  ", "ir_to_bc time", &self.ir_to_bc_t)?;
         profile::report_stat(&mut w, "  ", "verify time", &self.verify_t)?;
 
         Ok(())
@@ -710,8 +548,6 @@ fn verify_files(files: &[PathBuf], mode: &Mode) -> anyhow::Result<()> {
 
 pub fn run(mut opts: Opts) -> anyhow::Result<()> {
     let num_threads = opts.mode.common().num_threads;
-
-    opts.mode.setup();
 
     let files = opts
         .mode

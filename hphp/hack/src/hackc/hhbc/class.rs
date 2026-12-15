@@ -12,7 +12,7 @@ use crate::Attribute;
 use crate::ClassName;
 use crate::Constant;
 use crate::CtxConstant;
-use crate::MethodImpl;
+use crate::Method;
 use crate::PropName;
 use crate::Property;
 use crate::Span;
@@ -36,12 +36,10 @@ pub struct Requirement {
     pub kind: TraitReqKind,
 }
 
-pub type Class = ClassImpl<crate::BcRepr>;
-
 /// This represents a Hack class, trait, interface, or enum
 #[derive(Debug, Clone, Serialize)]
 #[repr(C)]
-pub struct ClassImpl<R> {
+pub struct Class {
     /// Class attributes.
     pub attributes: Vector<Attribute>,
 
@@ -63,7 +61,7 @@ pub struct ClassImpl<R> {
     pub enum_includes: Vector<ClassName>,
 
     /// The methods defined in this class.
-    pub methods: Vector<MethodImpl<R>>,
+    pub methods: Vector<Method>,
 
     /// The properties defined in this class.
     pub properties: Vector<Property>,
@@ -84,7 +82,7 @@ pub struct ClassImpl<R> {
     pub flags: Attr,
 }
 
-impl<R> ClassImpl<R> {
+impl Class {
     pub fn is_closure(&self) -> bool {
         self.methods.as_ref().iter().any(|x| x.is_closure_body())
     }

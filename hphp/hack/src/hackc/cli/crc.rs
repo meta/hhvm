@@ -94,8 +94,6 @@ struct ProfileAcc {
     max_emitter: MaxValue<u64>,
     total_t: Timing,
     codegen_t: Timing,
-    bc_to_ir_t: Timing,
-    ir_to_bc_t: Timing,
     printing_t: Timing,
 }
 
@@ -112,8 +110,6 @@ impl ProfileAcc {
         self.max_emitter.fold_with(other.max_emitter);
         self.total_t.fold_with(other.total_t);
         self.codegen_t.fold_with(other.codegen_t);
-        self.bc_to_ir_t.fold_with(other.bc_to_ir_t);
-        self.ir_to_bc_t.fold_with(other.ir_to_bc_t);
         self.printing_t.fold_with(other.printing_t);
     }
 
@@ -125,16 +121,12 @@ impl ProfileAcc {
         let path = path.into();
         let total_t = Timing::from_duration(total_t, path.clone());
         let codegen_t = Timing::from_duration(profile.codegen_t, path.clone());
-        let bc_to_ir_t = Timing::from_duration(profile.bc_to_ir_t, path.clone());
-        let ir_to_bc_t = Timing::from_duration(profile.ir_to_bc_t, path.clone());
         let printing_t = Timing::from_duration(profile.printing_t, path.clone());
         let parser_profile =
             crate::profile::ParserProfile::from_parser(profile.parser_profile, path.as_ref());
         ProfileAcc {
             total_t,
             codegen_t,
-            bc_to_ir_t,
-            ir_to_bc_t,
             printing_t,
             codegen_bytes: profile.codegen_bytes,
             max_rewrite: MaxValue::new(profile.rewrite_peak, path.to_path_buf()),
@@ -168,8 +160,6 @@ impl ProfileAcc {
         profile::report_stat(&mut w, "    ", "elaboration time", &p.elaboration_t)?;
         profile::report_stat(&mut w, "    ", "error check time", &p.error_t)?;
         profile::report_stat(&mut w, "  ", "codegen time", &self.codegen_t)?;
-        profile::report_stat(&mut w, "  ", "bc_to_ir time", &self.bc_to_ir_t)?;
-        profile::report_stat(&mut w, "  ", "ir_to_bc time", &self.ir_to_bc_t)?;
         profile::report_stat(&mut w, "  ", "printing time", &self.printing_t)?;
         p.parse_peak.report(&mut w, "parser stack peak")?;
         p.lower_peak.report(&mut w, "lowerer stack peak")?;

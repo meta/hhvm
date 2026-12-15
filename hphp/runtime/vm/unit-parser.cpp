@@ -187,7 +187,6 @@ CompilerResult hackc_compile(
       .is_systemlib = isSystemLib,
       .for_debugger_eval = forDebuggerEval,
       .disable_toplevel_elaboration = false,
-      .enable_ir = false,
     }
   };
   options.initAliasedNamespaces(native_env);

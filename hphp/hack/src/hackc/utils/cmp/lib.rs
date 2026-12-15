@@ -15,7 +15,6 @@ macro_rules! bail {
     };
 }
 
-pub mod cmp_ir;
 pub mod cmp_unit;
 mod context;
 mod util;

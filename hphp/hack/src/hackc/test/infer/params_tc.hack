@@ -1,4 +1,0 @@
-// Typecheck Helpers
-
-class External {}
-

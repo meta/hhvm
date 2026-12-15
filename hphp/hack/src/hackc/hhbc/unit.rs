@@ -8,23 +8,21 @@ use ffi::Vector;
 use serde::Serialize;
 
 use crate::Attribute;
+use crate::Class;
 use crate::ClassAlias;
-use crate::ClassImpl;
 use crate::Constant;
 use crate::FatalOp;
-use crate::FunctionImpl;
+use crate::Function;
 use crate::Module;
 use crate::ModuleName;
 use crate::SrcLoc;
 use crate::SymbolRefs;
 use crate::Typedef;
 
-pub type Unit = UnitImpl<crate::BcRepr>;
-
 /// Unit represents a single compiled file.
 #[derive(Debug, Default, Clone, Serialize)]
 #[repr(C)]
-pub struct UnitImpl<R> {
+pub struct Unit {
     /// The list of top-level functions defined in this Unit. This include both
     /// user-defined functions and "special" compiler-defined functions (like
     /// static initializers).
@@ -32,7 +30,7 @@ pub struct UnitImpl<R> {
     /// ```
     /// function my_fn(int $a, int $b) { ... }
     /// ```
-    pub functions: Vector<FunctionImpl<R>>,
+    pub functions: Vector<Function>,
 
     /// The list of classes defined in this Unit. This also includes enums which
     /// are transformed into classes internally.
@@ -40,7 +38,7 @@ pub struct UnitImpl<R> {
     /// ```
     /// class MyClass { ... }
     /// ```
-    pub classes: Vector<ClassImpl<R>>,
+    pub classes: Vector<Class>,
 
     /// The list of class aliases defined in this Unit.
     ///
@@ -70,8 +68,6 @@ pub struct UnitImpl<R> {
     pub module_use: Maybe<ModuleName>,
 
     /// The list of all external symbols referenced by this Unit.
-    // NB: We really should be able to generate this from the IR itself instead
-    // of relying on a separate table.
     pub symbol_refs: SymbolRefs,
 
     /// The list of top-level constants.

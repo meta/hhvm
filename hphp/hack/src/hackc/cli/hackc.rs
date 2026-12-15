@@ -3,13 +3,11 @@
 // LICENSE file in the "hack" directory of this source tree.
 
 mod asm;
-mod asm_ir;
 mod compile;
 mod crc;
 mod decls;
 mod expr_trees;
 mod facts;
-mod infer;
 mod parse;
 mod profile;
 mod util;
@@ -88,9 +86,6 @@ enum Command {
     /// Assemble HHAS file(s) into Unit. Prints those HCUs' HHAS representation.
     Assemble(asm::Opts),
 
-    /// Assemble IR assembly file(s) into Unit and print it.
-    AssembleIr(asm_ir::Opts),
-
     /// Compile one Hack source file or a list of files to HHAS
     Compile(compile::Opts),
 
@@ -107,9 +102,6 @@ enum Command {
 
     /// Compute JSON facts for a set of Hack source files.
     Facts(facts::Opts),
-
-    /// Emit Infer SIL.
-    CompileInfer(infer::Opts),
 
     /// Render the source text parse tree for each given file.
     Parse(parse::Opts),
@@ -240,9 +232,7 @@ fn hackc_main(mut opts: Opts) -> Result<()> {
 
     match opts.command.take() {
         Some(Command::Assemble(opts)) => asm::run(opts),
-        Some(Command::AssembleIr(opts)) => asm_ir::run(opts),
         Some(Command::JsonDecls(decls_opts)) => decls::json_decls(opts, decls_opts),
-        Some(Command::CompileInfer(opts)) => infer::run(opts),
         Some(Command::Crc(opts)) => crc::run(opts),
         Some(Command::Parse(parse_opts)) => parse::run(parse_opts),
         Some(Command::ParseBench(bench_opts)) => parse::run_bench_command(bench_opts),
