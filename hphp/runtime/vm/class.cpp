@@ -3311,6 +3311,7 @@ void Class::setProperties() {
 
   static_assert(AttrPublic < AttrProtected && AttrProtected < AttrPrivate, "");
   auto const firstOwnPropSlot = curPropMap.size();
+  auto const firstOwnSPropSlot = curSPropMap.size();
 
   for (Slot slot = 0; slot < traitIdx; ++slot) {
     const PreClass::Prop* preProp = &m_preClass->properties()[slot];
@@ -3578,6 +3579,46 @@ void Class::setProperties() {
 
     assertx(serializationIdx == curPropMap.size());
     assertx(staticSerializationIdx == curSPropMap.size());
+  }
+
+  /*
+   * Statics that subclasses inherit go before the ones they don't, so that an
+   * inherited static has the same slot in every subclass. A trait has no
+   * subclasses, and classes import a trait's statics in its slot order.
+   */
+  if (!isTrait(this)) {
+    std::vector<Slot> order;
+    order.reserve(curSPropMap.size());
+    for (Slot slot = 0; slot < curSPropMap.size(); ++slot) order.push_back(slot);
+    auto const own = order.begin() + firstOwnSPropSlot;
+    auto const isInheritedSlot = [&] (Slot slot) {
+      return inherited(curSPropMap[slot]);
+    };
+    if (!std::is_partitioned(own, order.end(), isInheritedSlot)) {
+      std::stable_partition(own, order.end(), isInheritedSlot);
+      std::vector<Slot> newSlot(order.size());
+      for (Slot i = 0; i < order.size(); ++i) newSlot[order[i]] = i;
+      SPropMap::Builder reordered;
+      for (auto const slot : order) {
+        reordered.add(curSPropMap[slot].name, curSPropMap[slot]);
+      }
+      // Entry i's serializationIdx is the slot of the i'th static in
+      // serialization order, so it stays at i and is renumbered.
+      for (Slot i = 0; i < order.size(); ++i) {
+        reordered[i].serializationIdx =
+          newSlot[curSPropMap[i].serializationIdx];
+      }
+      curSPropMap = std::move(reordered);
+    }
+  }
+
+  if (debug && m_parent) {
+    auto const& parentSProps = m_parent->m_staticProperties;
+    for (Slot slot = 0; slot < parentSProps.size(); ++slot) {
+      if (!inherited(parentSProps[slot])) continue;
+      assertx(slot < firstOwnSPropSlot);
+      assertx(curSPropMap[slot].name == parentSProps[slot].name);
+    }
   }
 
   // LSB static properties that were inherited must be initialized separately.

@@ -1,0 +1,6 @@
+p1 p2 p3 p4 p5 tPriv tPub
+q1 q2 p2 p5 tPub
+p2 tPub
+p2 p4 p5 tPub p1 p3 tPriv
+1 2 3 4 5 6 7
+2 20 7

@@ -1929,6 +1929,9 @@ private:
    * 2. Key is sequence ID for serialization.  When accessed in this manner,
    *    only `serializationIdx` is valid, and all other fields are garbage.
    *    (This is also the only use case in which `serializationIdx` is valid.)
+   *
+   * Statics that subclasses inherit (non-private or LSB) come first, so each
+   * has the same slot in every subclass.
    */
   SPropMap m_staticProperties;
 

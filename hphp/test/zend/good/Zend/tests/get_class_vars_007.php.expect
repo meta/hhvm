@@ -9,13 +9,13 @@ dict(6) {
   NULL
   ["aa"]=>
   NULL
-  ["b"]=>
-  NULL
-  ["bb"]=>
-  NULL
   ["c"]=>
   NULL
   ["cc"]=>
+  NULL
+  ["b"]=>
+  NULL
+  ["bb"]=>
   NULL
 }
 NULL
