@@ -124,7 +124,8 @@ struct SymbolMap {
       hphp_vector_set<Symbol<SymKind::Type>> indexedFunctionAttributes,
       bool enableBlockingDbWait,
       bool useSymbolMapForGetFilesWithAttrAndAnyVal,
-      std::chrono::milliseconds blockingDbWaitTimeout);
+      std::chrono::milliseconds blockingDbWaitTimeout,
+      bool endReadTransactions);
   SymbolMap() = delete;
   SymbolMap(const SymbolMap&) = delete;
   SymbolMap(SymbolMap&&) noexcept = delete;
@@ -720,6 +721,15 @@ struct SymbolMap {
   Ret readOrUpdate(ReadFn readFn, GetFromDBFn getFromDBFn, WriteFn writeFn);
 
   /**
+   * Run `readFn` against this thread's DB connection. When
+   * `Autoload.DB.EndReadTransactions` is set, then end the connection's
+   * transaction: a transaction left open after a read pins the WAL and stops
+   * SQLite from checkpointing it.
+   */
+  template <typename ReadFn>
+  auto readFromDB(ReadFn readFn) const;
+
+  /**
    * Return a thread-local connection to the DB associated with this map.
    */
   std::shared_ptr<AutoloadDB> getDB() const;
@@ -748,6 +758,7 @@ struct SymbolMap {
   const bool m_enableBlockingDbWait;
   const std::chrono::milliseconds m_blockingDbWaitTimeout;
   const bool m_useSymbolMapForGetFilesWithAttrAndAnyVal;
+  const bool m_endReadTransactions;
 };
 
 } // namespace Facts

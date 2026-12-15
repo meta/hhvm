@@ -489,7 +489,8 @@ class TestingSymbolMap : public SymbolMap {
             indexedFunctionAttributes,
             enableBlockingDbWait,
             useSymbolMapForGetFilesWithAttrAndAnyVal,
-            blockingDbWaitTimeout) {
+            blockingDbWaitTimeout,
+            /* endReadTransactions = */ true) {
     if (useManualExecutor) {
       auto manual_executor = std::make_unique<folly::ManualExecutor>();
       m_token = folly::getKeepAliveToken(*manual_executor);
@@ -545,14 +546,18 @@ class SymbolMapTest : public ::testing::TestWithParam<bool> {
         useManualExecutor);
   }
 
+  fs::path dbPathFor(const std::string& root) const {
+    return m_tmpdir->path() /
+        folly::to<std::string>(
+               "autoload_", std::hash<std::string>{}(root), "_db.sql3");
+  }
+
   TestingSymbolMap make(
       std::string root,
       bool useManualExecutor = false,
       std::vector<std::string> indexedMethodAttributesVec = {},
       std::vector<std::string> indexedFunctionAttributesVec = {}) {
-    auto dbPath = m_tmpdir->path() /
-        folly::to<std::string>(
-                      "autoload_", std::hash<std::string>{}(root), "_db.sql3");
+    auto dbPath = dbPathFor(root);
     auto dbOpener = [dbPath]() -> std::shared_ptr<AutoloadDB> {
       return SQLiteAutoloadDB::get(
           SQLiteKey::readWriteCreate(
@@ -1032,6 +1037,35 @@ TEST_F(SymbolMapTest, DBFill) {
   EXPECT_THAT(
       m2.getDerivedTypes("BaseClass", DeriveKind::Extends),
       ElementsAre("SomeClass"));
+}
+
+TEST_F(SymbolMapTest, DBReadDoesNotBlockWALCheckpoint) {
+  auto m1 = make("/var/www");
+  auto m2 = make("/var/www");
+  fs::path path = {"some/path.php"};
+  update(
+      m1,
+      "",
+      "1:2:3",
+      {path},
+      {},
+      {FileFacts{.types = {{.name = "SomeClass", .kind = TypeKind::Class}}}});
+  m1.waitForDBUpdate();
+  update(m2, "1:2:3", "2:3:4", {}, {}, {});
+  m2.waitForDBUpdate();
+
+  // m2 has no facts in memory, so this lookup reads the DB.
+  EXPECT_EQ(m2.getTypeFile("SomeClass"), path.native());
+
+  auto db = SQLite::connect(
+      dbPathFor("/var/www").native(), SQLite::OpenMode::ReadWrite);
+  db.setBusyTimeout(0);
+  auto checkpoint = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)");
+  auto txn = db.begin();
+  auto result = txn.query(checkpoint);
+  result.step();
+  constexpr int kNotBusy = 0;
+  EXPECT_EQ(result.getInt(0), kNotBusy);
 }
 
 TEST_F(SymbolMapTest, ChangeSymbolCase) {

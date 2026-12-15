@@ -127,6 +127,22 @@ getPathSymMap(typename SymbolMap::Data& data) {
 
 } // namespace
 
+template <typename ReadFn>
+auto SymbolMap::readFromDB(ReadFn readFn) const {
+  auto db = getDB();
+  if (!m_endReadTransactions) {
+    return readFn(db);
+  }
+  SCOPE_EXIT {
+    try {
+      db->commit();
+    } catch (const std::exception& e) {
+      XLOG(ERR) << "Failed to end autoload DB read transaction: " << e.what();
+    }
+  };
+  return readFn(db);
+}
+
 AutoloadDBVault::AutoloadDBVault(AutoloadDB::Opener dbOpener)
     : m_dbOpener{std::move(dbOpener)} {}
 
@@ -153,7 +169,8 @@ SymbolMap::SymbolMap(
     hphp_vector_set<Symbol<SymKind::Type>> indexedFunctionAttrs,
     bool enableBlockingDbWait,
     bool useSymbolMapForGetFilesWithAttrAndAnyVal,
-    std::chrono::milliseconds blockingDbWaitTimeout)
+    std::chrono::milliseconds blockingDbWaitTimeout,
+    bool endReadTransactions)
     : m_exec{std::make_unique<folly::CPUThreadPoolExecutor>(
           1,
           std::make_shared<folly::NamedThreadFactory>("Autoload DB update"))},
@@ -164,7 +181,8 @@ SymbolMap::SymbolMap(
       m_enableBlockingDbWait{enableBlockingDbWait},
       m_blockingDbWaitTimeout{blockingDbWaitTimeout},
       m_useSymbolMapForGetFilesWithAttrAndAnyVal{
-          useSymbolMapForGetFilesWithAttrAndAnyVal} {
+          useSymbolMapForGetFilesWithAttrAndAnyVal},
+      m_endReadTransactions{endReadTransactions} {
   assertx(m_root.is_absolute());
 }
 
@@ -323,7 +341,8 @@ std::vector<Symbol<SymKind::Module>> SymbolMap::getFileModules(
 }
 
 std::vector<Symbol<SymKind::Module>> SymbolMap::getAllModules() {
-  auto const moduleStrs = getDB()->getAllModules();
+  auto const moduleStrs =
+      readFromDB([](auto db) { return db->getAllModules(); });
   std::vector<Symbol<SymKind::Module>> modules;
   modules.reserve(moduleStrs.size());
   for (auto const& moduleStr : moduleStrs) {
@@ -910,8 +929,10 @@ SymbolMap::getTypeMethodAttributes(Symbol<SymKind::Type> type) {
   if (m_enableBlockingDbWait) {
     waitForDBUpdate(m_blockingDbWaitTimeout);
   }
-  auto const dbPairs = getDB()->getTypeMethodAttributes(
-      type.slice(), fs::path{std::string{path.slice()}});
+  auto const dbPairs = readFromDB([&](auto db) {
+    return db->getTypeMethodAttributes(
+        type.slice(), fs::path{std::string{path.slice()}});
+  });
   std::vector<std::pair<Symbol<SymKind::Method>, Symbol<SymKind::Type>>> result;
   result.reserve(dbPairs.size());
   for (auto const& [method, attr] : dbPairs) {
@@ -1020,7 +1041,9 @@ std::vector<FileAttrVal> SymbolMap::getFilesAndAttrValsWithAttribute(
   if (m_enableBlockingDbWait) {
     waitForDBUpdate(m_blockingDbWaitTimeout);
   }
-  auto fromDb = getDB()->getFilesAndAttrValsWithAttribute(attr.slice());
+  auto fromDb = readFromDB([&](auto db) {
+    return db->getFilesAndAttrValsWithAttribute(attr.slice());
+  });
   FileAttrValVec result;
   result.reserve(fromDb.size());
   for (auto const& row : fromDb) {
@@ -1430,12 +1453,10 @@ void SymbolMap::update(
 
   auto wlock = m_syncedData.wlock();
 
-  auto db = getDB();
-
   // If we have no clock (meaning this is the map's first update since
   // it was constructed), fill our clock from the DB.
   if (wlock->m_clock.isInitial()) {
-    wlock->m_clock = db->getClock();
+    wlock->m_clock = readFromDB([](auto db) { return db->getClock(); });
   }
 
   if (since != wlock->m_clock) {
@@ -1466,7 +1487,7 @@ void SymbolMap::update(
 
   wlock->m_clock = clock;
 
-  if (!db->isReadOnly()) {
+  if (!getDB()->isReadOnly()) {
     // Any individual DB update may fail spuriously, but we can't
     // drop updates on failure. So add a work item to the queue
     // and drain the queue as we complete work items successfully.
@@ -1539,11 +1560,11 @@ Clock SymbolMap::getClock() const noexcept {
 }
 
 void SymbolMap::validate(const std::set<std::string>& types_to_ignore) {
-  getDB()->validate(types_to_ignore);
+  readFromDB([&](auto db) { db->validate(types_to_ignore); });
 }
 
 Clock SymbolMap::dbClock() const {
-  return getDB()->getClock();
+  return readFromDB([](auto db) { return db->getClock(); });
 }
 
 void SymbolMap::resetInMemoryState() {
@@ -1569,13 +1590,15 @@ void SymbolMap::resetInMemoryState() {
 
 hphp_fast_map<std::string, SHA1> SymbolMap::getAllPathsWithHashes() const {
   auto rlock = m_syncedData.rlock();
-  auto db = getDB();
 
-  hphp_fast_map<std::string, SHA1> allPaths;
-  allPaths.reserve(db->getPathCount());
-  for (auto&& [path, hash] : db->getAllPathsAndHashes()) {
-    allPaths.insert({std::move(path), SHA1{hash}});
-  }
+  auto allPaths = readFromDB([](auto db) {
+    hphp_fast_map<std::string, SHA1> dbPaths;
+    dbPaths.reserve(db->getPathCount());
+    for (auto&& [path, hash] : db->getAllPathsAndHashes()) {
+      dbPaths.insert({std::move(path), SHA1{hash}});
+    }
+    return dbPaths;
+  });
   for (auto const& [path, sha1] : rlock->m_sha1Hashes) {
     allPaths.insert_or_assign(std::string{path.slice()}, sha1);
   }
@@ -1810,7 +1833,7 @@ Ret SymbolMap::readOrUpdate(
       return *readOnlyData;
     }
   }
-  auto dataFromDB = [&]() { return getFromDBFn(getDB()); }();
+  auto dataFromDB = readFromDB(getFromDBFn);
   return m_syncedData.withULockPtr([&](auto ulock) {
     // Try reading once again, in case someone else wrote the value before we
     // took out the upgrade lock.
