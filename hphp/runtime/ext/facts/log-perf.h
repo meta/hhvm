@@ -128,7 +128,9 @@ struct FactsLogger final : public FactsStore {
   Array getFileAttrArgs(const OptString& file, const OptString& attr) override;
 
  private:
-  template <typename F>
+  enum class PerfSampling { Default, HotLookup };
+
+  template <PerfSampling Sampling = PerfSampling::Default, typename F>
   auto logPerf(std::string_view name, std::string_view key, F&& func) const;
 
  private:

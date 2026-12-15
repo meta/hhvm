@@ -14,12 +14,26 @@
    +----------------------------------------------------------------------+
 */
 #include "hphp/runtime/ext/facts/log-perf.h"
+
+#include <algorithm>
+#include <limits>
+
 #include <folly/logging/xlog.h>
 #include "hphp/runtime/base/autoload-map.h"
 #include "hphp/runtime/base/type-variant.h"
 #include "hphp/util/sandbox-events.h"
 
 namespace HPHP::Facts {
+namespace {
+
+constexpr uint32_t hotLookupSampleRate(uint32_t rate) {
+  if (rate <= 1)
+    return rate;
+  return std::min<uint64_t>(
+      uint64_t{rate} * 10, std::numeric_limits<uint32_t>::max());
+}
+
+} // namespace
 
 FactsLogger::FactsLogger(
     std::shared_ptr<FactsStore> inner,
@@ -45,13 +59,14 @@ std::shared_ptr<FactsStore> FactsLogger::wrap(
   }
 }
 
-template <typename F>
+template <FactsLogger::PerfSampling Sampling, typename F>
 auto FactsLogger::logPerf(
     std::string_view method,
     std::string_view key,
     F&& func) const {
   return recordSboxEventWithTimingAndError(
-      m_sampleRate,
+      Sampling == PerfSampling::HotLookup ? hotLookupSampleRate(m_sampleRate)
+                                          : m_sampleRate,
       m_errorSampleRate,
       m_impl,
       method,
@@ -69,21 +84,21 @@ void FactsLogger::validate(const std::set<std::string>& types_to_ignore) {
 
 Optional<AutoloadMap::FileResult> FactsLogger::getTypeOrTypeAliasFile(
     const OptString& typeName) {
-  return logPerf(__func__, typeName.slice(), [&]() {
+  return logPerf<PerfSampling::HotLookup>(__func__, typeName.slice(), [&]() {
     return m_inner->getTypeOrTypeAliasFile(typeName);
   });
 }
 
 Optional<AutoloadMap::FileResult> FactsLogger::getTypeOrTypeAliasFileRelative(
     const OptString& typeName) {
-  return logPerf(__func__, typeName.slice(), [&]() {
+  return logPerf<PerfSampling::HotLookup>(__func__, typeName.slice(), [&]() {
     return m_inner->getTypeOrTypeAliasFileRelative(typeName);
   });
 }
 
 Optional<AutoloadMap::FileResult> FactsLogger::getTypeFile(
     const OptString& name) {
-  return logPerf(
+  return logPerf<PerfSampling::HotLookup>(
       __func__, name.slice(), [&]() { return m_inner->getTypeFile(name); });
 }
 
@@ -149,20 +164,21 @@ Optional<AutoloadMap::FileResult> FactsLogger::getModuleFileRelative(
 
 Optional<std::filesystem::path> FactsLogger::getTypeOrTypeAliasFile(
     std::string_view name) {
-  return logPerf(
+  return logPerf<PerfSampling::HotLookup>(
       __func__, name, [&]() { return m_inner->getTypeOrTypeAliasFile(name); });
 }
 
 Optional<std::filesystem::path> FactsLogger::getTypeOrTypeAliasFileRelative(
     std::string_view name) {
-  return logPerf(__func__, name, [&]() {
+  return logPerf<PerfSampling::HotLookup>(__func__, name, [&]() {
     return m_inner->getTypeOrTypeAliasFileRelative(name);
   });
 }
 
 Optional<std::filesystem::path> FactsLogger::getTypeFile(
     std::string_view name) {
-  return logPerf(__func__, name, [&]() { return m_inner->getTypeFile(name); });
+  return logPerf<PerfSampling::HotLookup>(
+      __func__, name, [&]() { return m_inner->getTypeFile(name); });
 }
 
 Optional<std::filesystem::path> FactsLogger::getTypeFileRelative(
