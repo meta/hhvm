@@ -16,7 +16,7 @@
 #include "hphp/runtime/base/backtrace.h"
 
 #include <folly/portability/GTest.h>
-#include <folly/test/JsonTestUtil.h>
+#include <folly/json/JsonTestUtil.h>
 
 #include "hphp/runtime/base/array-init.h"
 #include "hphp/runtime/base/type-array.h"
