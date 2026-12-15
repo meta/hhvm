@@ -364,6 +364,58 @@ Object HHVM_FUNCTION(HH_watcher_get_clock,
 bool s_edenEnabled{false};
 std::string s_edenSocket;
 
+// (PHP) Copy request-owned values before passing them to an Eden coroutine.
+bool copyEdenValue(const TypedValue& tv, folly::dynamic& out, size_t depth = 0) {
+  if (depth > 2) return false;
+  if (tvIsNull(tv)) {
+    out = nullptr;
+    return true;
+  }
+  if (tvIsBool(tv)) {
+    out = bool(tv.m_data.num);
+    return true;
+  }
+  if (tvIsInt(tv)) {
+    out = tv.m_data.num;
+    return true;
+  }
+  if (tvIsString(tv)) {
+    out = tv.m_data.pstr->toCppString();
+    return true;
+  }
+  if (tvIsVec(tv)) {
+    out = folly::dynamic::array();
+    bool valid = true;
+    IterateV(tv.m_data.parr, [&](TypedValue value) {
+      if (!valid) return;
+      folly::dynamic copied;
+      valid = copyEdenValue(value, copied, depth + 1);
+      if (valid) out.push_back(std::move(copied));
+    });
+    return valid;
+  }
+  if (tvIsDict(tv)) {
+    out = folly::dynamic::object();
+    bool valid = true;
+    IterateKV(tv.m_data.parr, [&](TypedValue key, TypedValue value) {
+      if (!valid) return;
+      folly::dynamic copiedKey;
+      folly::dynamic copiedValue;
+      valid = copyEdenValue(key, copiedKey, depth + 1) &&
+        copyEdenValue(value, copiedValue, depth + 1);
+      if (valid) out.insert(std::move(copiedKey), std::move(copiedValue));
+    });
+    return valid;
+  }
+  return false;
+}
+
+folly::coro::Task<folly::dynamic> edenArgumentError() {
+  co_return folly::dynamic::object("error", folly::dynamic::object(
+    "category", "argument")(
+    "message", "Expected null, bool, int, string, vec, or dict EdenFS arguments"));
+}
+
 Object edenWaitHandle(folly::coro::Task<folly::dynamic> task) {
   auto executor = folly::getGlobalCPUExecutor();
   auto future = folly::coro::co_withExecutor(executor, std::move(task))
@@ -415,6 +467,76 @@ Object HHVM_FUNCTION(HH_watcher_eden_changes_since,
 #endif
 }
 
+Object HHVM_FUNCTION(HH_watcher_eden_get_journal_position,
+  StringArg mountRoot
+) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  return edenWaitHandle(edenGetJournalPosition(
+    s_edenSocket, mountRoot->toCppString()));
+#else
+  (void)mountRoot;
+  return null_object;
+#endif
+}
+
+Object HHVM_FUNCTION(HH_watcher_eden_changes_since_v2,
+  StringArg mountRoot,
+  const Variant& fromPosition,
+  const Variant& options
+) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  folly::dynamic ownedPosition;
+  folly::dynamic ownedOptions;
+  if (!copyEdenValue(*fromPosition.asTypedValue(), ownedPosition) ||
+      !copyEdenValue(*options.asTypedValue(), ownedOptions)) {
+    return edenWaitHandle(edenArgumentError());
+  }
+  return edenWaitHandle(edenChangesSinceV2(
+    s_edenSocket, mountRoot->toCppString(),
+    std::move(ownedPosition), std::move(ownedOptions)));
+#else
+  (void)mountRoot;
+  (void)fromPosition;
+  (void)options;
+  return null_object;
+#endif
+}
+
+Object HHVM_FUNCTION(HH_watcher_eden_get_scm_status_between_revisions,
+  StringArg mountRoot,
+  StringArg oldCommit,
+  StringArg newCommit
+) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  return edenWaitHandle(edenScmStatusBetweenRevisions(
+    s_edenSocket, mountRoot->toCppString(),
+    oldCommit->toCppString(), newCommit->toCppString()));
+#else
+  (void)mountRoot;
+  (void)oldCommit;
+  (void)newCommit;
+  return null_object;
+#endif
+}
+
+Object HHVM_FUNCTION(HH_watcher_eden_get_working_copy_scm_status,
+  StringArg mountRoot,
+  StringArg parentCommit
+) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  return edenWaitHandle(edenWorkingCopyScmStatus(
+    s_edenSocket, mountRoot->toCppString(), parentCommit->toCppString()));
+#else
+  (void)mountRoot;
+  (void)parentCommit;
+  return null_object;
+#endif
+}
+
 struct WatcherExtension final : Extension {
   WatcherExtension() : Extension("watcher", "1", "scm_client_infra") {}
 
@@ -422,6 +544,14 @@ struct WatcherExtension final : Extension {
     HHVM_FALIAS(HH\\watcher_eden_enabled, HH_watcher_eden_enabled);
     HHVM_FALIAS(HH\\watcher_eden_get_clock, HH_watcher_eden_get_clock);
     HHVM_FALIAS(HH\\watcher_eden_changes_since, HH_watcher_eden_changes_since);
+    HHVM_FALIAS(HH\\watcher_eden_get_journal_position,
+                HH_watcher_eden_get_journal_position);
+    HHVM_FALIAS(HH\\watcher_eden_changes_since_v2,
+                HH_watcher_eden_changes_since_v2);
+    HHVM_FALIAS(HH\\watcher_eden_get_scm_status_between_revisions,
+                HH_watcher_eden_get_scm_status_between_revisions);
+    HHVM_FALIAS(HH\\watcher_eden_get_working_copy_scm_status,
+                HH_watcher_eden_get_working_copy_scm_status);
     HHVM_FALIAS(HH\\watcher_query, HH_watcher_query);
     HHVM_FALIAS(HH\\watcher_get_clock, HH_watcher_get_clock);
   }
