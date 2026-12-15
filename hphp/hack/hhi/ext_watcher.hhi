@@ -61,6 +61,31 @@ namespace HH {
     ?WatcherOptions $options = null,
   ): Awaitable<string>;
 
+  type EdenWatcherChange = shape(
+    'kind' => string,
+    ?'path' => string,
+    ?'from' => string,
+    ?'to' => string,
+    ?'file_type' => int,
+    ?'name' => string,
+    ?'reason' => int,
+  );
+
+  type EdenWatcherResult = shape(
+    'clock' => string,
+    'changes' => vec<EdenWatcherChange>,
+  );
+
+  function watcher_eden_enabled(): bool;
+
+  function watcher_eden_get_clock(string $mount_root): Awaitable<string>;
+
+  // Query the entire mount. Use a new baseline after a lost_changes event.
+  function watcher_eden_changes_since(
+    string $mount_root,
+    string $clock,
+  ): Awaitable<EdenWatcherResult>;
+
   function ext_watcher_version(): int;
 
 } // namespace HH

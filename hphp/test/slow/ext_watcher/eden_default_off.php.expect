@@ -1,0 +1,2 @@
+bool(false)
+The EdenFS watcher backend is not enabled on this HHVM runtime

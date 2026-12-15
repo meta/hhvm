@@ -1,0 +1,2 @@
+bool(true)
+std::invalid_argument: Expected an EdenFS journal clock

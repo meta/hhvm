@@ -69,6 +69,37 @@ function watcher_get_clock(
   /* WatcherOptions */ ?mixed $options = null,
 ): Awaitable<string>;
 
+type EdenWatcherChange = shape(
+  'kind' => string,
+  ?'path' => string,
+  ?'from' => string,
+  ?'to' => string,
+  ?'file_type' => int,
+  ?'name' => string,
+  ?'reason' => int,
+);
+
+type EdenWatcherResult = shape(
+  'clock' => string,
+  'changes' => vec<EdenWatcherChange>,
+);
+
+<<__Native>>
+function watcher_eden_enabled(): bool;
+
+// The clock is opaque and must only be reused with the same checkout.
+<<__Native>>
+function watcher_eden_get_clock(string $mount_root): Awaitable<string>;
+
+// Query the entire mount, including VCS and asserted-state events. File paths
+// are mount-relative binary strings; commit IDs are hex. A lost_changes event
+// requires rebuilding the baseline before using the returned clock.
+<<__Native>>
+function watcher_eden_changes_since(
+  string $mount_root,
+  string $clock,
+): Awaitable<EdenWatcherResult>;
+
 /**
  * This should be bumped with every non-backwards compatible API change.
  * 1 => first version

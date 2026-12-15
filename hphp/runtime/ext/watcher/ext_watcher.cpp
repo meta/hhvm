@@ -39,6 +39,12 @@
 #include "hphp/runtime/ext/extension.h"
 #include "hphp/runtime/ext/watcher/watcher-options.h"
 
+#ifdef HHVM_WATCHER_EDEN
+#include <folly/executors/GlobalExecutor.h>
+
+#include "hphp/runtime/ext/watcher/eden-watcher.h"
+#endif
+
 /* Threading, Locking, and Data-Sharing Notes
  *
  * As there is a bunch of data shared between all these contexts we follow a few
@@ -213,7 +219,7 @@ template <typename T> struct FutureEvent : AsioExternalThreadEvent {
       if (result.hasException()) {
         m_exception = result.exception();
       } else {
-        m_result = result.value();
+        m_result = std::move(result).value();
       }
       markAsFinished();
     });
@@ -354,10 +360,68 @@ Object HHVM_FUNCTION(HH_watcher_get_clock,
 }
 
 
+#ifdef HHVM_WATCHER_EDEN
+bool s_edenEnabled{false};
+std::string s_edenSocket;
+
+Object edenWaitHandle(folly::coro::Task<folly::dynamic> task) {
+  auto executor = folly::getGlobalCPUExecutor();
+  auto future = folly::coro::co_withExecutor(executor, std::move(task))
+    .start().via(std::move(executor));
+  return Object{
+    (new FutureEvent<folly::dynamic>(std::move(future)))->getWaitHandle()
+  };
+}
+#endif
+
+void requireEdenWatcher() {
+#ifdef HHVM_WATCHER_EDEN
+  if (s_edenEnabled) return;
+#endif
+  SystemLib::throwInvalidOperationExceptionObject(
+    "The EdenFS watcher backend is not enabled on this HHVM runtime");
+}
+
+bool HHVM_FUNCTION(HH_watcher_eden_enabled) {
+#ifdef HHVM_WATCHER_EDEN
+  return s_edenEnabled;
+#else
+  return false;
+#endif
+}
+
+Object HHVM_FUNCTION(HH_watcher_eden_get_clock, StringArg repoRoot) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  return edenWaitHandle(edenGetPosition(s_edenSocket, repoRoot->toCppString()));
+#else
+  (void)repoRoot;
+  return null_object;
+#endif
+}
+
+Object HHVM_FUNCTION(HH_watcher_eden_changes_since,
+  StringArg mountRoot,
+  StringArg clock
+) {
+  requireEdenWatcher();
+#ifdef HHVM_WATCHER_EDEN
+  return edenWaitHandle(edenChangesSince(
+    s_edenSocket, mountRoot->toCppString(), clock->toCppString()));
+#else
+  (void)mountRoot;
+  (void)clock;
+  return null_object;
+#endif
+}
+
 struct WatcherExtension final : Extension {
   WatcherExtension() : Extension("watcher", "1", "scm_client_infra") {}
 
   void moduleRegisterNative() override {
+    HHVM_FALIAS(HH\\watcher_eden_enabled, HH_watcher_eden_enabled);
+    HHVM_FALIAS(HH\\watcher_eden_get_clock, HH_watcher_eden_get_clock);
+    HHVM_FALIAS(HH\\watcher_eden_changes_since, HH_watcher_eden_changes_since);
     HHVM_FALIAS(HH\\watcher_query, HH_watcher_query);
     HHVM_FALIAS(HH\\watcher_get_clock, HH_watcher_get_clock);
   }
@@ -373,6 +437,12 @@ struct WatcherExtension final : Extension {
 
   void moduleLoad(const IniSetting::Map& ini, Hdf config) override {
     m_enabled = Config::GetBool(ini, config, "watcher.enable", true);
+#ifdef HHVM_WATCHER_EDEN
+    s_edenSocket = Config::GetString(ini, config, "watcher.eden_socket", "");
+    s_edenEnabled = s_edenSocket.starts_with('/') &&
+      s_edenSocket.find('\0') == std::string::npos &&
+      Config::GetBool(ini, config, "watcher.enable_eden", false);
+#endif
   }
 
  private:
