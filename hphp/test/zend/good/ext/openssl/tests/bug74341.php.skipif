@@ -1,0 +1,9 @@
+<?hh
+<<__EntryPoint>> function main(): void {
+  // OpenSSL 3.3+ rejects UTCTime values shorter than 13 characters
+  // (ITU-T X.690 11.8), so the 11-character notBefore in this test's
+  // certificate makes openssl_x509_parse() fail.
+  if (OPENSSL_VERSION_NUMBER >= 0x30300000) {
+    exit("skip requires OpenSSL < 3.3");
+  }
+}
