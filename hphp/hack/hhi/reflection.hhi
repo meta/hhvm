@@ -34,7 +34,6 @@ class ReflectionClass implements Reflector {
   public string $name;
 
   public function __construct(class<mixed> $argument)[];
-  public static function export(mixed $argument, bool $return = false): ?string;
   public function getConstant(string $name)[]: mixed;
   public function getConstants()[]: darray<string, mixed>;
   public function getAbstractConstantNames()[]: darray<string, string>;
@@ -194,10 +193,6 @@ class ReflectionFunction
 
   public function __construct(HH\FIXME\MISSING_PARAM_TYPE $name)[];
   public function __toString()[]: string;
-  public static function export(
-    HH\FIXME\MISSING_PARAM_TYPE $name,
-    HH\FIXME\MISSING_PARAM_TYPE $return = null,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function isDisabled()[]: bool;
   public function invoke(mixed ...$args): HH\FIXME\MISSING_RETURN_TYPE;
   public function invokeArgs(vec<mixed> $args): HH\FIXME\MISSING_RETURN_TYPE;
@@ -219,11 +214,6 @@ class ReflectionMethod extends ReflectionFunctionAbstract implements Reflector {
   public HH\FIXME\MISSING_PROP_TYPE $name = '';
   public HH\FIXME\MISSING_PROP_TYPE $class = '';
 
-  public static function export(
-    string $class,
-    string $name,
-    bool $return = false,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __construct(
     HH\FIXME\MISSING_PARAM_TYPE $class,
     HH\FIXME\MISSING_PARAM_TYPE $name = null,
@@ -279,11 +269,6 @@ class ReflectionParameter implements Reflector {
   public HH\FIXME\MISSING_PROP_TYPE $name = '';
 
   private function __clone(): void;
-  public static function export(
-    HH\FIXME\MISSING_PARAM_TYPE $function,
-    HH\FIXME\MISSING_PARAM_TYPE $parameter,
-    HH\FIXME\MISSING_PARAM_TYPE $return = null,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __construct(
     HH\FIXME\MISSING_PARAM_TYPE $function,
     HH\FIXME\MISSING_PARAM_TYPE $parameter,
@@ -336,11 +321,6 @@ class ReflectionProperty implements Reflector {
   public HH\FIXME\MISSING_PROP_TYPE $class = '';
 
   private function __clone(): void;
-  public static function export(
-    HH\FIXME\MISSING_PARAM_TYPE $class,
-    HH\FIXME\MISSING_PARAM_TYPE $name,
-    HH\FIXME\MISSING_PARAM_TYPE $return = null,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __construct(
     HH\FIXME\MISSING_PARAM_TYPE $class,
     string $name,
@@ -376,10 +356,6 @@ class ReflectionExtension implements Reflector {
   public HH\FIXME\MISSING_PROP_TYPE $name = '';
 
   private function __clone(): void;
-  public static function export(
-    HH\FIXME\MISSING_PARAM_TYPE $name,
-    HH\FIXME\MISSING_PARAM_TYPE $return = false,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __construct(HH\FIXME\MISSING_PARAM_TYPE $name)[];
   public function __toString()[]: string;
   public function getName()[]: HH\FIXME\MISSING_RETURN_TYPE;
@@ -395,11 +371,6 @@ class ReflectionExtension implements Reflector {
 class ReflectionTypeConstant implements Reflector {
 
   private function __clone(): void;
-  public static function export(
-    HH\FIXME\MISSING_PARAM_TYPE $class,
-    string $name,
-    HH\FIXME\MISSING_PARAM_TYPE $return = null,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __construct(
     HH\FIXME\MISSING_PARAM_TYPE $class,
     string $name,

@@ -563,29 +563,6 @@ class ReflectionFunction extends ReflectionFunctionAbstract {
   }
 
   /**
-   * ( excerpt from http://php.net/manual/en/reflectionfunction.export.php )
-   *
-   * Exports a Reflected function.
-   *
-   * @name       mixed   The reflection to export.
-   * @ret        mixed   Setting to TRUE will return the export, as opposed
-   *                     to emitting it. Setting to FALSE (the default) will
-   *                     do the opposite.
-   *
-   * @return     mixed   If the return parameter is set to TRUE, then the
-   *                     export is returned as a string, otherwise NULL is
-   *                     returned.
-   */
-  public static function export($name, $ret=false) {
-    $obj = new self($name);
-    $str = (string) $obj;
-    if ($ret) {
-      return $str;
-    }
-    print $str;
-  }
-
-  /**
    * ( excerpt from http://php.net/manual/en/reflectionfunction.invoke.php )
    *
    * Invokes a reflected function.
@@ -779,35 +756,6 @@ class ReflectionMethod extends ReflectionFunctionAbstract {
 
   public function __debugInfo() {
     return dict['name' => $this->name, 'class' => $this->class];
-  }
-
-  /**
-   * ( excerpt from http://php.net/manual/en/reflectionmethod.export.php )
-   *
-   * Exports a ReflectionMethod. Warning: This function is currently not
-   * documented; only its argument list is available.
-   *
-   * @cls        mixed   The class name.
-   * @name       mixed   The name of the method.
-   * @ret        mixed   Setting to TRUE will return the export, as opposed
-   *                     to emitting it. Setting to FALSE (the default) will
-   *                     do the opposite.
-   *
-   * @return     ?string If the return parameter is set to TRUE, then the
-   *                     export is returned as a string, otherwise NULL is
-   *                     returned.
-   */
-  public static function export(
-    string $cls,
-    string $name,
-    bool $ret = false,
-  ): ?string {
-    $meth = new self($cls, $name);
-    $str = (string) $meth;
-    if ($ret) {
-      return $str;
-    }
-    print $str;
   }
 
   private function isAccessible(): bool {
@@ -1335,29 +1283,6 @@ class ReflectionClass implements Reflector {
     throw new BadMethodCallException(
       'Trying to clone an uncloneable object of class ReflectionClass'
     );
-  }
-
-  /**
-   * ( excerpt from http://php.net/manual/en/reflectionclass.export.php )
-   *
-   * Exports a reflected class.
-   *
-   * @name       mixed   The reflection to export.
-   * @ret        mixed   Setting to TRUE will return the export, as opposed
-   *                     to emitting it. Setting to FALSE (the default) will
-   *                     do the opposite.
-   *
-   * @return     mixed   If the return parameter is set to TRUE, then the
-   *                     export is returned as a string, otherwise NULL is
-   *                     returned.
-   */
-  public static function export($name, bool $ret=false): ?string {
-    $obj = new ReflectionClass($name);
-    $str = (string) $obj;
-    if ($ret) {
-      return $str;
-    }
-    print $str;
   }
 
   <<__Native>>
@@ -2321,30 +2246,6 @@ class ReflectionObject extends ReflectionClass {
     parent::__construct(HH\get_class_from_object($argument));
     $this->setObject($argument);
   }
-
-  /**
-   * ( excerpt from http://php.net/manual/en/reflectionobject.export.php )
-   *
-   * Exports a reflection. Warning: This function is currently not
-   * documented; only its argument list is available.
-   *
-   * @obj        mixed   The reflection to export.
-   * @ret        mixed   Setting to TRUE will return the export, as opposed
-   *                     to emitting it. Setting to FALSE (the default) will
-   *                     do the opposite.
-   *
-   * @return     mixed   If the return parameter is set to TRUE, then the
-   *                     export is returned as a string, otherwise NULL is
-   *                     returned.
-   */
-  public static function export($obj, $ret=false) {
-    $obj = new ReflectionObject($obj);
-    $str = (string)$obj;
-    if ($ret) {
-      return $str;
-    }
-    print $str;
-  }
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2445,15 +2346,6 @@ class ReflectionTypeConstant implements Reflector {
     throw new BadMethodCallException(
       'Trying to clone an uncloneable object of class ReflectionTypeConstant'
     );
-  }
-
-  public static function export($cls, $name, $ret=false) {
-    $obj = new self($cls, $name);
-    $str = (string)$obj;
-    if ($ret) {
-      return $str;
-    }
-    print $str;
   }
 
   <<__Native>>
