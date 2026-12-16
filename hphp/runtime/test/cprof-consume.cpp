@@ -2039,10 +2039,7 @@ TEST_P(ContProfStartupOptimizeTest, ExecutesBothImportedTypeVariants) {
   });
 }
 
-TEST(ContProfConsume, FinishesPublishingAfterProfileDisposal) {
-  if (transdb::enabled()) {
-    GTEST_SKIP() << "Translation debugging retains ProfData";
-  }
+TEST(ContProfConsume, FinishesPublishingAtProfileLimit) {
   runRepoTest([] {
     auto const oldMaxLiveMainUsage =
       std::exchange(Cfg::Jit::MaxLiveMainUsage, 0);
@@ -2054,8 +2051,8 @@ TEST(ContProfConsume, FinishesPublishingAfterProfileDisposal) {
       Cfg::Eval::EnableReusableTC = oldReusableTC;
       Cfg::Eval::KeepProfData = oldKeepProfData;
     };
-    // Publication detaches global ProfData after every generation job finishes.
-    optimizeStartupFunctions(1, true);
+    // Translation debugging retains ProfData; otherwise publication detaches it.
+    optimizeStartupFunctions(1, !transdb::enabled());
   });
 }
 
