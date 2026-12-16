@@ -328,7 +328,7 @@ void CGMeta::processPidMapEntries() {
   if constexpr (use_roar) {
     if (!roarPidMapEntries.empty()) {
       auto const retval = [&] {
-        if (Cfg::Eval::RoarPidMapsViaFD && __roar_api_write_pid_maps_fd) {
+        if (__roar_api_write_pid_maps_fd) {
           ROARPidMapFile file;
           for (auto const& entry : roarPidMapEntries) {
             if (file.append(entry.address, entry.size, entry.name.c_str())) {
