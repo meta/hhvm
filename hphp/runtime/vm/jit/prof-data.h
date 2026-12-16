@@ -76,8 +76,12 @@ const ProfData* globalProfData();
  * Actual deletion will happen some time in the future, after all currently
  * outstanding requests finish. This may be called repeatedly by multiple
  * threads without synchronization.
+ *
+ * keepCounters preserves counter storage until process shutdown when profiling
+ * translations can remain reachable. Otherwise callers must first invalidate
+ * every profiling translation.
  */
-void discardProfData();
+void discardProfData(bool keepCounters = false);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -625,6 +629,7 @@ struct ProfData {
                    const std::vector<PrologueID>& prologueIDs);
 
 private:
+  friend void discardProfData(bool keepCounters);
 
   /*
    * m_transLock is used to protect m_transRecs, and m_counters, which are all

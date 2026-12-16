@@ -499,7 +499,8 @@ void checkFreeProfData() {
        getLiveMainUsage() >= Cfg::Jit::MaxLiveMainUsage) &&
       !transdb::enabled() &&
       !mcgen::retranslateAllEnabled()) {
-    discardProfData();
+    // Still-reachable profiling translations contain raw counter addresses.
+    discardProfData(/* keepCounters */ true);
   }
 }
 

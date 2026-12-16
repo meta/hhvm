@@ -16,6 +16,7 @@
 
 #include "hphp/runtime/vm/jit/prof-data.h"
 
+#include <optional>
 #include <vector>
 
 #include <folly/MapUtil.h>
@@ -224,18 +225,8 @@ struct ProfDataShutdownDeleter {
 // In case we want to keep ProfData till end of the process.
 std::unique_ptr<ProfData> s_profDataHolder{nullptr};
 
-/*
- * Used to free ProfData from the Treadmill.
- */
-struct ProfDataTreadmillDeleter {
-  void operator()() {
-    if (Cfg::Server::Mode) {
-      Logger::Info("Deleting JIT ProfData");
-    }
-  }
-
-  std::unique_ptr<ProfData> data;
-};
+// Profiling translations can remain reachable after non-RTA disposal.
+std::optional<ProfCounters<int64_t>> s_profCountersHolder;
 }
 
 std::atomic_bool ProfData::s_triedDeserialization{false};
@@ -272,7 +263,7 @@ const ProfData* globalProfData() {
   return s_profData.load(std::memory_order_acquire);
 }
 
-void discardProfData() {
+void discardProfData(bool keepCounters) {
   if (s_profData.load(std::memory_order_acquire) == nullptr) return;
 
   // Make sure s_profData is nullptr so any new requests won't try to use the
@@ -284,7 +275,19 @@ void discardProfData() {
       if (Cfg::Server::Mode) {
         Logger::Info("Putting JIT ProfData on Treadmill");
       }
-      Treadmill::enqueue(ProfDataTreadmillDeleter{std::move(s_profDataHolder)});
+      Treadmill::enqueue([
+        data = std::move(s_profDataHolder), keepCounters
+      ] {
+        // Pinned ProfData readers have drained; generated code may still use
+        // these counters.
+        if (keepCounters) {
+          always_assert(!s_profCountersHolder);
+          s_profCountersHolder.emplace(std::move(data->m_counters));
+        }
+        if (Cfg::Server::Mode) {
+          Logger::Info("Deleting JIT ProfData");
+        }
+      });
     }
   }
   // Only free VasmBlockCounters when no JIT translations reference them.
