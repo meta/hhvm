@@ -29,6 +29,6 @@ print_expr = { path = "../../../print_expr" }
 profile_rust = { path = "../../../../utils/perf/cargo/profile" }
 relative_path = { path = "../../../../utils/rust/relative_path" }
 rewrite_program = { path = "../rewrite_program" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 stack_limit = { path = "../../../../utils/stack_limit" }
 thiserror = "2.0.21"

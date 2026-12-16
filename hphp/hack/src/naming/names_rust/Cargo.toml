@@ -18,5 +18,5 @@ oxidized = { path = "../../oxidized" }
 rand = "0.10.3"
 relative_path = { path = "../../utils/rust/relative_path" }
 rusqlite = { version = "0.40.0", features = ["backup", "blob", "bundled", "column_decltype", "fallible_uint", "functions", "limits", "modern_sqlite", "serde_json", "session", "vtab"] }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 typing_deps_hash = { path = "../../deps/cargo/typing_deps_hash" }

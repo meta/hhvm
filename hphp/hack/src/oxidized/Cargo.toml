@@ -36,7 +36,7 @@ rc_pos = { path = "../utils/rust/pos" }
 regex = "1.13.2"
 relative_path = { path = "../utils/rust/relative_path" }
 rust_to_ocaml_attr = { path = "../rust_to_ocaml/rust_to_ocaml_attr" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }
 strum = { version = "0.28.0", features = ["derive"] }
 thiserror = "2.0.21"

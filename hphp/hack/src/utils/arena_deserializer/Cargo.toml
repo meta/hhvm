@@ -14,4 +14,4 @@ path = "lib.rs"
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 ocamlrep_caml_builtins = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }

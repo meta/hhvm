@@ -18,6 +18,6 @@ hh24_types = { path = "../../../../utils/hh24_types" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 oxidized = { path = "../../../../oxidized" }
 pos = { path = "../../../pos/cargo/pos" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 static_assertions = "1.1.0"
 utils = { path = "../../../utils/cargo/utils" }

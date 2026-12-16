@@ -11,5 +11,5 @@ license = "MIT"
 path = "../lib.rs"
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 triomphe = { version = "0.1.17", features = ["arc-swap"] }

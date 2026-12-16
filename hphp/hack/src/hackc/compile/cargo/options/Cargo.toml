@@ -16,7 +16,7 @@ bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 cxx = "1.0.194"
 hhvm_options = { path = "../../../../utils/hhvm_options" }
 oxidized = { path = "../../../../oxidized" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 
 [build-dependencies]
 generate_configs_lib = { path = "../../../../../../tools/configs" }

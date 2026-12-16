@@ -13,4 +13,4 @@ path = "deps_rust/dep_graph_delta.rs"
 [dependencies]
 dep = { path = "../depgraph/cargo/dep" }
 hash = { path = "../utils/hash" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }

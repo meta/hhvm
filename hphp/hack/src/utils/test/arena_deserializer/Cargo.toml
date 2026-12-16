@@ -15,5 +15,5 @@ arena_deserializer = { path = "../../arena_deserializer" }
 bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 relative_path = { path = "../../rust/relative_path" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["alloc", "float_roundtrip", "raw_value", "unbounded_depth"] }

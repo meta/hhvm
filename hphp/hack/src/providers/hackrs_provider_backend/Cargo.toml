@@ -33,7 +33,7 @@ oxidized = { path = "../../oxidized" }
 pos = { path = "../../hackrs/pos/cargo/pos" }
 rust_provider_backend_ffi = { path = "../cargo/rust_provider_backend_ffi" }
 rust_provider_backend_ffi_trait = { path = "../cargo/rust_provider_backend_ffi_trait" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 shallow_decl_provider = { path = "../../hackrs/shallow_decl_provider/cargo/shallow_decl_provider" }
 shm_store = { path = "../../shmffi/cargo/shm_store" }
 ty = { path = "../../hackrs/ty/cargo/ty" }

@@ -17,4 +17,4 @@ bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 full_fidelity_schema_version_number = { path = "../../../schema" }
 parser = { path = "../../../core" }
 positioned_smart_constructors = { path = "../../../cargo/positioned_smart_constructors" }
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
