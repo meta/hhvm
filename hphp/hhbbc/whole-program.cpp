@@ -1604,6 +1604,8 @@ void whole_program(WholeProgramInput inputs,
     !useLocalIndex || !options.useExternWorkerForFullAnalysis,
     "UseLocalHHBBC can't be combined with extern-worker full analysis"
   );
+  Logger::FInfo("whole program: using the {} index",
+                useLocalIndex ? "local" : "remote");
 
   auto index = useLocalIndex
     ? Index{

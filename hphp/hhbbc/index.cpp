@@ -24173,6 +24173,7 @@ Index::Index(php::Program program,
              LocalFlattenOutput* flattenOutput)
   : m_data{std::make_unique<IndexData>(this)}
 {
+  trace_time tracer{"create local index", sample};
   m_data->sample = sample;
   m_data->program = std::make_unique<php::Program>(std::move(program));
   deduplicate_meth_callers(*m_data->program);
