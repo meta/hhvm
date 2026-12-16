@@ -11,7 +11,7 @@ license = "MIT"
 path = "config_file.rs"
 
 [dependencies]
-bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
+bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 hex = { version = "0.4.3", features = ["alloc"] }
 oxidized = { path = "../../../oxidized" }
 regex = "1.13.2"

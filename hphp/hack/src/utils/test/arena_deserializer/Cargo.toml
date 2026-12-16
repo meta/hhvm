@@ -12,7 +12,7 @@ path = "lib.rs"
 
 [dev-dependencies]
 arena_deserializer = { path = "../../arena_deserializer" }
-bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
+bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 relative_path = { path = "../../rust/relative_path" }
 serde = { version = "1.0.230", features = ["derive", "rc"] }

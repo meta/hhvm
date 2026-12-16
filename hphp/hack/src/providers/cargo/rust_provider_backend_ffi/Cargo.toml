@@ -14,7 +14,7 @@ doctest = false
 crate-type = ["lib", "staticlib"]
 
 [dependencies]
-bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
+bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 deps_rust = { path = "../../../deps/cargo/deps_rust" }
 file_info = { path = "../../../deps/rust/file_info" }
 hh24_types = { path = "../../../utils/hh24_types" }

@@ -12,7 +12,7 @@ path = "../../options.rs"
 
 [dependencies]
 anyhow = "1.0.105"
-bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
+bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 cxx = "1.0.194"
 hhvm_options = { path = "../../../../utils/hhvm_options" }
 oxidized = { path = "../../../../oxidized" }

@@ -13,7 +13,7 @@ path = "lib.rs"
 [dependencies]
 anyhow = "1.0.105"
 ast_scope = { path = "../emitter/cargo/ast_scope" }
-bstr = { version = "1.13.1", features = ["serde", "std", "unicode"] }
+bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 core_utils_rust = { path = "../../utils/core" }
 emit_type_hint = { path = "../emitter/cargo/emit_type_hint" }
 error = { path = "../error/cargo/error" }
