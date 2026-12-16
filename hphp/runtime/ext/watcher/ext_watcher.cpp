@@ -147,13 +147,10 @@ struct WatcherThreadEventBase : folly::Executor {
 
   // (INIT)
   static void Free() {
+    if (!s_wmTEB) return;
+    s_wmTEB->drain();
     delete s_wmTEB;
     s_wmTEB = nullptr;
-  }
-
-  // (INIT)
-  static bool Exists() {
-    return !!s_wmTEB;
   }
 
  private:
@@ -557,7 +554,6 @@ struct WatcherExtension final : Extension {
   }
 
   void moduleShutdown() override {
-    WatcherThreadEventBase::Get()->drain();
     WatcherThreadEventBase::Free();
   }
 
