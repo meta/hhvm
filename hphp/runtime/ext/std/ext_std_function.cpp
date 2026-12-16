@@ -121,7 +121,7 @@ Array hhvm_get_frame_pos_args(const ActRec* ar) {
     ret.append(tvAsCVarRef(*val));
   }
   if (!ar->func()->hasVariadicCaptureParam()) return ret;
-  assertx(numNonVariadic == ret.size());
+  assertx(ar->func()->numPositionalParams() == ret.size());
   auto const arr = frame_local(ar, numNonVariadic);
   if (tvIsVec(arr)) {
     // If there are still args that haven't been accounted for, they have
