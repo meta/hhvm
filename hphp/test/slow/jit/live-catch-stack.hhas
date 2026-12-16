@@ -1,0 +1,10 @@
+.function N live_catch_stack(N $exception) {
+  .try {
+    CGetL $exception
+    Throw
+  } .catch {
+    PopC
+    Null
+    RetC None
+  }
+}

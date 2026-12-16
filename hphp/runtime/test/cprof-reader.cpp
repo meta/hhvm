@@ -792,6 +792,62 @@ TEST_F(ContProfReaderBytecodeTest, ValidatesSwitchProfileSize) {
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func()));
 }
 
+TEST(ContProfReader, ValidatesCatchHandlerStackDepth) {
+  constexpr auto hhas = R"HHAS(
+.function N cont_prof_reader_catch_45e79c83(N $exception) {
+  .try {
+    CGetL $exception
+    Throw
+  } .catch {
+    PopC
+    Null
+    RetC None
+  }
+}
+)HHAS";
+  auto const emitter = assemble_string(
+    hhas, "hphp/runtime/test/cont-prof-reader-catch.php", SHA1{uint64_t{10}},
+    nullptr, RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  auto const unit = emitter->create();
+  ASSERT_EQ(1, unit->funcs().size());
+  auto const func = unit->funcs().front();
+  ASSERT_EQ(1, func->ehtab().size());
+  auto const handler = func->ehtab()[0].m_handler;
+  ASSERT_EQ(Op::PopC, peek_op(func->at(handler)));
+  auto const next = handler + instrLen(func->at(handler));
+  auto const handlerDepth = mcgen::offsetAtLocation(
+    SrcKey{func, handler, ResumeMode::None}
+  );
+  auto const nextDepth = mcgen::offsetAtLocation(
+    SrcKey{func, next, ResumeMode::None}
+  );
+  ASSERT_TRUE(handlerDepth);
+  ASSERT_TRUE(nextDepth);
+  EXPECT_EQ(SBInvOffset{1}, *handlerDepth);
+  EXPECT_EQ(SBInvOffset{0}, *nextDepth);
+
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+  auto record = makeBytecodeRecord(*key, handler, 1);
+  record.translations.front().offsetOrNumEntryArgs = 1;
+  record.translations.back().initialSpOffset = 1;
+  record.translations.push_back({
+    ContProfStartKind::Bytecode, static_cast<uint32_t>(next), 1, 11
+  });
+  ASSERT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func));
+
+  record.translations[1].initialSpOffset = 0;
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+  record.translations[1].initialSpOffset = 1;
+  record.translations[2].initialSpOffset = 1;
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+}
+
 TEST(ContProfReader, MemoGetStackOffsets) {
   auto const unit = makeMemoTestUnit();
   ASSERT_NE(nullptr, unit);

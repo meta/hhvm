@@ -692,7 +692,7 @@ Optional<SBInvOffset> offsetAtLocation(SrcKey sk) {
   }
 
   for (auto& eh : f->ehtab()) {
-    toProcess.emplace_back(start + eh.m_handler, SBInvOffset{0});
+    toProcess.emplace_back(start + eh.m_handler, SBInvOffset{1});
   }
 
   // Process start first
