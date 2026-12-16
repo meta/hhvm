@@ -7,7 +7,7 @@
 
 #include "watchman/Result.h"
 #include <folly/portability/GTest.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include <string>
 
 using namespace watchman;

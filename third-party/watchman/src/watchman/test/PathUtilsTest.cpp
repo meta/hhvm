@@ -14,8 +14,8 @@
 #include <folly/portability/Stdlib.h>
 #include <folly/portability/SysTypes.h>
 #include <folly/portability/Unistd.h>
-#include <folly/test/TestUtils.h>
 #include <folly/testing/TestUtil.h>
+#include <folly/testing/TestUtils.h>
 #include <string>
 
 #ifndef _WIN32

@@ -7,7 +7,7 @@
 
 #include "watchman/saved_state/LocalSavedStateInterface.h"
 #include <folly/portability/GTest.h>
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include "watchman/Errors.h"
 #include "watchman/test/lib/FakeFileSystem.h"
 #include "watchman/thirdparty/jansson/jansson.h"

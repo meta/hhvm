@@ -9,7 +9,7 @@
 #ifdef _WIN32
 #include <folly/portability/Windows.h>
 #endif
-#include <folly/test/TestUtils.h>
+#include <folly/testing/TestUtils.h>
 #include <list>
 #include "watchman/ChildProcess.h"
 
