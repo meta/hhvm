@@ -32,6 +32,7 @@
 #include "hphp/runtime/vm/jit/tc-internal.h"
 #include "hphp/runtime/vm/type-profile.h"
 #include "hphp/runtime/vm/jit/mcgen-async.h"
+#include "hphp/runtime/vm/jit/write-lease.h"
 
 #include "hphp/util/alloc.h"
 #include "hphp/util/data-block.h"
@@ -402,6 +403,10 @@ struct AsyncTranslationWorker
   void doAsyncOptimize(AsyncOptimizeContext& ctx) {
     ProfileNonVMThread nonVM;
     HphpSession hps{Treadmill::SessionKind::TranslateWorker};
+    // Background sessions disable leases. Share the foreground translator's
+    // function and kind leases until optimized code has been published.
+    setMayAcquireLease(true);
+    SCOPE_EXIT { setMayAcquireLease(false); };
     VMProtect _;
     ViewHolder viewer{pthread_self(), true};
 
@@ -410,7 +415,11 @@ struct AsyncTranslationWorker
     SCOPE_EXIT { func->atomicFlags().unset(Func::Flags::LockedForAsyncJit); };
 
     if (!profData()) return;
-    assertx(!profData()->optimized(func));
+    if (profData()->optimized(func)) return;
+
+    LeaseHolder writer{func, TransKind::Optimize, true /* isWorker */};
+    if (!writer) return;
+    if (profData()->optimized(func)) return;
 
     profData()->setOptimized(func);
 
