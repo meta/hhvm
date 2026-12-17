@@ -1106,6 +1106,44 @@ TEST_F(SymbolMapTest, FailedDBUpdateDoesNotBlockWALCheckpoint) {
   EXPECT_EQ(m2.dbClock().m_clock, "1:2:3");
 }
 
+TEST_F(SymbolMapTest, FailedClockCheckMarksDBUpdateStaleUntilReset) {
+  auto m1 = make("/var/www", /* useManualExecutor = */ true);
+  auto m2 = make("/var/www", /* useManualExecutor = */ true);
+  fs::path path = {"some/path.php"};
+  FileFacts ff{.types = {{.name = "SomeClass", .kind = TypeKind::Class}}};
+
+  update(m1, "", "1:2:3", {path}, {}, {ff});
+  update(m2, "", "1:2:4", {path}, {}, {ff});
+  m1.drain();
+  m2.drain();
+  EXPECT_FALSE(m1.hasStaleDBUpdate());
+  EXPECT_TRUE(m2.hasStaleDBUpdate());
+
+  m2.resetInMemoryState();
+  EXPECT_FALSE(m2.hasStaleDBUpdate());
+}
+
+TEST_F(SymbolMapTest, UpdateAfterResetToClockSurvivesALaterDBWrite) {
+  auto m1 = make("/var/www", /* useManualExecutor = */ true);
+  auto m2 = make("/var/www", /* useManualExecutor = */ true);
+  FileFacts ff{.types = {{.name = "SomeClass", .kind = TypeKind::Class}}};
+  update(m1, "", "1:2:3", {"some/path.php"}, {}, {ff});
+  m1.drain();
+
+  m2.resetInMemoryState(Clock{.m_clock = "1:2:3"});
+  // Another process writes the DB before m2's next update applies.
+  update(m1, "1:2:3", "1:2:4", {}, {}, {});
+  m1.drain();
+
+  EXPECT_NO_THROW(update(m2, "1:2:3", "1:2:5", {"other/path.php"}, {}, {ff}));
+  EXPECT_EQ(m2.getClock().m_clock, "1:2:5");
+
+  // m2's DB write starts from a clock the DB no longer has, so it fails and
+  // marks the map stale for the next reset.
+  m2.drain();
+  EXPECT_TRUE(m2.hasStaleDBUpdate());
+}
+
 TEST_F(SymbolMapTest, RollbackAfterBusySnapshotDoesNotBlockWALCheckpoint) {
   auto db = openDB("/var/www");
   auto other = openDB("/var/www");
@@ -1145,6 +1183,7 @@ TEST_F(SymbolMapTest, FailedDBUpdatePinsWALWithoutRollbackOption) {
   // Without the option, the failed update's transaction stays open, as it
   // always has.
   EXPECT_TRUE(walCheckpointIsBusy("/var/www"));
+  EXPECT_FALSE(m2.hasStaleDBUpdate());
 }
 
 TEST_F(SymbolMapTest, ChangeSymbolCase) {

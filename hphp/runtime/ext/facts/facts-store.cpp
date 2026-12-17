@@ -1158,10 +1158,14 @@ struct FactsStoreImpl final
                     // whether an external tool updated the DB behind
                     // our back. If the DB clock differs from our
                     // in-memory clock, reset all in-memory state and
-                    // re-query watchman with the DB clock.
+                    // re-query watchman with the DB clock. Do the same
+                    // when one of our DB updates failed its clock check:
+                    // our queued updates can't be written until we reset.
                     auto inMemClock = m_symbolMap.getClock();
+                    bool staleDBUpdate = m_symbolMap.hasStaleDBUpdate();
                     bool shouldValidate = !inMemClock.isInitial() &&
-                        (delta.hasException() || delta.value().m_fresh);
+                        (staleDBUpdate || delta.hasException() ||
+                         delta.value().m_fresh);
                     if (shouldValidate) {
                       try {
                         // Drain any in-flight async DB writes so dbClock()
@@ -1170,7 +1174,7 @@ struct FactsStoreImpl final
                         // and trigger a spurious reset.
                         m_symbolMap.waitForDBUpdate();
                         auto dbClock = m_symbolMap.dbClock();
-                        if (dbClock != inMemClock) {
+                        if (staleDBUpdate || dbClock != inMemClock) {
                           XLOGF(
                               INFO,
                               "Stale in-memory state detected. "
@@ -1179,7 +1183,7 @@ struct FactsStoreImpl final
                               "Resetting and re-querying.",
                               inMemClock,
                               dbClock);
-                          m_symbolMap.resetInMemoryState();
+                          m_symbolMap.resetInMemoryState(dbClock);
                           return m_watcher->getChanges(dbClock);
                         }
                       } catch (const std::exception& e) {

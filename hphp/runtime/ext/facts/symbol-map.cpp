@@ -1569,7 +1569,7 @@ Clock SymbolMap::dbClock() const {
   return readFromDB([](auto db) { return db->getClock(); });
 }
 
-void SymbolMap::resetInMemoryState() {
+void SymbolMap::resetInMemoryState(Optional<Clock> clock) {
   // 1. Drain any in-flight DB writes before resetting.
   {
     auto updateDBFuture = m_syncedData.withWLock(
@@ -1587,7 +1587,15 @@ void SymbolMap::resetInMemoryState() {
     auto wlock = m_syncedData.wlock();
     m_dbVault.closeAll();
     *wlock = Data();
+    if (clock) {
+      wlock->m_clock = std::move(*clock);
+    }
+    m_staleDBUpdate = false;
   }
+}
+
+bool SymbolMap::hasStaleDBUpdate() const noexcept {
+  return m_staleDBUpdate;
 }
 
 hphp_fast_map<std::string, SHA1> SymbolMap::getAllPathsWithHashes() const {
@@ -1658,6 +1666,7 @@ void SymbolMap::updateDB(
         dbClock);
     if (m_rollbackFailedUpdates) {
       XLOG(WARN) << msg;
+      m_staleDBUpdate = true;
     }
     throw UpdateExc{msg};
   }

@@ -14,11 +14,16 @@
    +----------------------------------------------------------------------+
 */
 
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <string>
+#include <thread>
 #include <utility>
 
+#include <folly/ScopeGuard.h>
 #include <folly/futures/Future.h>
 #include <folly/portability/GMock.h>
 #include <folly/portability/GTest.h>
@@ -28,6 +33,7 @@
 #include "hphp/runtime/ext/facts/sqlite-autoload-db.h"
 #include "hphp/runtime/ext/facts/sqlite-key.h"
 #include "hphp/runtime/ext/facts/watcher.h"
+#include "hphp/util/configs/autoload.h"
 
 namespace HPHP::Facts {
 namespace {
@@ -40,6 +46,20 @@ struct MockWatcher : Watcher {
       (std::function<void(Delta&&)>),
       (override));
 };
+
+// Poll `done` until it returns true, for up to 10 seconds.
+template <typename Done>
+bool eventually(Done done) {
+  auto const deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (!done()) {
+    if (std::chrono::steady_clock::now() > deadline) {
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  return true;
+}
 
 struct FakeSubscription final : Watcher::Subscription {
   explicit FakeSubscription(bool& released) : m_released{released} {}
@@ -89,6 +109,52 @@ TEST(FactsStoreTest, EmptyUpdatesAdvanceAndPersistClock) {
 
   store = make_watcher_facts(root, openDb, watcher, false, {}, {}, {});
   ASSERT_NO_THROW(store->ensureUpdated());
+}
+
+TEST(FactsStoreTest, ResetsAfterAnotherProcessWritesTheDBFirst) {
+  folly::test::TemporaryDirectory temp{"facts-stale"};
+  const std::filesystem::path root{temp.path().native()};
+  const auto key = SQLiteKey::readWriteCreate(
+      root / "autoload.sqlite", static_cast<::gid_t>(-1), 0644);
+  const auto openDb = [key]() -> std::shared_ptr<AutoloadDB> {
+    return SQLiteAutoloadDB::get(key);
+  };
+  const auto dbClock = [&] { return openDb()->getClock(); };
+  const auto setDbClock = [&](const Clock& clock) {
+    auto db = openDb();
+    db->insertClock(clock);
+    db->commit();
+  };
+
+  auto const oldRollback = Cfg::Autoload::DBRollbackFailedUpdates;
+  Cfg::Autoload::DBRollbackFailedUpdates = true;
+  SCOPE_EXIT {
+    Cfg::Autoload::DBRollbackFailedUpdates = oldRollback;
+  };
+
+  setDbClock(Clock{.m_clock = "0"});
+
+  // Each query moves the clock forward by one, with no files changed.
+  std::atomic<int> next = 1;
+  auto watcher = std::make_shared<testing::NiceMock<MockWatcher>>();
+  ON_CALL(*watcher, getChanges).WillByDefault([&](Clock since) {
+    return folly::makeSemiFuture(Watcher::Delta{
+        .m_lastClock = std::move(since),
+        .m_newClock = Clock{.m_clock = std::to_string(next++)}});
+  });
+  auto store = make_watcher_facts(root, openDb, watcher, false, {}, {}, {});
+
+  ASSERT_NO_THROW(store->ensureUpdated());
+  ASSERT_TRUE(eventually([&] { return dbClock().m_clock == "1"; }));
+
+  // Another process writes the DB first, so the store's next DB write fails
+  // its clock check. The store writes the DB again only once it has reset.
+  const Clock other{.m_clock = "other"};
+  setDbClock(other);
+  EXPECT_TRUE(eventually([&] {
+    store->ensureUpdated();
+    return dbClock() != other;
+  }));
 }
 
 TEST(FactsStoreTest, SubscriptionNotificationAfterCloseIsIgnored) {

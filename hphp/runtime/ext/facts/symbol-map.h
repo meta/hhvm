@@ -494,9 +494,16 @@ struct SymbolMap {
    *
    * After reset, lazy readOrUpdate() calls will re-populate in-memory
    * data from the DB on demand, and the next update() will re-read the
-   * clock from the DB.
+   * clock from the DB. If `clock` is given, the map starts at that clock
+   * instead.
    */
-  void resetInMemoryState();
+  void resetInMemoryState(Optional<Clock> clock = std::nullopt);
+
+  /**
+   * True if a DB update failed its clock check since the last
+   * resetInMemoryState(). Only set with `Autoload.DB.RollbackFailedUpdates`.
+   */
+  bool hasStaleDBUpdate() const noexcept;
 
   /**
    * Return the one and only path where `symbol` is defined.
@@ -749,6 +756,8 @@ struct SymbolMap {
   // Used to prioritize updates over caching. Pending updates increment this
   // count, while caching only occurs if this count is at 0.
   std::atomic<size_t> m_updatesInFlight = 0;
+
+  mutable std::atomic<bool> m_staleDBUpdate = false;
 
   folly::Synchronized<Data, folly::SharedMutexWritePriority> m_syncedData;
 
