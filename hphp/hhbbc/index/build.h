@@ -600,6 +600,21 @@ make_name_only_method_family(Index::IndexData&,
 
 //////////////////////////////////////////////////////////////////////
 
+IndexFlattenMetadata make_remote(Index::IndexData& index,
+                                 Config config,
+                                 Index::Input input,
+                                 std::unique_ptr<TicketExecutor> executor,
+                                 std::unique_ptr<extern_worker::Client> client,
+                                 DisposeCallback dispose);
+void make_local(Index::IndexData& index);
+
+void add_system_constants_to_index(Index::IndexData& index);
+void add_program_to_index(Index::IndexData& index,
+                          bool initializeFuncInfos = true);
+void initialize_method_no_override_attrs(php::Program& program);
+
+//////////////////////////////////////////////////////////////////////
+
 void build_subclass_lists(Index::IndexData& index,
                           SubclassMetadata meta,
                           InitTypesMetadata& initTypesMeta);
