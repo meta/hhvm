@@ -32,6 +32,7 @@
 #include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
+#include "hphp/system/systemlib.h"
 #include "hphp/util/configs/server.h"
 #include "hphp/util/sha1.h"
 
@@ -180,6 +181,32 @@ TEST(ContProfKey, BuildsAndResolvesFunction) {
   auto mismatched = *key;
   mismatched.bytecodeUnitHash = SHA1{uint64_t{2}};
   EXPECT_EQ(nullptr, resolveContProfFunc(mismatched, *unit));
+}
+
+TEST(ContProfKey, BuildsAndResolvesNullConstructor) {
+  auto const func = SystemLib::s_nullCtor;
+  ASSERT_NE(nullptr, func);
+  ASSERT_FALSE(func->isMethod());
+  ASSERT_FALSE(func->isBuiltin());
+  EXPECT_EQ("86ctor", func->name()->toCppString());
+  EXPECT_EQ(nullptr, Func::lookup(func->name()));
+  ASSERT_TRUE(func->unit()->isSystemLib());
+
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+  EXPECT_FALSE(key->className);
+  EXPECT_FALSE(key->closureContextName);
+  EXPECT_FALSE(key->bytecodeUnitPath);
+  EXPECT_EQ(func, resolveContProfFunc(*key, *func->unit()));
+
+  auto wrongUnit = *key;
+  wrongUnit.resolutionUnitPath = "/:cont-prof-wrong-unit.php";
+  ASSERT_TRUE(isValidContProfFuncKey(wrongUnit));
+  EXPECT_EQ(nullptr, resolveContProfFunc(wrongUnit, *func->unit()));
+
+  auto stale = *key;
+  stale.bytecodeUnitHash = SHA1{uint64_t{2}};
+  EXPECT_EQ(nullptr, resolveContProfFunc(stale, *func->unit()));
 }
 
 TEST(ContProfKey, BuildsAndResolvesBuiltins) {

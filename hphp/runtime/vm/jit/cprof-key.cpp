@@ -28,6 +28,7 @@
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/unit.h"
+#include "hphp/system/systemlib.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/configs/server.h"
 
@@ -75,6 +76,7 @@ Func* resolveCandidate(const ContProfFuncKey& key, Unit& unit) {
 
   if (!key.className) {
     if (key.closureContextName) return nullptr;
+    if (functionName->same(s_86ctor.get())) return SystemLib::s_nullCtor;
     return Func::lookup(functionName);
   }
 
