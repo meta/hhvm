@@ -61,9 +61,13 @@
 #include "hphp/runtime/vm/jit/cprof-key.h"
 #include "hphp/runtime/vm/jit/cprof-reader.h"
 #include "hphp/runtime/vm/jit/cprof-record.h"
+#include "hphp/runtime/vm/jit/cprof-serde.h"
 #include "hphp/runtime/vm/jit/cprof-target-profile.h"
 #include "hphp/runtime/vm/jit/decref-profile.h"
 #include "hphp/runtime/vm/jit/func-order.h"
+#include "hphp/runtime/vm/jit/inlining-decider.h"
+#include "hphp/runtime/vm/jit/ir-unit.h"
+#include "hphp/runtime/vm/jit/irgen-state.h"
 #include "hphp/runtime/vm/jit/mcgen-translate.h"
 #include "hphp/runtime/vm/jit/mcgen.h"
 #include "hphp/runtime/vm/jit/meth-profile.h"
@@ -1152,6 +1156,119 @@ void runRepoTest(F test) {
   }, testing::ExitedWithCode(0), "");
 }
 
+TEST(ContProfConsume, ReplayedBuiltinProfileEnablesCFGInlining) {
+  runRepoTest([] {
+    auto const builtin = Func::lookup(makeStaticString("strrev"));
+    ASSERT_NE(nullptr, builtin);
+    ASSERT_TRUE(builtin->isCPPBuiltin());
+    ASSERT_EQ(1, builtin->numFuncEntryInputs());
+    auto const entry = SrcKey{builtin, 1, false, SrcKey::FuncEntryTag{}};
+    int length = 0;
+    for (auto sk = entry; ; sk.advance()) {
+      ASSERT_TRUE(sk.anyFuncEntry() || builtin->contains(sk.offset()));
+      ++length;
+      if (!sk.anyFuncEntry() && sk.op() == Op::NativeImpl) break;
+    }
+    GuardedLocations const guards{
+      {Location::Local{0}, TStr, DataTypeSpecific},
+    };
+    ProfData source;
+    source.resetCounters(100);
+    auto region = std::make_shared<RegionDesc>();
+    auto const block = region->addBlock(entry, length, SBInvOffset{0});
+    block->addPreCondition(guards.front());
+    auto const sourceId = source.allocTransID();
+    source.addTransProfile(sourceId, region, PostConditions{}, 64);
+    *source.transCounterAddr(sourceId) = source.counterDefault() - 37;
+    auto const captured = snapshotContProfProfileRecord(source, *builtin);
+    ASSERT_TRUE(captured);
+    auto const bytes = serializeContProfProfileRecord(*captured);
+    ASSERT_TRUE(bytes);
+    auto const decoded = deserializeContProfProfileRecord(
+      folly::ByteRange{bytes->data(), bytes->size()}
+    );
+    ASSERT_TRUE(decoded);
+    EXPECT_EQ(*captured, *decoded);
+    auto const prepared = prepareContProfStartupCandidates(
+      {*decoded}, {{decoded->header.funcKey.resolutionUnitPath, builtin->unit()}},
+      1
+    );
+    ASSERT_EQ(1, prepared.candidates.size());
+    EXPECT_EQ(builtin, prepared.candidates.front().func);
+
+    constexpr auto hhas = R"HHAS(
+.function N cont_prof_builtin_caller_f2514fc8(N $value) {
+  NullUninit
+  NullUninit
+  CGetL $value
+  FCallFuncD <> 1 1 "" "" $ - "" "strrev"
+  RetC None
+}
+)HHAS";
+    auto const emitter = assemble_string(
+      hhas, "hphp/runtime/test/cont-prof-builtin-caller.php", SHA1{uint64_t{8}},
+      nullptr, RepoOptions::defaults().packageInfo(),
+      UnitEmitterAttributes::defaults(), false
+    );
+    ASSERT_NE(nullptr, emitter);
+    ASSERT_FALSE(emitter->m_fatalUnit);
+    std::unique_ptr<Unit, DestroyTestUnit> callerUnit{
+      emitter->create().release()
+    };
+    auto callerSk = SrcKey{callerUnit->funcs().front(), 0, ResumeMode::None};
+    for (int i = 0; i < 3; ++i) callerSk.advance();
+    ASSERT_EQ(Op::FCallFuncD, callerSk.op());
+
+    auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+    auto const oldCallBuiltin = std::exchange(Cfg::Eval::EnableCallBuiltin, true);
+    SCOPE_EXIT {
+      Cfg::Jit::PGO = oldPGO;
+      Cfg::Eval::EnableCallBuiltin = oldCallBuiltin;
+    };
+    auto const previousProfData = jit::profData();
+    auto const createdProfData = globalProfData() == nullptr;
+    if (createdProfData) processInitProfData();
+    SCOPE_EXIT {
+      if (createdProfData) discardProfData();
+      *rl_profData = previousProfData;
+    };
+    requestInitProfData();
+    auto const profData = jit::profData();
+    ASSERT_NE(nullptr, profData);
+    auto const hadTargetProfiles = profData->targetProfile() != nullptr;
+    SCOPE_EXIT {
+      profData->cleanupFunc(builtin, {}, {});
+      if (!hadTargetProfiles) profData->setTargetProfile(nullptr);
+    };
+
+    IRUnit irUnit{TransContext{TransIDSet{}, 0, TransKind::Optimize, callerSk}};
+    irgen::IRGS env{irUnit, nullptr, 100, nullptr};
+    EXPECT_EQ(nullptr, selectCalleeRegion(
+      env, entry, TNullptr, callerSk, false, {TStr}
+    ).region());
+
+    auto const installed = installContProfStartupCandidates(
+      *profData, prepared.candidates
+    );
+    ASSERT_EQ(1, installed.size());
+    auto const ids = profData->funcProfTransIDs(builtin);
+    ASSERT_EQ(1, ids.size());
+    EXPECT_EQ(37, profData->transCounter(ids.front()));
+    EXPECT_EQ(guards,
+              profData->transRec(ids.front())->region()->entry()
+                ->typePreConditions());
+
+    auto const selected = selectCalleeRegion(
+      env, entry, TNullptr, callerSk, false, {TStr}
+    );
+    ASSERT_NE(nullptr, selected.region());
+    EXPECT_EQ(ids.front(), selected.region()->entry()->profTransID());
+    EXPECT_EQ(Op::NativeImpl, selected.region()->lastSrcKey().op());
+    int cost = 0;
+    EXPECT_TRUE(shouldInline(env, callerSk, builtin, selected, cost));
+  });
+}
+
 TEST(ContProfConsume, OptimizationBeforePersistentConstantUnitLoads) {
   runRepoTest([] {
     optimizeBeforePersistentConstantUnitLoads(ConstantDependency::Direct, 1);
@@ -1190,14 +1307,19 @@ void prepareStartupUnits(int numWorkers) {
 
   std::vector<std::unique_ptr<UnitEmitter>> emitters;
   std::vector<ContProfProfileRecord> records;
-  for (auto const name : {"alpha", "beta"}) {
-    auto const path = std::string{name} + ".php";
+  for (auto const name : {"alpha", "beta", "builtin"}) {
+    auto const systemlib = std::string_view{name} == "builtin";
+    auto const path = systemlib
+      ? "/:cont-prof-preload-9eb703aa.php" : std::string{name} + ".php";
     auto const funcName = std::string{"cont_prof_preload_9eb703aa_"} + name;
-    auto const hhas = ".function N " + funcName +
+    auto const hhas = std::string{".function "} +
+      (systemlib ? "[builtin persistent] " : "") + "N " + funcName +
       "() {\n  Null\n  RetC None\n}\n";
+    auto const extension = systemlib ? ExtensionRegistry::get("core") : nullptr;
+    if (systemlib) ASSERT_NE(nullptr, extension);
     auto emitter = assemble_string(
-      hhas.c_str(), (root + path).c_str(),
-      SHA1{uint64_t{emitters.size() + 1}}, nullptr,
+      hhas.c_str(), (systemlib ? path : root + path).c_str(),
+      SHA1{uint64_t{emitters.size() + 1}}, extension,
       RepoOptions::defaults().packageInfo(),
       UnitEmitterAttributes::defaults(), false
     );
@@ -1261,17 +1383,17 @@ void prepareStartupUnits(int numWorkers) {
   auto const mergeFailures = counter("unit_merge_failures");
   auto const missingUnits = counter("rejected.missing_unit");
   auto const prepared = prepareContProfStartupCandidates(
-    records, 2, {"constant.php", "constant.php", "fatal.php", "missing.php"}
+    records, 3, {"constant.php", "constant.php", "fatal.php", "missing.php"}
   );
-  EXPECT_EQ(5, prepared.unitsRequested);
-  EXPECT_EQ(3, prepared.unitsReady);
-  EXPECT_EQ(2, prepared.recordsResolved);
+  EXPECT_EQ(6, prepared.unitsRequested);
+  EXPECT_EQ(4, prepared.unitsReady);
+  EXPECT_EQ(3, prepared.recordsResolved);
   EXPECT_EQ(loadFailures + 1, counter("unit_load_failures"));
   EXPECT_EQ(mergeFailures + 1, counter("unit_merge_failures"));
   EXPECT_EQ(missingUnits + 2, counter("rejected.missing_unit"));
-  ASSERT_EQ(2, prepared.candidates.size());
+  ASSERT_EQ(3, prepared.candidates.size());
   for (size_t i = 0; i < prepared.candidates.size(); ++i) {
-    auto const& record = records[1 - i];
+    auto const& record = records[2 - i];
     auto const func = prepared.candidates[i].func;
     EXPECT_EQ(record.header.funcKey, makeContProfFuncKey(*func));
     EXPECT_EQ(func, Func::lookup(
@@ -1281,6 +1403,7 @@ void prepareStartupUnits(int numWorkers) {
     EXPECT_EQ(record.functionExecutions(),
               prepared.candidates[i].translations.front().executionCount);
   }
+  EXPECT_TRUE(prepared.candidates.front().func->isBuiltin());
   auto const value = Constant::lookupPersistent(constantName);
   ASSERT_NE(nullptr, value);
   ASSERT_EQ(KindOfInt64, value->m_type);

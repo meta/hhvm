@@ -367,6 +367,37 @@ TEST(ContProfTargetProfile, SkipsCallTargetWithoutTargets) {
   }
 }
 
+TEST(ContProfTargetProfile, RoundTripsBuiltinCallTarget) {
+  auto const builtin = Func::lookup(makeStaticString("strrev"));
+  ASSERT_NE(nullptr, builtin);
+  auto const key = makeContProfFuncKey(*builtin);
+  ASSERT_TRUE(key);
+  CallTargetProfile value{};
+  value.report(builtin);
+  value.report(builtin);
+  constexpr auto transId = TransID{2'600'003};
+  auto const name = callTargetProfileKey();
+  ScopedTargetProfile<CallTargetProfile> const source{transId, 0, name, value};
+  auto const snapshot = source.snapshot();
+  ASSERT_TRUE(snapshot);
+  auto const decoded = roundTripTargetProfiles({*snapshot});
+  ASSERT_TRUE(decoded);
+  auto const& profile = decoded->translations.front().targetProfiles.front();
+  EXPECT_EQ((std::vector<std::string>{key->resolutionUnitPath}),
+            contProfTargetProfileUnitPaths(profile));
+  auto const prepared = prepareContProfTargetProfile(
+    profile, {{key->resolutionUnitPath, builtin->unit()}}
+  );
+  ASSERT_TRUE(prepared);
+  ProfDataTargetProfile imported;
+  ASSERT_TRUE(installContProfTargetProfile(*prepared, transId, imported));
+  auto const actual = imported.get<CallTargetProfile>(rds::Profile{
+    static_cast<CallTargetProfile*>(nullptr), transId, 0, name
+  });
+  ASSERT_NE(nullptr, actual);
+  EXPECT_EQ(value.toDynamic(), actual->toDynamic());
+}
+
 TEST_F(ContProfCallTargetTest, RoundTripsCountsAndUntrackedProbability) {
   std::map<std::string, int64_t> countersBefore;
   for (auto const suffix : {"captured", "prepared", "installed"}) {

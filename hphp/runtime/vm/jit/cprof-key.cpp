@@ -20,6 +20,7 @@
 
 #include <folly/Range.h>
 
+#include "hphp/runtime/base/file-util.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/ext/core/ext_core_closure.h"
@@ -41,7 +42,7 @@ bool isValidContProfUnitPath(const std::string& path) {
 
   auto const parsed = std::filesystem::path{path};
   return
-    parsed.is_relative() &&
+    (parsed.is_relative() || FileUtil::isSystemName(path)) &&
     parsed.has_filename() &&
     parsed != "." &&
     *parsed.begin() != ".." &&
@@ -50,7 +51,7 @@ bool isValidContProfUnitPath(const std::string& path) {
 
 std::optional<std::string> contProfUnitPath(const Unit& unit) {
   auto path = std::filesystem::path{unit.origFilepath()->toCppString()};
-  if (path.is_absolute()) {
+  if (path.is_absolute() && !unit.isSystemLib()) {
     auto const sourceRoot = std::filesystem::path{Cfg::Server::SourceRoot};
     if (!sourceRoot.is_absolute()) return std::nullopt;
     path = path.lexically_relative(sourceRoot);
@@ -135,8 +136,6 @@ bool isValidContProfFuncKey(const ContProfFuncKey& key) {
 }
 
 std::optional<ContProfFuncKey> makeContProfFuncKey(const Func& func) {
-  if (func.isBuiltin()) return std::nullopt;
-
   auto const bytecodeUnit = func.unit();
   assertx(bytecodeUnit);
 

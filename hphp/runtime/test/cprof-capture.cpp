@@ -373,10 +373,11 @@ TEST_F(ContProfCaptureTest, ResetsStatsWhenNoProfileTranslations) {
   expectRejections(stats, {{Rejection::NoProfileTranslations, 1}});
 }
 
-TEST(ContProfCapture, CountsInvalidFunctionKey) {
+TEST(ContProfCapture, BuiltinWithoutProfilesIsNotAnInvalidFunctionKey) {
   auto const builtin = Func::lookup(makeStaticString("strlen"));
   ASSERT_NE(nullptr, builtin);
   ASSERT_TRUE(builtin->isBuiltin());
+  ASSERT_TRUE(makeContProfFuncKey(*builtin));
   ProfData profData;
   ContProfCaptureStats stats{};
 
@@ -385,7 +386,7 @@ TEST(ContProfCapture, CountsInvalidFunctionKey) {
   ));
   EXPECT_EQ(0, stats.translationsExamined);
   EXPECT_EQ(0, stats.translationsEligible);
-  expectRejections(stats, {{Rejection::InvalidFuncKey, 1}});
+  expectRejections(stats, {{Rejection::NoProfileTranslations, 1}});
 }
 
 TEST_F(ContProfCaptureTest, PreservesIncomingAcrossProfileRenumbering) {

@@ -26,8 +26,10 @@
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/vm/as.h"
+#include "hphp/runtime/vm/class.h"
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/named-entity.h"
+#include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/configs/server.h"
@@ -131,6 +133,9 @@ TEST(ContProfKey, RejectsInvalidPaths) {
          "src//example.php",
          "src\\example.php",
          "src/",
+         "/:systemlib/../example.php",
+         "/:systemlib//example.php",
+         "/:systemlib/",
     }) {
     key.resolutionUnitPath = path;
     EXPECT_FALSE(isValidContProfFuncKey(key));
@@ -175,6 +180,44 @@ TEST(ContProfKey, BuildsAndResolvesFunction) {
   auto mismatched = *key;
   mismatched.bytecodeUnitHash = SHA1{uint64_t{2}};
   EXPECT_EQ(nullptr, resolveContProfFunc(mismatched, *unit));
+}
+
+TEST(ContProfKey, BuildsAndResolvesBuiltins) {
+  auto const native = Func::lookup(makeStaticString("strrev"));
+  auto const hack = Func::lookup(makeStaticString("HH\\invariant"));
+  auto const cls = Class::lookup(makeStaticString("Exception"));
+  ASSERT_NE(nullptr, native);
+  ASSERT_NE(nullptr, hack);
+  ASSERT_NE(nullptr, cls);
+  auto const method = cls->lookupMethod(makeStaticString("getMessage"));
+  ASSERT_NE(nullptr, method);
+  ASSERT_TRUE(native->isCPPBuiltin());
+  ASSERT_FALSE(hack->isCPPBuiltin());
+  ASSERT_FALSE(method->isCPPBuiltin());
+
+  auto const oldSourceRoot =
+    std::exchange(Cfg::Server::SourceRoot, kSourceRoot);
+  SCOPE_EXIT { Cfg::Server::SourceRoot = oldSourceRoot; };
+
+  for (auto const func : {native, hack, method}) {
+    SCOPED_TRACE(func->fullName()->data());
+    ASSERT_TRUE(func->isBuiltin());
+    ASSERT_TRUE(func->unit()->isSystemLib());
+    auto const key = makeContProfFuncKey(*func);
+    ASSERT_TRUE(key);
+    EXPECT_EQ(func->unit()->origFilepath()->toCppString(),
+              key->bytecodeUnitPath.value_or(key->resolutionUnitPath));
+    auto const unit = func->isMethod()
+      ? func->implCls()->preClass()->unit() : func->unit();
+    EXPECT_EQ(func, resolveContProfFunc(*key, *unit));
+
+    Cfg::Server::SourceRoot = "/different/source/root/";
+    EXPECT_EQ(key, makeContProfFuncKey(*func));
+
+    auto stale = *key;
+    stale.bytecodeUnitHash = SHA1{uint64_t{2}};
+    EXPECT_EQ(nullptr, resolveContProfFunc(stale, *unit));
+  }
 }
 
 }

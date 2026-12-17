@@ -31,9 +31,11 @@
 
 #include <folly/ScopeGuard.h>
 
+#include "hphp/runtime/base/file-util.h"
 #include "hphp/runtime/base/program-functions.h"
 #include "hphp/runtime/base/runtime-option.h"
 #include "hphp/runtime/base/static-string-table.h"
+#include "hphp/runtime/base/unit-cache.h"
 #include "hphp/runtime/base/unit-preloader.h"
 #include "hphp/runtime/base/vm-worker.h"
 #include "hphp/runtime/vm/debugger-hook.h"
@@ -300,8 +302,23 @@ LoadedUnits loadStartupUnits(
     UnitPreloader preloader{threads};
     size_t index{};
     for (auto const& path : paths) {
+      auto& unit = units[index++];
+      if (FileUtil::isSystemName(path)) {
+        if (!Cfg::Repo::Authoritative) continue;
+        try {
+          unit = lookupSyslibUnit(makeStaticString(path));
+        } catch (const std::exception& exception) {
+          Logger::FWarning(
+            "cont-prof systemlib unit load failed for {}: {}",
+            path, exception.what()
+          );
+        } catch (...) {
+          Logger::FWarning("cont-prof systemlib unit load failed for {}", path);
+        }
+        continue;
+      }
       preloader.enqueue(
-        makeStaticString(Cfg::Server::SourceRoot + path), &units[index++]
+        makeStaticString(Cfg::Server::SourceRoot + path), &unit
       );
     }
     preloader.wait();

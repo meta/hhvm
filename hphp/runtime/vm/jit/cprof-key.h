@@ -31,7 +31,7 @@ struct Unit;
 
 namespace HPHP::jit::cprof {
 
-/* Canonical SourceRoot-relative paths for keys and unit preload hints. */
+/* Canonical SourceRoot-relative or /: systemlib paths. */
 bool isValidContProfUnitPath(const std::string&);
 
 std::optional<std::string> contProfUnitPath(const Unit&);
@@ -42,9 +42,8 @@ std::optional<std::string> contProfUnitPath(const Unit&);
  * `resolutionUnitPath' is the unit that must be loaded to look the function
  * up (for a method, the unit declaring the class). `bytecodeUnitPath' is set
  * only when the bytecode lives in a different unit, e.g. a trait method
- * flattened into a class. Paths are SourceRoot-relative and canonical.
- *
- * Builtins are never keyed.
+ * flattened into a class. Paths are canonical and either SourceRoot-relative
+ * or /: systemlib paths.
  */
 struct ContProfFuncKey {
   std::string resolutionUnitPath;
@@ -65,7 +64,7 @@ bool isValidContProfFuncKey(const ContProfFuncKey&);
 
 /*
  * Build a key for `func', or nullopt if it can't be keyed stably
- * (builtin, unit outside SourceRoot, missing bytecode hash).
+ * (missing bytecode hash or a non-systemlib unit outside SourceRoot).
  */
 std::optional<ContProfFuncKey> makeContProfFuncKey(const Func&);
 
