@@ -1,0 +1,4 @@
+[2] Property 'ReflectionProperty::class' declared as type @HH\class, int assigned
+[2] Property 'ReflectionMethod::class' declared as type @HH\class, int assigned
+int(1)
+int(1)

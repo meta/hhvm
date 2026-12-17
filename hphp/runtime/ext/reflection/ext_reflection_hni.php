@@ -652,7 +652,7 @@ class ReflectionFunction extends ReflectionFunctionAbstract {
 class ReflectionMethod extends ReflectionFunctionAbstract {
 
   public string $name; // should be readonly (PHP compatibility)
-  public string $class; // should be readonly (PHP compatibility)
+  <<__Soft>> public class<mixed> $class; // should be readonly (PHP compatibility)
 
   private /*string*/ $originalClass;
   private /*bool*/ $forcedAccessible = false;

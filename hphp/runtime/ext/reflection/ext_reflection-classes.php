@@ -556,7 +556,7 @@ class ReflectionProperty implements Reflector {
   const IS_PRIVATE = 1024;
 
   public $name;
-  public $class;
+  <<__Soft>> public class<mixed> $class;
 
   private /*bool*/ $forceAccessible = false;
 
