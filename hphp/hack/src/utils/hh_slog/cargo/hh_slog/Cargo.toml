@@ -11,7 +11,7 @@ license = "MIT"
 path = "../../hh_slog.rs"
 
 [dependencies]
-chrono = { version = "0.4.45", features = ["clock", "serde", "std"], default-features = false }
+chrono = { version = "0.4.46", features = ["clock", "serde", "std"], default-features = false }
 locked_file_drain = { path = "../locked_file_drain" }
 slog = { version = "2.8.2", features = ["max_level_trace", "nested-values"] }
 slog-async = { version = "2.8.0", features = ["nested-values"] }
