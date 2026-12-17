@@ -15,7 +15,7 @@ reflection.hhi:36:31
 35 | 
 36 |   public function __construct(class<mixed> $argument)[];
    |                               ^^^^^^^^^^^^ [2]
-37 |   public static function export(mixed $argument, bool $return = false): ?string;
-38 |   public function getConstant(string $name)[]: mixed;
+37 |   public function getConstant(string $name)[]: mixed;
+38 |   public function getConstants()[]: darray<string, mixed>;
 
 1 error found

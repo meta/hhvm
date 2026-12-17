@@ -17,8 +17,8 @@ reflection.hhi:36:31
 35 | 
 36 |   public function __construct(class<mixed> $argument)[];
    |                               ^^^^^^^^^^^^ [2]
-37 |   public static function export(mixed $argument, bool $return = false): ?string;
-38 |   public function getConstant(string $name)[]: mixed;
+37 |   public function getConstant(string $name)[]: mixed;
+38 |   public function getConstants()[]: darray<string, mixed>;
 
 error: Typing[4110] Invalid argument [1]
 -> Expected `nonnull` [2]
@@ -31,12 +31,12 @@ reflection_class_ctor.php:26:30
     |                              ^^^^ [1]
  27 | }
 
-reflection.hhi:138:31
-136 |   // Closest sound narrowing available: Hack has no object typehint, so
-137 |   // strings still typecheck here and are rejected at runtime.
-138 |   public function __construct(nonnull $argument)[];
+reflection.hhi:137:31
+135 |   // Closest sound narrowing available: Hack has no object typehint, so
+136 |   // strings still typecheck here and are rejected at runtime.
+137 |   public function __construct(nonnull $argument)[];
     |                               ^^^^^^^ [2]
-139 | }
-140 | 
+138 | }
+139 | 
 
 2 errors found

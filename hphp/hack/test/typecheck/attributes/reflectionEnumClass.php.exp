@@ -20,13 +20,13 @@ reflectionEnumClass.php:18:26
    |                          ^^^^^ [5]
 19 | }
 
-reflection.hhi:63:43
-61 |   final public function hasAttribute(string $name)[]: bool;
-62 |   final public function getAttribute(string $name)[]: ?varray<mixed>;
-63 |   final public function getAttributeClass<T as HH\ClassLikeAttribute>(
+reflection.hhi:62:43
+60 |   final public function hasAttribute(string $name)[]: bool;
+61 |   final public function getAttribute(string $name)[]: ?varray<mixed>;
+62 |   final public function getAttributeClass<T as HH\ClassLikeAttribute>(
    |                                           ^ [2]
    |                                                ^^^^^^^^^^^^^^^^^^^^^ [3]
-64 |     class<T> $c,
-65 |   )[]: ?T;
+63 |     class<T> $c,
+64 |   )[]: ?T;
 
 1 error found
