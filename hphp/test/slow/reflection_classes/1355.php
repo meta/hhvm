@@ -3,7 +3,7 @@
 abstract class c {
   public static $arr = vec[];
   function g() :mixed{
-    $cl = new ReflectionClass(get_class($this));
+    $cl = new ReflectionClass(HH\get_class_from_object($this));
     $p = $cl->getProperty('arr');
     return $p->getValue();
   }

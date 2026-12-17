@@ -19,12 +19,12 @@ class C2 extends P2 {
 
 <<__EntryPoint>>
 function main_trait_private() :mixed{
-$p = new ReflectionClass(new P2);
+$p = new ReflectionClass(P2::class);
 var_dump($p->hasProperty('p2'));
 var_dump($p->hasProperty('p1'));
 var_dump($p->getTraits()['P1']->hasProperty('p1'));
 
-$c = new ReflectionClass(new C2);
+$c = new ReflectionClass(C2::class);
 var_dump($c->hasProperty('p2'));
 var_dump($c->hasProperty('p1'));
 var_dump(isset($c->getTraits()['P1']));

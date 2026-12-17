@@ -4,7 +4,7 @@ class BasicClass {}
 
 function dump_iterateable($obj)
 :mixed{
-    $reflection = new ReflectionClass($obj);
+    $reflection = new ReflectionObject($obj);
     var_dump($reflection->isIterateable());
 }
 <<__EntryPoint>> function main(): void {

@@ -9,5 +9,5 @@ class A {
 
 <<__EntryPoint>>
 function main_no_serialize() :mixed{
-var_dump((new ReflectionClass(new A))->getDocComment());
+var_dump((new ReflectionObject(new A))->getDocComment());
 }

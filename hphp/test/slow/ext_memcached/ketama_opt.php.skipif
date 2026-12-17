@@ -1,7 +1,6 @@
 <?hh
 <<__EntryPoint>> function main(): void {
-$memc = new Memcached();
-$refl = new ReflectionClass($memc);
+$refl = new ReflectionClass(Memcached::class);
 if ($refl->getConstant('DISTRIBUTION_CONSISTENT_WEIGHTED') === false) {
   echo "skip Memcached::DISTRIBUTION_CONSISTENT_WEIGHTED not defined";
 }

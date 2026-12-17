@@ -5,7 +5,7 @@ function main() :mixed{
   $ro = new ReflectionObject($a);
   var_dump($ro->getMethods());
 
-  $rc = new ReflectionClass(get_class($a));
+  $rc = new ReflectionClass(HH\get_class_from_object($a));
 
   try {
     $ro = new ReflectionObject(get_class($a));

@@ -38,7 +38,7 @@ function test($thing) :mixed{
   // __PHP_Incomplete_Class
   if (!$thing is __PHP_Incomplete_Class) {
     echo "== ReflectionClass::getProperties ==\n";
-    $rc = new ReflectionClass($thing);
+    $rc = new ReflectionObject($thing);
     $discard = $rc->getProperties();
   }
 

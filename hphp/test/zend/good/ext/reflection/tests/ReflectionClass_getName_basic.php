@@ -9,7 +9,7 @@ class TrickClass {
 $r1 = new ReflectionClass(stdClass::class);
 
 $myInstance = new stdClass;
-$r2 = new ReflectionClass($myInstance);
+$r2 = new ReflectionObject($myInstance);
 
 $r3 = new ReflectionClass(TrickClass::class);
 

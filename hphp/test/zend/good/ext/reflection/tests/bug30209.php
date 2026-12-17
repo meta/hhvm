@@ -8,7 +8,7 @@ class Foo
 :mixed    {
         try
         {
-            $class  = new ReflectionClass($this);
+            $class  = new ReflectionClass(HH\get_class_from_object($this));
             var_dump($this->name);
             $method = $class->getMethod($this->name);
             var_dump($this->name);

@@ -28,7 +28,7 @@ function main_prop_from_traits() :mixed{
   $a = new A();
   $a->t();
 
-  $cls = new ReflectionClass($a);
+  $cls = new ReflectionObject($a);
   foreach ($cls->getProperties() as $prop) {
     $prop->getAttributes();
   }

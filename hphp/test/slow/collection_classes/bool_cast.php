@@ -16,11 +16,11 @@ function main() :mixed{
   if ($s)  {throw new Exception('set');}       else {echo "else\n";}
 
   echo "=== Reflection on Falsy ===\n";
-  $rc_v  = new ReflectionClass($v);
+  $rc_v  = new ReflectionClass(HH\get_class_from_object($v));
   var_dump($rc_v->getName() === 'HH\Vector');
-  $rc_m  = new ReflectionClass($m);
+  $rc_m  = new ReflectionClass(HH\get_class_from_object($m));
   var_dump($rc_m->getName() === 'HH\Map');
-  $rc_s  = new ReflectionClass($s);
+  $rc_s  = new ReflectionClass(HH\get_class_from_object($s));
   var_dump($rc_s->getName() === 'HH\Set');
 
   $rm_v  = new ReflectionMethod($v, 'isEmpty');
