@@ -20,6 +20,7 @@
 
 #include <tbb/concurrent_hash_map.h>
 
+#include "hphp/hhbbc/class-util.h"
 #include "hphp/hhbbc/index.h"
 #include "hphp/hhbbc/index/class-graph.h"
 #include "hphp/hhbbc/representation.h"
@@ -1958,6 +1959,75 @@ struct ClassBundle {
       ;
   }
 };
+
+//////////////////////////////////////////////////////////////////////
+
+inline bool isExactClosure(const Type& t) {
+  if (!t.subtypeOf(BObj) || !is_specialized_obj(t)) return false;
+  auto const& dobj = dobj_of(t);
+  return dobj.isExact() && is_closure_name(dobj.cls().name());
+}
+
+inline bool hasAsyncEagerClosureArg(const IIndex& index,
+                             Context caller,
+                             MethodsInfo* methods,
+                             const CallContext& ctx) {
+  return std::any_of(
+    ctx.args.begin(),
+    ctx.args.end(),
+    [&] (const Type& arg) {
+      if (!isExactClosure(arg)) return false;
+      auto closure = index.resolve_method(caller, arg, s_invoke.get());
+      if (closure.supportsAsyncEagerReturn() != TriBool::Yes) return false;
+      return !index.lookup_return_type(
+        caller,
+        methods,
+        std::move(closure)
+      ).canSuspend;
+    }
+  );
+}
+
+// We want const qualifiers on various index data structures for php
+// object pointers, but during index creation time we need to
+// manipulate some of their attributes (changing the representation).
+// This little wrapper keeps the const_casting out of the main line of
+// code below.
+inline void attribute_setter(const Attr& attrs, bool set, Attr attr) {
+  attrSetter(const_cast<Attr&>(attrs), set, attr);
+}
+
+Type adjust_closure_context(const IIndex& index, const CallContext& ctx);
+
+// Test if the given property (declared in `cls') is accessible in the
+// given context (null if we're not in a class).
+template <typename C>
+bool static_is_accessible(const C* clsCtx,
+                          const C* cls,
+                          const php::Prop& prop) {
+  assertx(prop.attrs & AttrStatic);
+  switch (prop.attrs & (AttrPublic|AttrProtected|AttrPrivate)) {
+    case AttrPublic:
+      // Public is accessible everywhere
+      return true;
+    case AttrProtected:
+      // Protected is accessible from both derived classes and parent
+      // classes
+      return clsCtx &&
+        (clsCtx->classGraph.exactSubtypeOf(cls->classGraph, true, true) ||
+         cls->classGraph.exactSubtypeOf(clsCtx->classGraph, true, true));
+    case AttrPrivate:
+      // Private is only accessible from within the declared class
+      return clsCtx == cls;
+  }
+  always_assert(false);
+}
+
+PropMergeResult prop_tc_effects(const IIndex& index,
+                                const php::Class& cls,
+                                const php::Prop& prop,
+                                const Type& val,
+                                bool checkUB);
 
 //////////////////////////////////////////////////////////////////////
 

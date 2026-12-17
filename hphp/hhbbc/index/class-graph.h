@@ -185,6 +185,9 @@ struct ClassGraph {
 
   // "Ensures" that this ClassGraph will be present (with the
   // requested information) for subsequent analysis rounds.
+  //
+  // These, storeAuxs and onAuxs are defined in analysis-index.cpp:
+  // they record dependencies in the active AnalysisIndex.
   void ensure() const;
   void ensureWithChildren(bool regOnly = false) const;
   void ensureCInfo() const;
@@ -443,6 +446,7 @@ private:
 
   std::vector<ClassGraph> directParents(Flags) const;
 
+  // Defined in analysis-index.cpp (see ensure()).
   bool storeAuxs(AnalysisIndex::IndexData&, bool) const;
   bool onAuxs(AnalysisIndex::IndexData&, bool, bool) const;
 
@@ -599,6 +603,149 @@ struct AuxClassGraphs {
     // The rest deliberately not serialized.
   }
 };
+
+//////////////////////////////////////////////////////////////////////
+
+// Thread-local NodeIdxSet which automatically clears itself
+// afterwards (thus avoids memory allocation).
+struct ClassGraph::TLNodeIdxSet {
+  TLNodeIdxSet() : set{get()} {}
+
+  ~TLNodeIdxSet() {
+    set.clear();
+    sets().emplace_back(std::move(set));
+  }
+
+  NodeIdxSet& operator*() { return set; }
+  NodeIdxSet* operator->() { return &set; }
+private:
+  NodeIdxSet set;
+
+  static NodeIdxSet get() {
+    auto& s = sets();
+    if (s.empty()) return {};
+    auto set = std::move(s.back());
+    s.pop_back();
+    return set;
+  }
+
+  static std::vector<NodeIdxSet>& sets() {
+    static thread_local std::vector<NodeIdxSet> s;
+    return s;
+  }
+};
+
+struct ClassGraph::Table {
+  // Node map to ensure pointer stability.
+  TSStringToOneNodeT<Node> nodes;
+  // Mapping of one node equivalent to another when only considering
+  // regular subclasses. No entry if the mapping is an identity or to
+  // a subclass (which is common). Stored separately to save memory
+  // since it's rare.
+  hphp_fast_map<Node*, Node*> regOnlyEquivs;
+  hphp_fast_map<Node*, size_t> completeSizeCache;
+  AnalysisIndex::IndexData* index{nullptr};
+  struct Locking {
+    mutable folly::SharedMutex table;
+    std::array<std::mutex, 2048> nodes;
+    mutable folly::SharedMutex equivs;
+    mutable folly::SharedMutex sizes;
+  };
+  // If present, we're doing concurrent deserialization.
+  Optional<Locking> locking;
+};
+
+template <typename F>
+void ClassGraph::walkParents(const F& f) const {
+  assertx(!table().locking);
+  assertx(this_);
+  assertx(!isMissing());
+
+  ensure();
+  forEachParent(
+    *this_,
+    [&] (Node& p) {
+      return !f(ClassGraph{ &p })
+        ? Action::Skip
+        : Action::Continue;
+    }
+  );
+}
+
+template <typename F>
+ClassGraph::Action ClassGraph::forEachParent(Node& n, const F& f, NodeIdxSet& v) {
+  return forEachParentImpl(n, f, &v, true);
+}
+
+template <typename F>
+ClassGraph::Action ClassGraph::forEachParent(Node& n, const F& f) {
+  TLNodeIdxSet v;
+  return forEachParentImpl(n, f, &*v, true);
+}
+
+template <typename F>
+ClassGraph::Action ClassGraph::forEachParentImpl(Node& n,
+                                                 const F& f,
+                                                 NodeIdxSet* v,
+                                                 bool start) {
+  assertx(!n.isMissing());
+  if (v && !v->add(n)) return Action::Skip;
+  if (start || !n.isTrait()) {
+    auto const action = f(n);
+    if (action != Action::Continue) return action;
+  }
+  for (auto const parent : n.parents) {
+    if (forEachParentImpl(*parent, f, v, false) == Action::Stop) {
+      return Action::Stop;
+    }
+  }
+  return Action::Continue;
+}
+
+template <typename F, typename F2, typename T>
+T ClassGraph::foldParentsImpl(Node& n,
+                              const F& f,
+                              const F2& f2,
+                              NodeMap<T>& m,
+                              bool start) {
+  assertx(!n.isMissing());
+  if (auto const t = folly::get_ptr(m, &n)) return *t;
+  T t = (start || !n.isTrait()) ? f(n) : f2();
+  for (auto const parent : n.parents) {
+    if (t) break;
+    t |= foldParentsImpl(*parent, f, f2, m, false);
+  }
+  m.insert_or_assign(&n, t);
+  return t;
+}
+
+template <typename F>
+ClassGraph::Action ClassGraph::forEachChild(Node& n, const F& f,
+                                            NodeIdxSet& v, bool start) {
+  return forEachChildImpl(n, f, &v, start);
+}
+
+template <typename F>
+ClassGraph::Action ClassGraph::forEachChild(Node& n, const F& f, bool start) {
+  TLNodeIdxSet v;
+  return forEachChildImpl(n, f, &*v, start);
+}
+
+template <typename F>
+ClassGraph::Action
+ClassGraph::forEachChildImpl(Node& n, const F& f, NodeIdxSet* v, bool start) {
+  assertx(!n.isMissing());
+  if (v && !v->add(n)) return Action::Skip;
+  auto const action = f(n);
+  if (action != Action::Continue) return action;
+  if (start && n.isTrait()) return action;
+  for (auto const child : n.children) {
+    if (forEachChildImpl(*child, f, v, false) == Action::Stop) {
+      return Action::Stop;
+    }
+  }
+  return Action::Continue;
+}
 
 //////////////////////////////////////////////////////////////////////
 
