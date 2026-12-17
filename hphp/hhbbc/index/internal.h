@@ -1962,6 +1962,25 @@ struct ClassBundle {
 
 //////////////////////////////////////////////////////////////////////
 
+inline FuncInfo* func_info(Index::IndexData& data, const php::Func* f) {
+  assertx(f->idx < data.funcInfo.size());
+  auto const fi = &data.funcInfo[f->idx];
+  assertx(fi->func == f);
+  return fi;
+}
+
+//////////////////////////////////////////////////////////////////////
+
+// Obtain the php::Func* represented by a MethRef.
+inline const php::Func* func_from_meth_ref(const Index::IndexData& index,
+                                           const MethRef& meth) {
+  auto const cls = index.classes.at(meth.cls);
+  assertx(meth.idx < cls->methods.size());
+  return cls->methods[meth.idx].get();
+}
+
+//////////////////////////////////////////////////////////////////////
+
 inline bool func_supports_AER(const php::Func* func) {
   // Async functions always support async eager return, and no other
   // functions support it yet.

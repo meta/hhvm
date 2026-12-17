@@ -474,6 +474,8 @@ void flatten_type_mappings(Index::IndexData& index,
 
 std::tuple<SubclassMetadata, InitTypesMetadata, std::vector<InterfaceConflicts>>
 flatten_classes(Index::IndexData& index, IndexFlattenMetadata meta);
+
+LocalFlattenOutput flatten_classes_local(Index::IndexData& index);
 //////////////////////////////////////////////////////////////////////
 
 }
