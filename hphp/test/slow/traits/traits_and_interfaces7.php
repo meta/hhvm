@@ -28,7 +28,7 @@ function main() :mixed{
 
 function reflect() :mixed{
   echo '==========', ' ', __FUNCTION__, ' ', '==========', "\n";
-  $rc = new ReflectionClass("C");
+  $rc = new ReflectionClass(C::class);
   print_r($rc->getInterfaceNames());
   print_r($rc->getConstants());
 }

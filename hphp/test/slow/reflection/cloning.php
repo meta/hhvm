@@ -14,7 +14,7 @@ function main_cloning() :mixed{
 t(new ReflectionParameter('t', 'instance'));
 t(new ReflectionProperty('ReflectionProperty', 'name'));
 t(new ReflectionExtension('zlib'));
-t(new ReflectionClass('ReflectionClass'));
+t(new ReflectionClass(ReflectionClass::class));
 t(new ReflectionFunction('t'));
 t(new ReflectionMethod('ReflectionMethod', '__construct'));
 }

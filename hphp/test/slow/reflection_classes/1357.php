@@ -10,6 +10,6 @@ class c {
 <<__EntryPoint>>
 function main_1357() :mixed{
 var_dump(c::bar);
-$r = new ReflectionClass('c');
+$r = new ReflectionClass(c::class);
 var_dump($r->getConstant("bar"));
 }

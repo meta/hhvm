@@ -11,12 +11,12 @@ class B extends ReflectionClass {}
 
 <<__EntryPoint>>
 function main_is_hack_003() :mixed{
-$a = new ReflectionClass('A');
-$b = new ReflectionClass('B');
+$a = new ReflectionClass(A::class);
+$b = new ReflectionClass(B::class);
 $c = new ReflectionFunction('c');
 $d = $a->getMethod('d');
 
-$rc = new ReflectionClass('ReflectionClass');
+$rc = new ReflectionClass(ReflectionClass::class);
 
 var_dump($a->isHack());
 var_dump($b->isHack());

@@ -6,5 +6,5 @@ class foo {
 class bar extends foo {
 }
 <<__EntryPoint>> function main(): void {
-echo (new ReflectionClass("bar"))->__toString();
+echo (new ReflectionClass(bar::class))->__toString();
 }

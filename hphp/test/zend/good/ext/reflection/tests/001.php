@@ -15,7 +15,7 @@ class ReflectionClassEx extends ReflectionClass
     }
 }
 <<__EntryPoint>> function main(): void {
-$r = new ReflectionClassEx('ReflectionClassEx');
+$r = new ReflectionClassEx(ReflectionClassEx::class);
 
 $exp = vec[
   'UMLClass::__clone',

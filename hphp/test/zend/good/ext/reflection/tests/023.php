@@ -10,6 +10,6 @@ class C2 extends C1 {
     public    $p6 = 6;
 }
 <<__EntryPoint>> function main(): void {
-$class = new ReflectionClass("C2");
+$class = new ReflectionClass(C2::class);
 var_dump($class->getDefaultProperties());
 }

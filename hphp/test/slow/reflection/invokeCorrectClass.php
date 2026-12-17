@@ -14,7 +14,7 @@ class Baz extends Foo { }
 
 <<__EntryPoint>>
 function main_invoke_correct_class() :mixed{
-$class = new ReflectionClass('Baz');
+$class = new ReflectionClass(Baz::class);
 $bar_method = $class->getMethod('bar');
 $bar_method->invoke(null); // the correct answer is 'Baz'
 $boo_method = $class->getMethod('boo');

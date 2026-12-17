@@ -121,10 +121,10 @@ function dump_param($param) :mixed{
 function main_1354() :mixed{
 $func = new ReflectionFunction('func1');
  dump_func($func);
-$cls = new ReflectionClass('cls1');
+$cls = new ReflectionClass(cls1::class);
  $obj = $cls->newInstance();
  dump_class($cls, $obj);
-$cls = new ReflectionClass('cls2');
+$cls = new ReflectionClass(cls2::class);
  $obj = $cls->newInstance();
  dump_class($cls, $obj);
 }

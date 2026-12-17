@@ -1,7 +1,7 @@
 <?hh
 class C { }
 <<__EntryPoint>> function main(): void {
-$rc = new ReflectionClass("C");
+$rc = new ReflectionClass(C::class);
 $methods = vec["getFileName", "getStartLine", "getEndLine"];
 
 foreach ($methods as $method) {

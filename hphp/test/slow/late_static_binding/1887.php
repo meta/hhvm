@@ -23,10 +23,10 @@ function test($x, $o) :mixed{
 
 <<__EntryPoint>>
 function main_1887() :mixed{
-test(new ReflectionClass('X'), new X);
-test(new ReflectionClass('Y'), new X);
-test(new ReflectionClass('X'), new X);
-test(new ReflectionClass('Z'), new Z);
+test(new ReflectionClass(X::class), new X);
+test(new ReflectionClass(Y::class), new X);
+test(new ReflectionClass(X::class), new X);
+test(new ReflectionClass(Z::class), new Z);
 call_user_func(vec[new Y, 'X::foo']);
 call_user_func(vec[new Z, 'X::foo']);
 }

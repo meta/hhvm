@@ -4,7 +4,7 @@ class A {
   private function __construct() {
   }
   public static function make() :mixed{
-    $r = new ReflectionClass('A');
+    $r = new ReflectionClass(A::class);
     var_dump($r->isInstantiable());
     var_dump($r->newInstanceWithoutConstructor());
     try {
@@ -20,7 +20,7 @@ class A {
 <<__EntryPoint>>
 function main_private_new() :mixed{
 A::make();
-$r = new ReflectionClass('A');
+$r = new ReflectionClass(A::class);
 var_dump($r->isInstantiable());
 var_dump($r->newInstanceWithoutConstructor());
 

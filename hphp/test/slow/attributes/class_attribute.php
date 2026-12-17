@@ -26,20 +26,20 @@ enum E: int {}
 class X {}
 
 function reflect(): void {
-  $rc = new ReflectionClass("C");
+  $rc = new ReflectionClass(C::class);
   $ac = $rc->getAttributeClass(Cat::class);
   var_dump($ac->sprop);
 
-  $rc = new ReflectionClass("D");
+  $rc = new ReflectionClass(D::class);
   $ac = $rc->getAttributeClass(Dog::class);
   var_dump($ac->j);
   var_dump($ac->opt);
 
-  $rc = new ReflectionClass("E");
+  $rc = new ReflectionClass(E::class);
   $ac = $rc->getAttributeClass(Emu::class);
   var_dump($ac->k);
 
-  $rc = new ReflectionClass("X");
+  $rc = new ReflectionClass(X::class);
   $ac = $rc->getAttributeClass(Cat::class);
 }
 <<__EntryPoint>> function main(): void {

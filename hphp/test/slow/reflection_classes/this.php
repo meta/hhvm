@@ -34,6 +34,6 @@ class C {
 
 <<__EntryPoint>>
 function main_this() :mixed{
-$rc = new ReflectionClass('C');
+$rc = new ReflectionClass(C::class);
 printClass($rc);
 }

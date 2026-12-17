@@ -27,6 +27,8 @@ class B extends C {
 
 <<__EntryPoint>>
 function main() :mixed{
+    // String and object arguments take hackc's reflection_class_* shortcut,
+    // which never runs the ReflectionClass constructor.
     $b = new B();
     //true
     B::bar();

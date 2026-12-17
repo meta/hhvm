@@ -20,7 +20,7 @@ abstract class B extends A implements I {
 
 <<__EntryPoint>>
 function main_class_methods_filtered() :mixed{
-$ref = new ReflectionClass("B");
+$ref = new ReflectionClass(B::class);
 var_dump($ref->getMethods(ReflectionMethod::IS_ABSTRACT));
 var_dump($ref->getMethods(ReflectionMethod::IS_STATIC));
 }

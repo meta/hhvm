@@ -18,7 +18,7 @@ function main() :mixed{
   }
 
   new A;
-  $rc = new ReflectionClass('A');
+  $rc = new ReflectionClass(A::class);
   var_dump($rc->newInstance());
   var_dump($rc->newInstanceWithoutConstructor());
 }

@@ -11,7 +11,7 @@ class D extends C {
 
 }
 <<__EntryPoint>> function main(): void {
-$rd = new ReflectionClass("D");
+$rd = new ReflectionClass(D::class);
 $program = file_get_contents($rd->getFileName());
 $json = HH\ffp_parse_string($program);
 $description = null;

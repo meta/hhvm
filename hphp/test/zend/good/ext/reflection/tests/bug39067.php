@@ -22,16 +22,16 @@ class Test2 extends Test {
 <<__EntryPoint>>
 function main_entry(): void {
 
-  $rc = new ReflectionClass('C');
+  $rc = new ReflectionClass(C::class);
   var_dump($rc->getProperty('x')->getDeclaringClass()->getName());
 
-  $rc = new ReflectionClass('B');
+  $rc = new ReflectionClass(B::class);
   var_dump($rc->getProperty('x')->getDeclaringClass()->getName());
 
-  $rc = new ReflectionClass('A');
+  $rc = new ReflectionClass(A::class);
   var_dump($rc->getProperty('x')->getDeclaringClass()->getName());
 
-  $rc = new ReflectionClass('Test2');
+  $rc = new ReflectionClass(Test2::class);
   var_dump($rc->getProperty('x')->getDeclaringClass()->getName());
 
   echo "Done\n";

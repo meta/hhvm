@@ -10,5 +10,5 @@ class Foo {
   $f = new Foo;
   var_dump($f::ABC);
   var_dump($f->XYZ);
-  var_dump((new ReflectionClass('Foo'))->getAttributes());
+  var_dump((new ReflectionClass(Foo::class))->getAttributes());
 }

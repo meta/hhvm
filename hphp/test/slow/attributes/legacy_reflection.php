@@ -29,7 +29,7 @@ $rt = new \ReflectionTypeAlias("Animal\\Bear");
 \var_dump($rt->getAttributes());
 \var_dump($rt->getAttribute("Cat"));
 \var_dump($rt->hasAttribute("Cat"));
-$rc = new \ReflectionClass("Animal\\Lion");
+$rc = new \ReflectionClass(\Animal\Lion::class);
 \var_dump($rc->getAttributes());
 \var_dump($rc->getAttribute("Dolphin"));
 \var_dump($rc->hasAttribute("Dolphin"));
@@ -37,5 +37,5 @@ $rp = $rc->getProperties()[0];
 \var_dump($rp->getAttributes());
 \var_dump($rp->getAttribute("Baboon"));
 \var_dump($rp->hasAttribute("Baboon"));
-$rcc = new \ReflectionClass("Animal\\Zebra");
+$rcc = new \ReflectionClass(\Animal\Zebra::class);
 }

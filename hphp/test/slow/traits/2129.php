@@ -76,9 +76,9 @@ class D extends C {
 
 <<__EntryPoint>>
 function main_2129() :mixed{
-$r = new ReflectionClass('C');
+$r = new ReflectionClass(C::class);
 do_wonderful_things_with($r);
 
-$r = new ReflectionClass('D');
+$r = new ReflectionClass(D::class);
 do_wonderful_things_with($r);
 }

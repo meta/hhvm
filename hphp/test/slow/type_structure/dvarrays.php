@@ -27,7 +27,7 @@ function main() :mixed{
   show(type_structure(C::class, 'SH'));
   show(type_structure(C::class, 'TU'));
 
-  $cls = new ReflectionClass('C');
+  $cls = new ReflectionClass(C::class);
   print("\nReflection: Methods:\n");
   foreach ($cls->getMethods() as $method) {
     print($method->getName().': '.$method->getReturnTypeText()."\n");

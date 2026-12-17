@@ -27,7 +27,7 @@ interface I {
 <<__EntryPoint>>
 function entrypoint_reflection2(): void {
 
-  $rc = new ReflectionClass('my_child');
+  $rc = new ReflectionClass(my_child::class);
   foreach ($rc->getMethods() as $ix => $meth) {
     echo $ix, ': ', $meth->getName(), "\n";
     echo 'modifiers: ';   var_dump($meth->getModifiers());
@@ -48,7 +48,7 @@ function entrypoint_reflection2(): void {
   }
 
   try {
-    $r = new ReflectionClass('I');
+    $r = new ReflectionClass(I::class);
     foreach ($r->getMethods() as $m) {
       foreach ($m->getParameters() as $p) {
         var_dump($p);

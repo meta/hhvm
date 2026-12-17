@@ -9,7 +9,7 @@ class Foo extends Bar {
     public function x($x = 1, $y = vec[self::X], $z = parent::Y) :mixed{}
 }
 <<__EntryPoint>> function main(): void {
-$clazz = new ReflectionClass('Foo');
+$clazz = new ReflectionClass(Foo::class);
 $method = $clazz->getMethod('x');
 foreach ($method->getParameters() as $param) {
     if ( $param->isDefaultValueAvailable())

@@ -6,12 +6,12 @@ class TrickClass {
     }
 }
 <<__EntryPoint>> function main(): void {
-$r1 = new ReflectionClass("stdClass");
+$r1 = new ReflectionClass(stdClass::class);
 
 $myInstance = new stdClass;
 $r2 = new ReflectionClass($myInstance);
 
-$r3 = new ReflectionClass("TrickClass");
+$r3 = new ReflectionClass(TrickClass::class);
 
 var_dump($r1->getName(), $r2->getName(), $r3->getName());
 }

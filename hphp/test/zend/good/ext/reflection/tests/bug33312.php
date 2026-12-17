@@ -4,7 +4,7 @@ class Foo {
     }
 }
 <<__EntryPoint>> function main(): void {
-$class = new ReflectionClass('Foo');
+$class = new ReflectionClass(Foo::class);
 $method = $class->getMethod('bar');
 
 foreach ($method->getParameters() as $parameter) {

@@ -6,7 +6,7 @@ class C {
 <<__EntryPoint>>
 function main_entry(): void {
   //New instance of class C - defined below
-  $rc = new ReflectionClass("C");
+  $rc = new ReflectionClass(C::class);
 
   //Check if C has constant foo
   var_dump($rc->hasConstant('foo'));

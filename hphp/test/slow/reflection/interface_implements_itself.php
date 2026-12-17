@@ -14,9 +14,9 @@ namespace T {
 
 namespace {
 function main() :mixed{
-  $i  = new ReflectionClass('Iface');
-  $ni = new ReflectionClass('N\Iface');
-  $ti = new ReflectionClass('\T\Iface');
+  $i  = new ReflectionClass(Iface::class);
+  $ni = new ReflectionClass(N\Iface::class);
+  $ti = new ReflectionClass(T\Iface::class);
 
   \var_dump($i->implementsInterface('Iface'));
   \var_dump($ni->implementsInterface('\N\Iface'));

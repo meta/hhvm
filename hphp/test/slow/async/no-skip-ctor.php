@@ -3,7 +3,7 @@
 
 <<__EntryPoint>>
 function main_no_skip_ctor() :mixed{
-$rc = new ReflectionClass('HH\\StaticWaitHandle');
+$rc = new ReflectionClass(HH\StaticWaitHandle::class);
 
 try {
   $wh = $rc->newInstanceWithoutConstructor();

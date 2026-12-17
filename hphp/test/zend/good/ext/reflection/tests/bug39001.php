@@ -11,7 +11,7 @@ class CParent extends Meta {
 class Child extends CParent {
 }
 <<__EntryPoint>> function main(): void {
-$r = new ReflectionClass('Child');
+$r = new ReflectionClass(Child::class);
 
 var_dump($r->getProperty('publicVar')->getDeclaringClass()->getName());
 var_dump($r->getProperty('protectedVar')->getDeclaringClass()->getName());

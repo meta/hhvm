@@ -14,7 +14,7 @@ class X {
 }
 }
 function main() :mixed{
-  $rc = new ReflectionClass('X');
+  $rc = new ReflectionClass(X::class);
   $rf = $rc->getMethod('f');
   $params = $rf->getParameters();
   $first = true;

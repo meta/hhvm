@@ -15,7 +15,7 @@ class Test2 {
 
 <<__EntryPoint>>
 function main_get_default_args() :mixed{
-$refl = new ReflectionClass('Test2');
+$refl = new ReflectionClass(Test2::class);
 
 $props = $refl->getDefaultProperties();
 for ($i = 1; $i <= 5; ++$i) {

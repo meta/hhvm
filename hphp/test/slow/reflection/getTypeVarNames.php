@@ -35,29 +35,29 @@ function foobar<reify T as arraykey>(T $key) {
 <<__EntryPoint>>
 function main() : void {
   var_dump("Foo::__construct");
-  var_dump(new ReflectionClass('Foo')->getConstructor()->getTypeVarNames());
+  var_dump(new ReflectionClass(Foo::class)->getConstructor()->getTypeVarNames());
   var_dump("Foo::bar");
-  var_dump(new ReflectionClass('Foo')->getMethod('bar')->getTypeVarNames());
+  var_dump(new ReflectionClass(Foo::class)->getMethod('bar')->getTypeVarNames());
   var_dump("Foo::baz");
-  var_dump(new ReflectionClass('Foo')->getMethod('baz')->getTypeVarNames());
+  var_dump(new ReflectionClass(Foo::class)->getMethod('baz')->getTypeVarNames());
   var_dump("Foo::buzz");
-  var_dump(new ReflectionClass('Foo')->getMethod('buzz')->getTypeVarNames());
+  var_dump(new ReflectionClass(Foo::class)->getMethod('buzz')->getTypeVarNames());
   var_dump("ReifiedFoo::bar");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('bar')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('bar')->getTypeVarNames());
   var_dump("ReifiedFoo::baz");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('baz')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('baz')->getTypeVarNames());
   var_dump("ReifiedFoo::bah");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('bah')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('bah')->getTypeVarNames());
   var_dump("ReifiedFoo::bleh");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('bleh')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('bleh')->getTypeVarNames());
   var_dump("ReifiedFoo::meh");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('meh')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('meh')->getTypeVarNames());
   var_dump("ReifiedFoo::bzz");
-  var_dump(new ReflectionClass('ReifiedFoo')->getMethod('bzz')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getMethod('bzz')->getTypeVarNames());
   var_dump("foobar");
   var_dump(new ReflectionFunction('foobar')->getTypeVarNames());
   var_dump("Foo");
-  var_dump(new ReflectionClass('Foo')->getTypeVarNames());
+  var_dump(new ReflectionClass(Foo::class)->getTypeVarNames());
   var_dump("ReifiedFoo");
-  var_dump(new ReflectionClass('ReifiedFoo')->getTypeVarNames());
+  var_dump(new ReflectionClass(ReifiedFoo::class)->getTypeVarNames());
 }

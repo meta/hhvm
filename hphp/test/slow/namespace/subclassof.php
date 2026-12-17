@@ -10,7 +10,7 @@ class A extends D {
 
 <<__EntryPoint>>
 function main_subclassof() :mixed{
-$reflection = new \ReflectionClass( '\A' );
+$reflection = new \ReflectionClass(HH\classname_to_class('\A'));
 
 var_dump(
     $reflection->isAbstract(),

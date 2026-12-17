@@ -11,6 +11,6 @@ class Foo {
 
 <<__EntryPoint>>
 function main_reflection() :mixed{
-$reflect = new ReflectionClass('Foo');
+$reflect = new ReflectionClass(Foo::class);
 var_dump($reflect->getProperties());
 }

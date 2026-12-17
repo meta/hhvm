@@ -37,7 +37,7 @@ function main_entry(): void {
   $rf2 = new ReflectionFunction('func2');
   var_dump($rf2->isGenerator());
 
-  $rc = new ReflectionClass('Foo');
+  $rc = new ReflectionClass(Foo::class);
   foreach($rc->getMethods() as $m) {
   	var_dump($m->isGenerator());
   }

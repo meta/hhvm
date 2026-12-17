@@ -21,7 +21,7 @@ abstract class Abs implements J, X {
 }
 
 function reflect() :mixed{
-  $rc_abs = new ReflectionClass('Abs');
+  $rc_abs = new ReflectionClass(Abs::class);
   echo 'interfaces:', 'hhvm differs slightly from PHP5 slightly here', "\n";
   print_r($rc_abs->getInterfaceNames());
   echo 'constants:', "\n";

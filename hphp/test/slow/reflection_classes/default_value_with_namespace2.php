@@ -17,7 +17,7 @@ namespace Foo\Bar {
 namespace {
   <<__EntryPoint>> function main(): void {
     echo "reflection:\n";
-    $rc = (new \ReflectionClass("Foo\\Derived"))->getMethod('set');
+    $rc = (new \ReflectionClass(Foo\Derived::class))->getMethod('set');
     \var_dump($rc->getParameters()[0]->getDefaultValue());
     \var_dump($rc->getParameters()[0]->getDefaultValueText());
     \var_dump($rc->getParameters()[0]->getDefaultValueConstantName());

@@ -6,7 +6,7 @@ class ExampleClass {
   }
 }
 <<__EntryPoint>> function main(): void {
-$methodV1 = new ReflectionClass('ExampleClass')->getMethod('exampleMethod');
+$methodV1 = new ReflectionClass(ExampleClass::class)->getMethod('exampleMethod');
 $fileViaMethodV1 = $methodV1->getFile();
 var_dump($fileViaMethodV1->getName() === __FILE__);
 var_dump($fileViaMethodV1->getAttributesNamespaced());

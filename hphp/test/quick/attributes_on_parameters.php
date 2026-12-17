@@ -19,7 +19,7 @@ function test($caption, $parameters, $i, $attribute) :mixed{
 }
 
 function run() :mixed{
-    $cls = new ReflectionClass("A");
+    $cls = new ReflectionClass(A::class);
     $ctor = $cls->getConstructor();
     test('1. existing attribute', $ctor->getParameters(), 0, "Annotation");
     test('2. missing attribute', $ctor->getParameters(), 0, "Annotation-missing");

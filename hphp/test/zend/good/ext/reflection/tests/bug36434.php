@@ -19,7 +19,7 @@ public $bar = "1";
 <<__EntryPoint>>
 function main_entry(): void {
 
-  $r = new ReflectionClass('foo');
+  $r = new ReflectionClass(foo::class);
   foreach ($r->getProperties() as $p)
   {
   	echo $p->getName(). " ". $p->getDeclaringClass()->getName()."\n";

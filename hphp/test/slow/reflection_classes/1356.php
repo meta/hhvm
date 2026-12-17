@@ -12,9 +12,9 @@ if ($z) {
  else {
   include '1356-2.inc';
 }
-$r = new ReflectionClass('aaaa');
+$r = new ReflectionClass(aaaa::class);
 var_dump($r->getName());
-$r = new ReflectionClass('bbbb');
+$r = new ReflectionClass(bbbb::class);
 var_dump($r->getName());
 $a = new aaaa;
 $a->f();

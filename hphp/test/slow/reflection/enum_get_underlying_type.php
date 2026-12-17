@@ -25,10 +25,10 @@ class FooBar extends HH\BuiltinEnum<string> {
 class Normcore {}
 
 <<__EntryPoint>> function main(): void {
-  var_dump((new ReflectionClass('Foo'))->getEnumUnderlyingType());
-  var_dump((new ReflectionClass('Bar'))->getEnumUnderlyingType());
-  var_dump((new ReflectionClass('WithNT'))->getEnumUnderlyingType());
-  var_dump((new ReflectionClass('WithT'))->getEnumUnderlyingType());
+  var_dump((new ReflectionClass(Foo::class))->getEnumUnderlyingType());
+  var_dump((new ReflectionClass(Bar::class))->getEnumUnderlyingType());
+  var_dump((new ReflectionClass(WithNT::class))->getEnumUnderlyingType());
+  var_dump((new ReflectionClass(WithT::class))->getEnumUnderlyingType());
   try {
     (new ReflectionClass(FooBar::class))->getEnumUnderlyingType();
   } catch (Exception $e) {

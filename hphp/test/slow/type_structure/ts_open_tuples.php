@@ -16,7 +16,7 @@ function main() :mixed{
   show(type_structure(C::class, 'TV'));
   show(type_structure(C::class, 'TW'));
 
-  $cls = new ReflectionClass('C');
+  $cls = new ReflectionClass(C::class);
   print("\nReflection: TypeConstants:\n");
   foreach ($cls->getTypeConstants() as $cns) {
     print($cns->getName().': '.$cns->getAssignedTypeText()." =>  ");

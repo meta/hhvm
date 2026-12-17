@@ -13,7 +13,7 @@ class BlaMore implements Bla
     }
 }
 <<__EntryPoint>> function main(): void {
-$r = new ReflectionClass('BlaMore');
+$r = new ReflectionClass(BlaMore::class);
 
 var_dump(count($r->getMethods()));
 var_dump($r->getMethod('bla')->isConstructor());

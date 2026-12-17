@@ -21,7 +21,7 @@ class TI {
 
 <<__EntryPoint>>
 function main_1364() :mixed{
-$rc = new ReflectionClass('C1');
+$rc = new ReflectionClass(C1::class);
 $rp = $rc->getProperty('pp');
 var_dump($rp->getTypeText());
 $rp = $rc->getProperty('pField');
@@ -32,7 +32,7 @@ $rp = $rc->getProperty('field1');
 var_dump($rp->getTypeText());
 $rp = $rc->getProperty('sField');
 var_dump($rp->getTypeText());
-$rc = new ReflectionClass('C2');
+$rc = new ReflectionClass(C2::class);
 $rp = $rc->getProperty('field');
 var_dump($rp->getTypeText());
 $rp = $rc->getProperty('field1');
@@ -42,7 +42,7 @@ var_dump($rp->getTypeText());
 $rp = $rc->getProperty('sField');
 var_dump($rp->getTypeText());
 var_dump($rc->hasProperty('pp'));
-$rc = new ReflectionClass('TI');
+$rc = new ReflectionClass(TI::class);
 $rp = $rc->getProperty('tField');
 var_dump($rp->getTypeText());
 $rp = $rc->getProperty('tField1');

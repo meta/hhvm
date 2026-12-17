@@ -3,5 +3,5 @@
 
 <<__EntryPoint>>
 function main_is_user_defined() :mixed{
-var_dump((new ReflectionClass('ReflectionClass'))->isUserDefined());
+var_dump((new ReflectionClass(ReflectionClass::class))->isUserDefined());
 }

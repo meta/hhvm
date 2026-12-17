@@ -35,7 +35,7 @@ class D extends C {
 
 <<__EntryPoint>>
 function main_method_ordering() :mixed{
-$cls = new ReflectionClass('D');
+$cls = new ReflectionClass(D::class);
 var_dump(array_map(
   function($meth) { return $meth->getName(); },
   $cls->getMethods()

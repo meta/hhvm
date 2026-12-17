@@ -11,7 +11,7 @@ trait MyTrait {
 
 <<__EntryPoint>>
 function mymain(): void {
-  $cls = new ReflectionClass(nameof MyTrait);
+  $cls = new ReflectionClass(MyTrait::class);
   var_dump($cls->hasProperty('blahblah'));
   var_dump($cls->hasProperty('withDefaultFromRequireImplements'));
   $props = $cls->getProperties();

@@ -9,7 +9,7 @@ class X {
  use T;
  }
 function test() :mixed{
-  $r = new ReflectionClass('X');
+  $r = new ReflectionClass(X::class);
   foreach ($r->getMethods() as $m) {
     var_dump($m->name);
   }

@@ -15,7 +15,7 @@ function f($a) :mixed{
 
 <<__EntryPoint>>
 function main_1362() :mixed{
-$r = new ReflectionClass('A');
+$r = new ReflectionClass(A::class);
 $a = $r->getProperties();
  f($a);
 $a = $r->getProperties(ReflectionProperty::IS_PUBLIC);

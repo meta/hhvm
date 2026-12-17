@@ -9,7 +9,7 @@ class foo {
 class bar extends foo {
 }
 <<__EntryPoint>> function main(): void {
-$foo = new ReflectionClass("foo");
+$foo = new ReflectionClass(foo::class);
 var_dump($foo->getConstant("cons"));
 var_dump($foo->getConstant("cons1"));
 var_dump($foo->getConstant("cons2"));

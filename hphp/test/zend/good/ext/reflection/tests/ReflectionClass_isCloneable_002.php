@@ -11,10 +11,10 @@ interface baz {
 
 <<__EntryPoint>>
 function main_entry(): void {
-  $obj = new ReflectionClass('foo');
+  $obj = new ReflectionClass(foo::class);
   var_dump($obj->isCloneable());
-  $obj = new ReflectionClass('bar');
+  $obj = new ReflectionClass(bar::class);
   var_dump($obj->isCloneable());
-  $obj = new ReflectionClass('baz');
+  $obj = new ReflectionClass(baz::class);
   var_dump($obj->isCloneable());
 }

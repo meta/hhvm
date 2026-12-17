@@ -9,7 +9,7 @@ class Test2 extends Test {
     public static $data3 = 3;
 }
 <<__EntryPoint>> function main(): void {
-$r = new ReflectionClass('Test2');
+$r = new ReflectionClass(Test2::class);
 $m = $r->getStaticProperties();
 
 $m['data1'] = 100;

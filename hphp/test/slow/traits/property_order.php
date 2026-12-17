@@ -14,7 +14,7 @@ class X extends U {
 }
 
 function main() :mixed{
-  $r = new ReflectionClass('X');
+  $r = new ReflectionClass(X::class);
   $props = $r->getProperties();
   foreach ($props as $p) {
     var_dump($p->name);

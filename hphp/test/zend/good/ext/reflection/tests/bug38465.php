@@ -15,7 +15,7 @@ class Bar extends Foo {
 
 class Test {
     function __construct() {
-        $clazz = new ReflectionClass('Bar');
+        $clazz = new ReflectionClass(Bar::class);
         foreach ($clazz->getMethods() as $method) {
             foreach ($method->getParameters() as $param) {
                 if ($param->isDefaultValueAvailable()) {
@@ -32,7 +32,7 @@ function main_entry(): void {
 
   echo "From global scope:\n";
 
-  $clazz = new ReflectionClass('Bar');
+  $clazz = new ReflectionClass(Bar::class);
   foreach ($clazz->getMethods() as $method) {
       foreach ($method->getParameters() as $param) {
           if ($param->isDefaultValueAvailable()) {

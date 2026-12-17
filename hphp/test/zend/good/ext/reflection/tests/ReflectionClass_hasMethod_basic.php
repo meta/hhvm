@@ -24,7 +24,7 @@ class C {
 <<__EntryPoint>>
 function main_entry(): void {
   //New instance of class C - defined below
-  $rc = new ReflectionClass("C");
+  $rc = new ReflectionClass(C::class);
 
   //Check if C has public method publicFoo
   var_dump($rc->hasMethod('publicFoo'));

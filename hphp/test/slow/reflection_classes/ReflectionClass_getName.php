@@ -2,5 +2,5 @@
 
 <<__EntryPoint>>
 function main() :mixed{
-    var_dump((new ReflectionClass('A'))->getName());
+    var_dump((new ReflectionClass(A::class))->getName());
 }

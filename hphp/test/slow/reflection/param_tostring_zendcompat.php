@@ -25,7 +25,7 @@ class Foo {
 
 <<__EntryPoint>>
 function main_param_tostring_zendcompat() :mixed{
-$method = (new ReflectionClass('Foo'))->getMethod('bar');
+$method = (new ReflectionClass(Foo::class))->getMethod('bar');
 
 var_dump(
   array_map(

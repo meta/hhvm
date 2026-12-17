@@ -71,17 +71,17 @@ class Baz3 {
 }
 
 function test_class_reflector() :mixed{
-  $ifoo_reflector = new ReflectionClass("IFoo");
+  $ifoo_reflector = new ReflectionClass(IFoo::class);
   foreach ($ifoo_reflector->getMethods() as $method) {
     \var_dump($method->getName());
     \var_dump($method->isAbstract());
   }
-  $foo_reflector = new ReflectionClass("Foo");
+  $foo_reflector = new ReflectionClass(Foo::class);
   foreach ($foo_reflector->getMethods() as $method) {
     \var_dump($method->getName());
     \var_dump($method->isAbstract());
   }
-  $baz_reflector = new ReflectionClass("Baz");
+  $baz_reflector = new ReflectionClass(Baz::class);
   foreach ($baz_reflector->getMethods() as $method) {
     \var_dump($method->getName());
     \var_dump($method->isAbstract());

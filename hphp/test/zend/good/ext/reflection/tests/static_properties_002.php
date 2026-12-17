@@ -39,7 +39,7 @@ derived::inc();
 base::show();
 derived::show();
 
-$r = new ReflectionClass('derived');
+$r = new ReflectionClass(derived::class);
 echo 'Number of properties: '. count($r->getStaticProperties()) . "\n";
 
 echo "Done\n";

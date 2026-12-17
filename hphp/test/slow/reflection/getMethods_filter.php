@@ -7,6 +7,6 @@ abstract class Test {
 
 <<__EntryPoint>>
 function main_get_methods_filter() :mixed{
-$refl = new ReflectionClass('Test');
+$refl = new ReflectionClass(Test::class);
 var_dump($refl->getMethods(ReflectionMethod::IS_ABSTRACT)[0]->name);
 }

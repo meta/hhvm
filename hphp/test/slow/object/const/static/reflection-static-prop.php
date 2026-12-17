@@ -6,7 +6,7 @@ class A {
 }
 
 <<__EntryPoint>> function main(): void {
-  $rb = new ReflectionClass("A");
+  $rb = new ReflectionClass(A::class);
 
   // Non-const Static property
   $rb->setStaticPropertyValue('bar', 50);

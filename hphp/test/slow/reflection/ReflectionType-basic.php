@@ -38,5 +38,5 @@ var_dump($rt2->isBuiltin());
 
 // This will trigger an error since it is not ReflectionParameter or
 // ReflectionFunctionAbstract
-$rt3 = new ReflectionType(new ReflectionClass('Exception'));
+$rt3 = new ReflectionType(new ReflectionClass(Exception::class));
 }

@@ -53,30 +53,30 @@ class UseT {
 function main_1363() {
 $rf = new ReflectionFunction('foo');
 var_dump($rf->getReturnTypeText());
-$rc = new ReflectionClass('C');
+$rc = new ReflectionClass(C::class);
 $rm = $rc->getMethod('goo');
 var_dump($rm->getReturnTypeText());
 $rm = $rc->getMethod('blah');
 var_dump($rm->getReturnTypeText());
-$rc = new ReflectionClass('C1');
+$rc = new ReflectionClass(C1::class);
 $rm = $rc->getMethod('goo');
 var_dump($rm->getReturnTypeText());
-$rc = new ReflectionClass('C2');
+$rc = new ReflectionClass(C2::class);
 $rm = $rc->getMethod('goo');
 var_dump($rm->getReturnTypeText());
 $rm = $rc->getMethod('foo');
 var_dump($rm->getReturnTypeText());
 $rm = $rc->getMethod('bar');
 var_dump($rm->getReturnTypeText());
-$rc = new ReflectionClass('I');
+$rc = new ReflectionClass(I::class);
 $rm = $rc->getMethod('m');
 var_dump($rm->getReturnTypeText());
 $rm = $rc->getMethod('n');
 var_dump($rm->getReturnTypeText());
-$rc = new ReflectionClass('I1');
+$rc = new ReflectionClass(I1::class);
 $rm = $rc->getMethod('m');
 var_dump($rm->getReturnTypeText());
-$rc = new ReflectionClass('UseT');
+$rc = new ReflectionClass(UseT::class);
 $rm = $rc->getMethod('t');
 var_dump($rm->getReturnTypeText());
 }

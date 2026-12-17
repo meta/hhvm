@@ -11,10 +11,10 @@ class A extends D {
 class C extends A {
 }
 <<__EntryPoint>> function main(): void {
-$ra = new ReflectionClass('A');
-$rc = new ReflectionClass('C');
-$rd = new ReflectionClass('D');
-$re = new ReflectionClass('E');
+$ra = new ReflectionClass(A::class);
+$rc = new ReflectionClass(C::class);
+$rd = new ReflectionClass(D::class);
+$re = new ReflectionClass(E::class);
 
 $ca = $ra->newInstance();
 $cc = $rc->newInstance();

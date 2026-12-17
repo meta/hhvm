@@ -34,8 +34,8 @@ function main() :mixed{
   var_dump((new ReflectionMethod('C::g')->isInternalToModule()));
   var_dump((new ReflectionMethod('C::g_static')->isInternalToModule()));
 
-  var_dump((new ReflectionClass('C')->isInternalToModule()));
-  var_dump((new ReflectionClass('D')->isInternalToModule()));
+  var_dump((new ReflectionClass(C::class)->isInternalToModule()));
+  var_dump((new ReflectionClass(D::class)->isInternalToModule()));
 
   var_dump((new ReflectionProperty('E', 'p0')->isInternalToModule()));
   var_dump((new ReflectionProperty('E', 'p1')->isInternalToModule()));

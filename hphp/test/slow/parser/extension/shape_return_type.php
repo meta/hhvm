@@ -30,7 +30,7 @@ $shape = HH\ExperimentalParserUtils\find_class_method_shape_return_type($a, "f")
 var_dump(HH\ExperimentalParserUtils\extract_shape_comments($shape));
 
 
-$rd = new ReflectionClass("D");
+$rd = new ReflectionClass(D::class);
 $description = null;
 while ($rd !== false) {
   $d = HH\ExperimentalParserUtils\find_class_body($json, $rd->getName());

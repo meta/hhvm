@@ -2,7 +2,7 @@
 
 function resolve_to_constant($code)
 :mixed{
-    $refl = new ReflectionClass('Memcached');
+    $refl = new ReflectionClass(Memcached::class);
     $c = $refl->getConstants();
 
     foreach($c as $name => $value) {

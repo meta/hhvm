@@ -35,18 +35,18 @@ class E_str {}
 
 <<__EntryPoint>>
 function main(): void {
-  $c_str = new ReflectionClass(nameof C_str);
+  $c_str = new ReflectionClass(C_str::class);
   var_dump($c_str->getAttributeClass(TakesStr::class));
-  $c_cls = new ReflectionClass(nameof C_cls);
+  $c_cls = new ReflectionClass(C_cls::class);
   var_dump($c_cls->getAttributeClass(TakesStr::class));
 
-  $d_cls = new ReflectionClass(nameof D_cls);
+  $d_cls = new ReflectionClass(D_cls::class);
   var_dump($d_cls->getAttributeClass(TakesClsname::class));
-  $d_str = new ReflectionClass(nameof D_str);
+  $d_str = new ReflectionClass(D_str::class);
   var_dump($d_str->getAttributeClass(TakesClsname::class));
 
-  $e_cls = new ReflectionClass(nameof E_cls);
+  $e_cls = new ReflectionClass(E_cls::class);
   var_dump($e_cls->getAttributeClass(TakesCls::class));
-  $e_str = new ReflectionClass(nameof E_str);
+  $e_str = new ReflectionClass(E_str::class);
   var_dump($e_str->getAttributeClass(TakesCls::class));
 }

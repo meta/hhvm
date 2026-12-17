@@ -21,7 +21,7 @@ function test_invoke($ref, $instance) :mixed{
 
 <<__EntryPoint>>
 function main_reflection_class_invoke_args() :mixed{
-$class = new ReflectionClass('Foo');
+$class = new ReflectionClass(Foo::class);
 $static_method = $class->getMethod('bar');
 $instance_method = $class->getMethod('baz');
 

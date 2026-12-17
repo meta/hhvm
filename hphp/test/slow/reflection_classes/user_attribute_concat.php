@@ -9,6 +9,6 @@ class C {
 
 <<__EntryPoint>>
 function main_user_attribute_concat() :mixed{
-$r = new ReflectionClass("C");
+$r = new ReflectionClass(C::class);
 var_dump($r->getAttributes());
 }

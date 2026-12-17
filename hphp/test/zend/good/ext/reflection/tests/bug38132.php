@@ -4,7 +4,7 @@ class foo {
     static public $a = 'a';
 }
 <<__EntryPoint>> function main(): void {
-$class = new ReflectionClass('foo');
+$class = new ReflectionClass(foo::class);
 $properties = $class->getStaticProperties();
 var_dump($properties, array_keys($properties));
 var_dump(isset($properties['*bar']));

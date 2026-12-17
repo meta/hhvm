@@ -6,7 +6,7 @@ class Foo
     protected $foo = 'foo';
 }
 <<__EntryPoint>> function main(): void {
-$class = new ReflectionClass('Foo');
+$class = new ReflectionClass(Foo::class);
 
 var_dump($class->getDefaultProperties());
 

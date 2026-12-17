@@ -9,7 +9,7 @@ namespace Foo\Bar {
 
 namespace {
   <<__EntryPoint>> function main():void {
-    $rc = new ReflectionClass("Foo\\Bar\\A");
+    $rc = new ReflectionClass(Foo\Bar\A::class);
     \var_dump($rc->isInterface());
     \var_dump($rc->getMethod('set')->getParameters()[0]->getDefaultValue());
     \var_dump($rc->getMethod('set')->getParameters()[0]->getDefaultValueText());

@@ -15,5 +15,5 @@ class ToStringSubject {
 
 <<__EntryPoint>>
 function main(): void {
-  echo (new ReflectionClass('ToStringSubject'))->__toString();
+  echo (new ReflectionClass(ToStringSubject::class))->__toString();
 }

@@ -7,5 +7,5 @@ class Herp {
 
 <<__EntryPoint>>
 function main_whitespace_reflectionmethod_arraydefault() :mixed{
-  var_dump((new ReflectionClass('Herp'))->__toString());
+  var_dump((new ReflectionClass(Herp::class))->__toString());
 }

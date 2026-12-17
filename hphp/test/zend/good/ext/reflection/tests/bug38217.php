@@ -13,10 +13,10 @@ class Object1 {
 <<__EntryPoint>>
 function main_entry(): void {
 
-  $class= new ReflectionClass('Object0');
+  $class= new ReflectionClass(Object0::class);
   var_dump($class->newInstanceArgs());
 
-  $class= new ReflectionClass('Object1');
+  $class= new ReflectionClass(Object1::class);
   try { var_dump($class->newInstanceArgs()); } catch (Exception $e) { var_dump($e->getMessage()); }
   var_dump($class->newInstanceArgs(vec['test']));
 

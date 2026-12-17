@@ -8,7 +8,7 @@ class foo {
 }
 <<__EntryPoint>> function main(): void {
 $c1 = new foo();
-$c2 = (new ReflectionClass('foo'))->newInstance();
-$c3 = (new ReflectionClass('foo'))->newInstanceArgs(vec[]);
-$no_c = (new ReflectionClass('foo'))->newInstanceWithoutConstructor();
+$c2 = (new ReflectionClass(foo::class))->newInstance();
+$c3 = (new ReflectionClass(foo::class))->newInstanceArgs(vec[]);
+$no_c = (new ReflectionClass(foo::class))->newInstanceWithoutConstructor();
 }

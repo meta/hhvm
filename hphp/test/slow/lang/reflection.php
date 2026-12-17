@@ -139,10 +139,10 @@ function entrypoint_reflection(): void {
   var_dump((new ReflectionFunction('g'))->__toString());
   print "\n";
 
-  $rb = new ReflectionClass("B");
+  $rb = new ReflectionClass(B::class);
 
   print "--- export() ---\n";
-  var_dump((new ReflectionClass('B'))->__toString());
+  var_dump((new ReflectionClass(B::class))->__toString());
   print "\n";
 
   print "--- getConstant() ---\n";

@@ -15,7 +15,7 @@ abstract class A {
 
 <<__EntryPoint>>
 function main() :mixed{
-  $a = new ReflectionClass('A');
+  $a = new ReflectionClass(A::class);
   foreach ($a->getTypeConstants() as $tc) {
     echo $tc->getName()
          . ' '

@@ -1,6 +1,6 @@
 <?hh <<__EntryPoint>> function main(): void {
 echo "--SQLite3::open--\n";
-$ro = new ReflectionClass('SQLite3');
+$ro = new ReflectionClass(SQLite3::class);
 $mo = $ro->getMethod('open');
 $params = $mo->getParameters();
 var_dump($params[1]->isDefaultValueAvailable());

@@ -31,7 +31,7 @@ final class B extends A {
 
 <<__EntryPoint>>
 function main() :mixed{
-  $a_cls = new ReflectionClass('A');
+  $a_cls = new ReflectionClass(A::class);
   var_dump($a_cls->getConstants());
   var_dump($a_cls->getAbstractConstantNames());
   $ordered_type_constants_meth =
@@ -46,11 +46,11 @@ function main() :mixed{
   var_dump($a_cls->getMethods());
   var_dump($a_cls->getProperties());
   var_dump($a_cls->getStaticProperties());
-  $b_cls = new ReflectionClass('B');
+  $b_cls = new ReflectionClass(B::class);
   var_dump($b_cls->newInstanceArgs(vec[null]));
   var_dump($b_cls->getTraitNames());
   var_dump($b_cls->getTraits());
-  $bing_cls = new ReflectionClass('TBing');
+  $bing_cls = new ReflectionClass(TBing::class);
   var_dump($bing_cls->getRequirementNames());
   var_dump($bing_cls->getRequirements());
 }

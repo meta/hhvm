@@ -19,7 +19,7 @@ trait T {
 
 <<__EntryPoint>>
 function main() : void {
-  $rc = new ReflectionClass("T");
+  $rc = new ReflectionClass(T::class);
 
   echo " -- getRequirementNames --\n";
   foreach ($rc->getRequirementNames() as $req) {

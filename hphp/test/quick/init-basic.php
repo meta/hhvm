@@ -29,5 +29,5 @@ class C {
   $c = new C;
   var_dump($v1, $v2, $v3, $v4, $v5, $v6, $v7,
            C::$vec1, C::$vec2, C::$vec3, $c->vec4,
-           $c::VEC5, (new ReflectionClass('C'))->getAttributes());
+           $c::VEC5, (new ReflectionClass(C::class))->getAttributes());
 }

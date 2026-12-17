@@ -14,10 +14,10 @@ namespace foo {
     $x = new \ReflectionFunction('foo\test');
     \var_dump($x->getDocComment());
 
-    $x = new \ReflectionClass('foo\bar');
+    $x = new \ReflectionClass(\foo\bar::class);
     \var_dump($x->getDocComment());
 
-    $x = new \ReflectionClass('foo\foo');
+    $x = new \ReflectionClass(\foo\foo::class);
     \var_dump($x->getDocComment());
     }
 }

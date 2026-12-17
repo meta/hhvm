@@ -15,6 +15,6 @@ class B extends A {
 
 <<__EntryPoint>>
 function main_child_parent_property_ordering() :mixed{
-$class = new ReflectionClass("B");
+$class = new ReflectionClass(B::class);
 var_dump($class->getProperties());
 }

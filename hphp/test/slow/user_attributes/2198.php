@@ -13,7 +13,7 @@ function f() :mixed{
 
 <<__EntryPoint>>
 function main_2198() :mixed{
-$rc = new ReflectionClass('C');
+$rc = new ReflectionClass(C::class);
 $attrs = $rc->getAttributes();
 ksort(inout $attrs);
 var_dump($attrs);

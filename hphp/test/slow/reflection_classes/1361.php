@@ -13,8 +13,8 @@ function foo() :mixed{
 <<__EntryPoint>>
 function main_1361() :mixed{
 ;
-$klass = new ReflectionClass('C');
+$klass = new ReflectionClass(C::class);
 var_dump($klass->implementsInterface('A'));
-$inter = new ReflectionClass('B');
+$inter = new ReflectionClass(B::class);
 var_dump($inter->hasMethod('foo'));
 }

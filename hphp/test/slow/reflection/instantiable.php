@@ -10,9 +10,9 @@ class E {
 
 <<__EntryPoint>>
 function main_instantiable() :mixed{
-var_dump((new ReflectionClass('A'))->isInstantiable());
-var_dump((new ReflectionClass('B'))->isInstantiable());
-var_dump((new ReflectionClass('C'))->isInstantiable());
-var_dump((new ReflectionClass('D'))->isInstantiable());
-var_dump((new ReflectionClass('E'))->isInstantiable());
+var_dump((new ReflectionClass(A::class))->isInstantiable());
+var_dump((new ReflectionClass(B::class))->isInstantiable());
+var_dump((new ReflectionClass(C::class))->isInstantiable());
+var_dump((new ReflectionClass(D::class))->isInstantiable());
+var_dump((new ReflectionClass(E::class))->isInstantiable());
 }

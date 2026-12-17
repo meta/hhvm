@@ -9,7 +9,7 @@ class Extended extends Base {
     public $foo = 'zim';
 }
 <<__EntryPoint>> function main(): void {
-$reflect = new ReflectionClass('Extended');
+$reflect = new ReflectionClass(Extended::class);
 $props = $reflect->getProperties();
 echo $props[0]->getDocComment();
 }

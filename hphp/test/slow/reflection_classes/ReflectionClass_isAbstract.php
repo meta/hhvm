@@ -2,5 +2,5 @@
 
 <<__EntryPoint>>
 function main() :mixed{
-    var_dump((new ReflectionClass('A'))->isAbstract());
+    var_dump((new ReflectionClass(A::class))->isAbstract());
 }

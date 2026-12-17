@@ -14,6 +14,6 @@ class C extends B {
   $c = new C();
   $c->A();
   $c->a();
-  $r = new ReflectionClass("C");
+  $r = new ReflectionClass(C::class);
   var_dump($r->getMethods());
 }

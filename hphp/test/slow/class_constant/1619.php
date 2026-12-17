@@ -16,7 +16,7 @@ class Test implements ITest {
 function main_1619() :mixed{
 $t = new Test();
 $t->foo();
-$rc = new ReflectionClass('Test');
+$rc = new ReflectionClass(Test::class);
 $method = $rc->getMethod('foo');
 foreach ($method->getParameters() as $param) {
   var_dump($param->getDefaultValue());

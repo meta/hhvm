@@ -14,10 +14,10 @@ interface this_is_an_interface {
 
 <<__EntryPoint>>
 function main_1994() :mixed{
-$rclass = new ReflectionClass('this_is_a_class');
+$rclass = new ReflectionClass(this_is_a_class::class);
 var_dump($rclass->isTrait());
-$rtrait = new ReflectionClass('this_is_a_trait');
+$rtrait = new ReflectionClass(this_is_a_trait::class);
 var_dump($rtrait->isTrait());
-$rinterface = new ReflectionClass('this_is_an_interface');
+$rinterface = new ReflectionClass(this_is_an_interface::class);
 var_dump($rinterface->isTrait());
 }

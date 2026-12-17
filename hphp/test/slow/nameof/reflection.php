@@ -12,7 +12,7 @@ class C extends A {
 
 <<__EntryPoint>>
 function main(): void {
-  $c = new ReflectionClass("C");
+  $c = new ReflectionClass(C::class);
   $m = $c->getMethod("f");
   foreach ($m->getParameters() as $p) {
     echo $p->getName();
