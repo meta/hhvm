@@ -476,6 +476,140 @@ std::tuple<SubclassMetadata, InitTypesMetadata, std::vector<InterfaceConflicts>>
 flatten_classes(Index::IndexData& index, IndexFlattenMetadata meta);
 
 LocalFlattenOutput flatten_classes_local(Index::IndexData& index);
+
+// Lazily builds the FuncFamily for a FuncFamily2, with and without its
+// non-regular methods. Doesn't own the FuncFamily2.
+struct FFState {
+  explicit FFState(const FuncFamily2& ff) : m_ff{&ff} {}
+  const FuncFamily2* m_ff;
+  LockFreeLazyPtrNoDelete<FuncFamily> m_notExpanded;
+  LockFreeLazyPtrNoDelete<FuncFamily> m_expanded;
+
+  FuncFamily* notExpanded(Index::IndexData& index) {
+    return const_cast<FuncFamily*>(
+      &m_notExpanded.get([&] { return make(index, false); })
+    );
+  }
+  FuncFamily* expanded(Index::IndexData& index) {
+    return const_cast<FuncFamily*>(
+      &m_expanded.get([&] { return make(index, true); })
+    );
+  }
+
+  FuncFamily* make(Index::IndexData& index, bool expanded) const {
+    FuncFamily::PFuncVec funcs;
+    funcs.reserve(
+      m_ff->m_regular.size() +
+      (expanded
+       ? 0
+       : (m_ff->m_nonRegularPrivate.size() + m_ff->m_nonRegular.size())
+      )
+    );
+
+    for (auto const& m : m_ff->m_regular) {
+      funcs.emplace_back(func_from_meth_ref(index, m), true);
+    }
+    for (auto const& m : m_ff->m_nonRegularPrivate) {
+      funcs.emplace_back(func_from_meth_ref(index, m), true);
+    }
+    if (!expanded) {
+      for (auto const& m : m_ff->m_nonRegular) {
+        funcs.emplace_back(func_from_meth_ref(index, m), false);
+      }
+    }
+
+    auto const extra = !expanded && !m_ff->m_nonRegular.empty() &&
+      (m_ff->m_regular.size() + m_ff->m_nonRegularPrivate.size()) > 1;
+
+    std::sort(
+      begin(funcs), end(funcs),
+      [] (FuncFamily::PossibleFunc a, const FuncFamily::PossibleFunc b) {
+        if (a.inRegular() && !b.inRegular()) return true;
+        if (!a.inRegular() && b.inRegular()) return false;
+        return string_data_lt_type{}(a.ptr()->cls->name, b.ptr()->cls->name);
+      }
+    );
+    funcs.shrink_to_fit();
+
+    assertx(funcs.size() > 1);
+
+    auto const convert = [&] (const FuncFamily2::StaticInfo& in) {
+      FuncFamily::StaticInfo out;
+      out.m_numInOut = in.m_numInOut;
+      out.m_requiredCoeffects = in.m_requiredCoeffects;
+      out.m_coeffectRules = in.m_coeffectRules;
+      out.m_paramPreps = in.m_paramPreps;
+      out.m_minNonVariadicParams = in.m_minNonVariadicParams;
+      out.m_maxNonVariadicParams = in.m_maxNonVariadicParams;
+      out.m_isReadonlyReturn = in.m_isReadonlyReturn;
+      out.m_isReadonlyThis = in.m_isReadonlyThis;
+      out.m_supportsAER = in.m_supportsAER;
+      out.m_maybeReified = in.m_maybeReified;
+      out.m_maybeCaresAboutDynCalls = in.m_maybeCaresAboutDynCalls;
+      out.m_maybeBuiltin = in.m_maybeBuiltin;
+      out.m_mayHaveNamedParams = in.m_mayHaveNamedParams;
+
+      auto const it = index.funcFamilyStaticInfos.find(out);
+      if (it != end(index.funcFamilyStaticInfos)) return it->first.get();
+      return index.funcFamilyStaticInfos.insert(
+        std::make_unique<FuncFamily::StaticInfo>(std::move(out)),
+        false
+      ).first->first.get();
+    };
+
+    auto newFuncFamily =
+      std::make_unique<FuncFamily>(std::move(funcs), extra);
+
+    always_assert(m_ff->m_allStatic);
+    if (m_ff->m_regularStatic) {
+      const FuncFamily::StaticInfo* reg = nullptr;
+      if (expanded || extra) reg = convert(*m_ff->m_regularStatic);
+      newFuncFamily->m_all.m_static =
+        expanded ? reg : convert(*m_ff->m_allStatic);
+      if (extra) {
+        newFuncFamily->m_regular = std::make_unique<FuncFamily::Info>();
+        newFuncFamily->m_regular->m_static = reg;
+      }
+    } else {
+      newFuncFamily->m_all.m_static = convert(*m_ff->m_allStatic);
+    }
+
+    return index.funcFamilies.insert(
+      std::move(newFuncFamily),
+      false
+    ).first->first.get();
+  }
+};
+
+using FFStateMap = hphp_fast_map<FuncFamily2::Id, std::unique_ptr<FFState>>;
+
+void clear_overridden_methods(Index::IndexData&, const ClassInfo&);
+void convert_method_families(Index::IndexData&,
+                             ClassInfo&,
+                             const SStringToOneT<FuncFamilyEntry>&,
+                             const FFStateMap&);
+void add_name_only_method_family(Index::IndexData&,
+                                 SString,
+                                 const FuncFamilyEntry&,
+                                 const FFStateMap&);
+void link_func_families(Index::IndexData&);
+Index::IndexData::MethodFamilyEntry
+make_name_only_method_family(Index::IndexData&,
+                             const FuncFamilyEntry&,
+                             const FFStateMap&);
+
+//////////////////////////////////////////////////////////////////////
+
+void build_subclass_lists(Index::IndexData& index,
+                          SubclassMetadata meta,
+                          InitTypesMetadata& initTypesMeta);
+void build_subclass_lists_local(
+  Index::IndexData& index,
+  TSStringToOneT<SStringSet> missingMethods
+);
+
+void init_types(Index::IndexData& index, InitTypesMetadata meta);
+void init_types_local(Index::IndexData& index);
 //////////////////////////////////////////////////////////////////////
 
 }
