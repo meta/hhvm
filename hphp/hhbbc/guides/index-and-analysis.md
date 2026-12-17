@@ -14,6 +14,24 @@ queries go through the `IIndex` interface.
 
 Both implement `IIndex`. Code should use `IIndex&` for portability.
 
+### Source layout 📋
+
+| File | Contents |
+|------|----------|
+| `index.cpp` | The `Index` class: building it (driving the passes below), whole-program queries, and the update step |
+| `index/internal.h` | Types shared by the index TUs: `Index::IndexData`, `ClassInfo`/`ClassInfo2`, `FuncInfo`/`FuncInfo2`, func families |
+| `index/build.h` | Declarations for the index build passes, plus the hierarchical work bucketing they share |
+| `index/analysis-index.h`, `.cpp` | `AnalysisIndex::IndexData` and the `AnalysisIndex` implementation |
+| `index/analysis-scheduler.cpp` | `AnalysisScheduler` and `AnalysisWorklist` |
+| `index/class-graph.h`, `.cpp` | `ClassGraph` |
+| `index/res.cpp` | `res::Class` and `res::Func` |
+| `index/remote-local.cpp` | Moving the index between its remote (extern-worker) and local forms (`make_remote`, `make_local`, `materialize_index_input`) |
+| `index/flatten.cpp` | Remote class flattening (`flatten_classes`) |
+| `index/flatten-local.cpp` | Local class flattening (`flatten_classes_local`) |
+| `index/subclass.cpp` | Subclass lists and init types (`build_subclass_lists`, `init_types`, and their local versions) |
+| `index/bundle.cpp` | Class bundling (`bundle_classes`) |
+| `index/invariants.cpp` | Index invariant checks (`check_invariants`, `check_local_invariants`) |
+
 ### res::Class and res::Func
 
 **`res::Class`** is an opaque handle (`Either<void*, const StringData*>`) —
@@ -100,8 +118,8 @@ Carries analysis output: `inferredReturn`, `effectFree`, `closureUseTypes`,
 ## Pitfalls
 
 - **Don't introduce mutable shared state during parallel analysis** — analysis must be a pure function of immutable program + Index
-- **Don't modify `index.cpp` without understanding the thread safety model** — concurrent reads during analysis, single-threaded writes during update
+- **Don't modify the Index (`index.cpp`, `index/`) without understanding the thread safety model** — concurrent reads during analysis, single-threaded writes during update
 - **Don't assume Index types are final before fixed point** — early iterations are conservative
 - **Don't manually construct UnitEmitters** to feed HHBBC — use `WholeProgramInput` API in `hhbbc.h`
 
-Key files: `index.h`, `index.cpp`, `whole-program.cpp`, `analyze.h`.
+Key files: `index.h`, `index.cpp`, `index/`, `whole-program.cpp`, `analyze.h`.
