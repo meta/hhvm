@@ -612,6 +612,9 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta);
 void init_types_local(Index::IndexData& index);
 
 void bundle_classes(Index::IndexData& index);
+
+void check_invariants(const Index::IndexData& index);
+void check_local_invariants(const Index::IndexData& index);
 //////////////////////////////////////////////////////////////////////
 
 }
