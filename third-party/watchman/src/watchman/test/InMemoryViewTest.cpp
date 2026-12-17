@@ -531,6 +531,51 @@ TEST_P(InMemoryViewTest, waitUntilReadyToQuery_waits_for_initial_crawl) {
   std::move(syncFuture).get();
 }
 
+TEST_P(InMemoryViewTest, time_generator_with_timestamp_since) {
+  fs.defineContents({FAKEFS_ROOT "root"});
+
+  auto root = std::make_shared<Root>(
+      fs, root_path, "fs_type", w_string_to_json("{}"), config, view, [] {});
+
+  InMemoryView::IoThreadState state{std::chrono::minutes(5)};
+  EXPECT_EQ(Continue::Continue, view->stepIoThread(root, state, pending));
+
+  // The iothread takes both reports in one step. It looks at `late` before it
+  // crawls `dir`, so `dir/created` is ahead of `late` in the list of recent
+  // files, with the older time of the report of `dir`.
+  fs.defineContents({FAKEFS_ROOT "root/dir/created", FAKEFS_ROOT "root/late"});
+  pending.lock()->add(
+      FAKEFS_ROOT "root/dir",
+      std::chrono::system_clock::from_time_t(100),
+      W_PENDING_VIA_NOTIFY);
+  pending.lock()->add(
+      FAKEFS_ROOT "root/late",
+      std::chrono::system_clock::from_time_t(102),
+      W_PENDING_VIA_NOTIFY);
+  pending.lock()->ping();
+  EXPECT_EQ(Continue::Continue, view->stepIoThread(root, state, pending));
+
+  Query query;
+  query.fieldList.add("name");
+
+  const auto changedSince = [&](time_t since) {
+    QueryContext ctx{&query, root, false};
+    ctx.since = QuerySince::Timestamp{since};
+    view->timeGenerator(&query, &ctx);
+    std::set<std::string> names;
+    for (const auto& file : ctx.resultsArray) {
+      names.emplace(file.asCString());
+    }
+    return names;
+  };
+
+  const std::set<std::string> all{"dir", "dir/created", "late"};
+  EXPECT_EQ(all, changedSince(100));
+  EXPECT_EQ(std::set<std::string>{"late"}, changedSince(101));
+  EXPECT_EQ(std::set<std::string>{"late"}, changedSince(102));
+  EXPECT_EQ(std::set<std::string>{}, changedSince(103));
+}
+
 TEST_P(InMemoryViewTest, directory_removal_does_not_report_parent) {
   getLog().setStdErrLoggingLevel(DBG);
 

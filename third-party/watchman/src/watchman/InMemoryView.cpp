@@ -570,14 +570,14 @@ void InMemoryView::timeGenerator(const Query* query, QueryContext* ctx) const {
 
   for (watchman_file* f = view->getLatestFile(); f; f = f->next) {
     ctx->bumpNumWalked();
-    // Note that we use <= for the time comparisons in here so that we
-    // report the things that changed inclusive of the boundary presented.
-    // This is especially important for clients using the coarse unix
-    // timestamp as the since basis, as they would be much more
-    // likely to miss out on changes if we didn't.
+    // The list is ordered by tick, not by timestamp, so an older timestamp
+    // does not end the walk. Things that changed in the second of the
+    // boundary presented are reported. This is especially important for
+    // clients using the coarse unix timestamp as the since basis, as they
+    // would be much more likely to miss out on changes if we didn't.
     if (auto* since_ts = std::get_if<QuerySince::Timestamp>(&ctx->since.since);
-        since_ts && f->otime.timestamp <= since_ts->time) {
-      break;
+        since_ts && f->otime.timestamp < since_ts->time) {
+      continue;
     }
     if (auto* since_clock = std::get_if<QuerySince::Clock>(&ctx->since.since);
         since_clock && f->otime.ticks <= since_clock->ticks) {
