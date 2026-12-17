@@ -16,11 +16,20 @@
 
 #pragma once
 
-#include "hphp/runtime/vm/class.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "hphp/runtime/base/types.h"
+#include "hphp/util/assertions.h"
 #include "hphp/util/optional.h"
 
 namespace HPHP {
 ///////////////////////////////////////////////////////////////////////////////
+struct Func;
+struct TypedValue;
+
 namespace jit {
 struct SSATmp;
 namespace irgen {

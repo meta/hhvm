@@ -23,13 +23,15 @@
 #include "hphp/hhbbc/options.h"
 
 #include "hphp/runtime/vm/repo-global-data.h"
-#include "hphp/runtime/vm/unit-emitter.h"
 
 #include "hphp/util/coro.h"
 #include "hphp/util/extern-worker.h"
 #include "hphp/util/struct-log.h"
 
 namespace HPHP {
+
+struct UnitEmitter;
+
 namespace HHBBC {
 
 /*

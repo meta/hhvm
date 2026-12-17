@@ -16,6 +16,7 @@
 
 #include "hphp/hack/src/hackc/hhbc-unit.h"
 #include "hphp/runtime/base/coeffects-config.h"
+#include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/vm/coeffects.h"
 
 #include "hphp/util/hash-set.h"

@@ -28,6 +28,7 @@
 #include "hphp/runtime/base/coeffects-config.h"
 #include "hphp/runtime/base/configs/unit-cache-generated.h"
 #include "hphp/runtime/base/unit-cache.h"
+#include "hphp/runtime/vm/unit-emitter.h"
 
 #include "hphp/util/configs/php7.h"
 #include "hphp/util/coro.h"
