@@ -36,8 +36,10 @@
 
 #include "hphp/runtime/base/rds.h"
 #include "hphp/runtime/base/runtime-option.h"
+#include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/base/string-data.h"
 #include "hphp/runtime/vm/as.h"
+#include "hphp/runtime/vm/class.h"
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/hhbc.h"
 #include "hphp/runtime/vm/jit/cprof-checkpoint.h"
@@ -50,10 +52,12 @@
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/target-profile-key.h"
 #include "hphp/runtime/vm/named-entity.h"
+#include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit.h"
 #include "hphp/util/assertions.h"
 #include "hphp/util/configs/jit.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/util/configs/server.h"
 #include "hphp/util/service-data.h"
 #include "hphp/util/sha1.h"
@@ -1199,6 +1203,96 @@ TEST_F(ContProfCaptureTest, CapturesCanonicalLocalTypeGuards) {
     },
   };
   EXPECT_EQ(expected, record->translations);
+}
+
+TEST_F(ContProfCaptureTest, CapturesObjectClassGuards) {
+  auto const oldRepo = std::exchange(Cfg::Repo::Authoritative, true);
+  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepo; };
+  auto const cls = Class::lookup(makeStaticString("Exception"));
+  ASSERT_NE(nullptr, cls);
+  ASSERT_TRUE(classHasPersistentRDS(cls));
+  auto const path = contProfUnitPath(*cls->preClass()->unit());
+  ASSERT_TRUE(path);
+  auto const exact = Type::ExactObj(cls);
+  auto const sub = Type::SubObj(cls);
+  ProfData profData;
+  profData.resetCounters(100);
+  auto const entry = SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}};
+  addProfileTranslation(profData, entry, 2, 7);
+  PostConditions posts;
+  posts.refined = {
+    {Location::Local{0}, exact},
+    {Location::Stack{SBInvOffset{1}}, sub},
+  };
+  addProfileTranslation(
+    profData, mid(), 1, 11, SBInvOffset{1},
+    {
+      {Location::Local{0}, exact, DataTypeSpecialized},
+      {Location::Stack{SBInvOffset{1}}, sub, DataTypeSpecialized},
+    },
+    {}, posts
+  );
+  auto const record = snapshotContProfProfileRecord(profData, *func());
+  ASSERT_TRUE(record);
+  ASSERT_EQ(2, record->translations.size());
+  auto const& translation = record->translations.back();
+  ASSERT_EQ(1, translation.localTypeGuards.size());
+  ASSERT_EQ(1, translation.stackTypeGuards.size());
+  EXPECT_EQ((ContProfLocalTypeGuard{
+    0, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      *path, "Exception", ContProfClassGuard::Kind::Exact
+    }),
+  }), translation.localTypeGuards.front());
+  EXPECT_EQ((ContProfStackTypeGuard{
+    1, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      *path, "Exception", ContProfClassGuard::Kind::Sub
+    }),
+  }), translation.stackTypeGuards.front());
+  EXPECT_EQ((std::vector<ContProfLocalPostCondition>{{0, false, Type::kObj}}),
+            translation.localPostConditions);
+  EXPECT_EQ((std::vector<ContProfStackPostCondition>{{1, false, Type::kObj}}),
+            translation.stackPostConditions);
+
+  Cfg::Repo::Authoritative = false;
+  auto const nonRepo = snapshotContProfProfileRecord(profData, *func());
+  ASSERT_TRUE(nonRepo);
+  EXPECT_FALSE(nonRepo->translations.back().localTypeGuards.front().classGuard);
+  EXPECT_FALSE(nonRepo->translations.back().stackTypeGuards.front().classGuard);
+}
+
+TEST_F(ContProfCaptureTest, DropsConflictingClassGuards) {
+  auto const oldRepo = std::exchange(Cfg::Repo::Authoritative, true);
+  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepo; };
+  auto const cls = Class::lookup(makeStaticString("Exception"));
+  ASSERT_NE(nullptr, cls);
+  auto const exact = Type::ExactObj(cls);
+  auto const sub = Type::SubObj(cls);
+  ProfData profData;
+  profData.resetCounters(100);
+  addProfileTranslation(
+    profData, SrcKey{func(), 0, false, SrcKey::FuncEntryTag{}}, 2, 7
+  );
+  addProfileTranslation(
+    profData, emptyMid(), 1, 11, SBInvOffset{0},
+    {
+      {Location::Local{0}, exact, DataTypeSpecialized},
+      {Location::Local{0}, sub, DataTypeSpecialized},
+      {Location::Local{1}, exact, DataTypeSpecialized},
+      {Location::Local{1}, exact, DataTypeSpecialized},
+      {Location::Local{2}, exact, DataTypeSpecific},
+    }
+  );
+  auto const record = snapshotContProfProfileRecord(profData, *func());
+  ASSERT_TRUE(record);
+  ASSERT_EQ(2, record->translations.size());
+  auto const& guards = record->translations.back().localTypeGuards;
+  ASSERT_EQ(3, guards.size());
+  EXPECT_FALSE(guards[0].classGuard);
+  ASSERT_TRUE(guards[1].classGuard);
+  EXPECT_EQ(ContProfClassGuard::Kind::Exact, guards[1].classGuard->kind);
+  EXPECT_FALSE(guards[2].classGuard);
 }
 
 TEST_F(ContProfCaptureTest, CapturesUnionLocalTypeGuard) {

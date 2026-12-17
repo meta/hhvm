@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -266,6 +267,80 @@ TEST(ContProfSerde, PreservesStackState) {
   }
 }
 
+TEST(ContProfSerde, PreservesObjectClassGuards) {
+  auto expected = exampleProfileRecord();
+  auto& translation = expected.translations.back();
+  translation.localTypeGuards = {{
+    0, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      "src/classes.php", "Example", ContProfClassGuard::Kind::Exact
+    }),
+  }};
+  translation.initialSpOffset = 1;
+  translation.stackTypeGuards = {{
+    1, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      "/:exceptions.php", "Exception", ContProfClassGuard::Kind::Sub
+    }),
+  }};
+  auto const encoded = serializeContProfProfileRecord(expected);
+  ASSERT_TRUE(encoded);
+  auto const decoded = deserializeContProfProfileRecord(
+    folly::ByteRange{encoded->data(), encoded->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(expected, *decoded);
+  for (size_t size = 0; size < encoded->size(); ++size) {
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{encoded->data(), size}
+    )) << size;
+  }
+}
+
+TEST(ContProfSerde, RejectsInvalidObjectClassGuards) {
+  auto record = exampleProfileRecord();
+  auto& guard = record.translations.back().localTypeGuards.front();
+  ContProfClassGuard const original{
+    "src/classes.php", "Example", ContProfClassGuard::Kind::Exact,
+  };
+  guard.classGuard = std::make_shared<const ContProfClassGuard>(original);
+  ASSERT_TRUE(serializeContProfProfileRecord(record));
+  for (auto const& invalid : {
+    ContProfClassGuard{"../classes.php", "Example", original.kind},
+    ContProfClassGuard{"src/classes.php", "", original.kind},
+    ContProfClassGuard{"src/classes.php", std::string{"Ex\0ample", 8}, original.kind},
+    ContProfClassGuard{"src/classes.php", "Example", ContProfClassGuard::Kind{0}},
+    ContProfClassGuard{"src/classes.php", "Example", ContProfClassGuard::Kind{3}},
+  }) {
+    guard.classGuard = std::make_shared<const ContProfClassGuard>(invalid);
+    EXPECT_FALSE(serializeContProfProfileRecord(record));
+  }
+  guard.classGuard = std::make_shared<const ContProfClassGuard>(original);
+  guard.type = Type::kInt;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  guard.type = Type::kObj;
+  guard.category = DataTypeGeneric;
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
+  guard.category = DataTypeSpecific;
+
+  // Corrupt the optional tag in an otherwise valid encoded record.
+  record.translations = {{ContProfStartKind::FuncEntry, 1, 1, 7}};
+  record.translations.front().localTypeGuards = {{0, Type::kObj}};
+  auto const key = serializeContProfFuncKey(record.header.funcKey);
+  auto encoded = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(key);
+  ASSERT_TRUE(encoded);
+  auto const tagOffset = sizeof(uint32_t) + sizeof(size_t) + key->size() +
+    3 * sizeof(uint64_t) + sizeof(size_t) + sizeof(uint8_t) +
+    2 * sizeof(uint32_t) + sizeof(uint64_t) + sizeof(size_t) +
+    sizeof(uint32_t) + sizeof(Type::bits_t) + sizeof(uint8_t);
+  ASSERT_LT(tagOffset, encoded->size());
+  (*encoded)[tagOffset] = 3;
+  EXPECT_FALSE(deserializeContProfProfileRecord(
+    folly::ByteRange{encoded->data(), encoded->size()}
+  ));
+}
+
 TEST(ContProfSerde, PreservesTranslationsWithTheSameStart) {
   auto record = exampleProfileRecord();
   auto entry = record.translations.front();
@@ -282,7 +357,7 @@ TEST(ContProfSerde, PreservesTranslationsWithTheSameStart) {
   ASSERT_TRUE(serialized);
   uint32_t version{};
   std::memcpy(&version, serialized->data(), sizeof(version));
-  EXPECT_EQ(7, version);
+  EXPECT_EQ(8, version);
   auto const decoded = deserializeContProfProfileRecord(
     folly::ByteRange{serialized->data(), serialized->size()}
   );
@@ -368,7 +443,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6}) {
+  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6, 7}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -625,9 +700,11 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(uint32_t{0});
   append(Type::kUncountedInit);
   append(static_cast<uint8_t>(DataTypeCountnessInit));
+  append(uint8_t{0}); // no class guard
   append(uint32_t{2});
   append(Type::kArrLike);
   append(static_cast<uint8_t>(DataTypeGeneric));
+  append(uint8_t{0}); // no class guard
   append(size_t{0}); // incoming translations
   append(size_t{3}); // local postconditions
   append(uint32_t{0});
@@ -667,6 +744,7 @@ TEST(ContProfSerde, ProfileTranslationWireFormat) {
   append(uint32_t{1});
   append(Type::kObj);
   append(static_cast<uint8_t>(DataTypeSpecific));
+  append(uint8_t{0}); // no class guard
   append(size_t{3}); // incoming translations
   append(uint32_t{0});
   append(uint32_t{1});

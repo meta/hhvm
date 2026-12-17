@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -43,13 +44,31 @@ enum class ContProfStartKind : uint8_t {
   Bytecode = 3,
 };
 
+// A speculative input check against the current class, not a saved layout fact.
+struct ContProfClassGuard {
+  enum class Kind : uint8_t { Exact = 1, Sub = 2 };
+
+  std::string unitPath;
+  std::string className;
+  Kind kind{Kind::Exact};
+
+  bool operator==(const ContProfClassGuard&) const = default;
+};
+
 struct ContProfLocalTypeGuard {
   uint32_t localId{0};
   // Basic cell-type bits, with the category used by guard relaxation.
   Type::bits_t type{Type::kBottom};
   DataTypeCategory category{DataTypeSpecific};
+  // Optional runtime class check; type/category remain the portable fallback.
+  std::shared_ptr<const ContProfClassGuard> classGuard{};
 
-  bool operator==(const ContProfLocalTypeGuard&) const = default;
+  bool operator==(const ContProfLocalTypeGuard& other) const {
+    return localId == other.localId && type == other.type &&
+      category == other.category &&
+      ((!classGuard && !other.classGuard) ||
+       (classGuard && other.classGuard && *classGuard == *other.classGuard));
+  }
 };
 
 struct ContProfLocalPostCondition {
@@ -67,8 +86,14 @@ struct ContProfStackTypeGuard {
   uint32_t stackIndex{0};
   Type::bits_t type{Type::kBottom};
   DataTypeCategory category{DataTypeSpecific};
+  std::shared_ptr<const ContProfClassGuard> classGuard{};
 
-  bool operator==(const ContProfStackTypeGuard&) const = default;
+  bool operator==(const ContProfStackTypeGuard& other) const {
+    return stackIndex == other.stackIndex && type == other.type &&
+      category == other.category &&
+      ((!classGuard && !other.classGuard) ||
+       (classGuard && other.classGuard && *classGuard == *other.classGuard));
+  }
 };
 
 struct ContProfStackPostCondition {

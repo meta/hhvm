@@ -80,6 +80,7 @@
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-db.h"
 #include "hphp/runtime/vm/named-entity.h"
+#include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/repo-autoload-map-builder.h"
 #include "hphp/runtime/vm/repo-file.h"
 #include "hphp/runtime/vm/repo-global-data.h"
@@ -227,6 +228,111 @@ struct ContProfConsumeTest : testing::Test {
   ContProfProfileRecord m_beta;
   std::map<std::string, Unit*> m_units;
 };
+
+TEST_F(ContProfConsumeTest, RestoresObjectClassGuards) {
+  auto const oldRepo = std::exchange(Cfg::Repo::Authoritative, true);
+  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepo; };
+  auto const cls = Class::lookup(makeStaticString("Exception"));
+  ASSERT_NE(nullptr, cls);
+  ASSERT_TRUE(classHasPersistentRDS(cls));
+  auto const path = contProfUnitPath(*cls->preClass()->unit());
+  ASSERT_TRUE(path);
+  m_units.emplace(*path, cls->preClass()->unit());
+  m_alpha.translations.front().localTypeGuards = {{
+    0, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      *path, "Exception", ContProfClassGuard::Kind::Exact
+    }),
+  }};
+  ContProfProfileTranslation mid{
+    ContProfStartKind::Bytecode,
+    static_cast<uint32_t>(instrLen(m_alphaFunc->at(0))), 1, 11,
+  };
+  mid.initialSpOffset = 1;
+  mid.stackTypeGuards = {{
+    1, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      *path, "Exception", ContProfClassGuard::Kind::Sub
+    }),
+  }};
+  m_alpha.translations.push_back(mid);
+  auto const prepared = prepareContProfStartupCandidates({m_alpha}, m_units, 1);
+  ASSERT_EQ(1, prepared.candidates.size());
+  auto const& translations = prepared.candidates.front().translations;
+  ASSERT_EQ(2, translations.size());
+  auto const& local = translations[0].region->blocks().front()->typePreConditions();
+  auto const& stack = translations[1].region->blocks().front()->typePreConditions();
+  ASSERT_EQ(1, local.size());
+  ASSERT_EQ(1, stack.size());
+  EXPECT_EQ(Type::ExactObj(cls), local.front().type);
+  EXPECT_EQ(Type::SubObj(cls), stack.front().type);
+  EXPECT_EQ(DataTypeSpecialized, local.front().category);
+  EXPECT_EQ(DataTypeSpecialized, stack.front().category);
+  EXPECT_EQ(Location{Location::Local{0}}, local.front().location);
+  EXPECT_EQ(Location{Location::Stack{SBInvOffset{1}}}, stack.front().location);
+}
+
+TEST_F(ContProfConsumeTest, KeepsGenericGuardsWhenClassIsUnavailable) {
+  auto const oldRepo = std::exchange(Cfg::Repo::Authoritative, true);
+  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepo; };
+  auto const cls = Class::lookup(makeStaticString("Exception"));
+  ASSERT_NE(nullptr, cls);
+  auto const path = contProfUnitPath(*cls->preClass()->unit());
+  ASSERT_TRUE(path);
+  auto const current = ContProfClassGuard{
+    *path, "Exception", ContProfClassGuard::Kind::Exact,
+  };
+  m_alpha.translations.front().localTypeGuards = {{
+    0, Type::kObj, DataTypeSpecific,
+    std::make_shared<const ContProfClassGuard>(current),
+  }};
+  auto const checkFallback = [&] {
+    auto const prepared = prepareContProfStartupCandidates({m_alpha}, m_units, 1);
+    ASSERT_EQ(1, prepared.candidates.size());
+    auto const& region = prepared.candidates.front().translations.front().region;
+    auto const& guards = region->blocks().front()->typePreConditions();
+    ASSERT_EQ(1, guards.size());
+    EXPECT_EQ(TObj, guards.front().type);
+    EXPECT_EQ(DataTypeSpecific, guards.front().category);
+  };
+  checkFallback(); // The defining unit is not among the loaded dependencies.
+  m_units[*path] = m_unit.get();
+  checkFallback(); // A class with the right name must belong to the saved unit.
+  m_units[*path] = cls->preClass()->unit();
+  auto missing = current;
+  missing.className = "MissingContProfGuardClass_9e1ac4";
+  m_alpha.translations.front().localTypeGuards.front().classGuard =
+    std::make_shared<const ContProfClassGuard>(missing);
+  checkFallback();
+  // Lookup is case-insensitive, but saved class names are canonical.
+  missing.className = "exception";
+  m_alpha.translations.front().localTypeGuards.front().classGuard =
+    std::make_shared<const ContProfClassGuard>(missing);
+  checkFallback();
+  m_alpha.translations.front().localTypeGuards.front().classGuard =
+    std::make_shared<const ContProfClassGuard>(current);
+  Cfg::Repo::Authoritative = false;
+  checkFallback();
+
+  auto callee = makeCalleeUnit();
+  ASSERT_NE(nullptr, callee);
+  callee->merge();
+  auto const transient = Class::lookup(
+    makeStaticString("ContProfConsumeMethChild_c2a07e49")
+  );
+  ASSERT_NE(nullptr, transient);
+  ASSERT_FALSE(classHasPersistentRDS(transient));
+  auto const transientPath = contProfUnitPath(*callee);
+  ASSERT_TRUE(transientPath);
+  m_units[*transientPath] = callee.get();
+  m_alpha.translations.front().localTypeGuards.front().classGuard =
+    std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+      *transientPath, transient->name()->toCppString(), current.kind,
+    });
+  Cfg::Repo::Authoritative = true;
+  checkFallback();
+  Cfg::Repo::Authoritative = false;
+}
 
 TEST_F(ContProfConsumeTest, ReportsPreparedProfileAgeInSeconds) {
   auto const age = ServiceData::createTimeSeries(

@@ -28,9 +28,22 @@ namespace HPHP::jit::cprof {
 
 namespace {
 
-bool validGuard(Type::bits_t bits, DataTypeCategory category) {
+bool validGuard(
+  Type::bits_t bits,
+  DataTypeCategory category,
+  const std::shared_ptr<const ContProfClassGuard>& classGuard
+) {
   if (bits.empty() || (bits & Type::kCell) != bits ||
       category > DataTypeSpecific) {
+    return false;
+  }
+  if (classGuard &&
+      (bits != Type::kObj || category != DataTypeSpecific ||
+       !isValidContProfUnitPath(classGuard->unitPath) ||
+       classGuard->className.empty() ||
+       classGuard->className.find('\0') != std::string::npos ||
+       (classGuard->kind != ContProfClassGuard::Kind::Exact &&
+        classGuard->kind != ContProfClassGuard::Kind::Sub))) {
     return false;
   }
   auto const type = Type{bits, PtrLocation::Bottom};
@@ -146,7 +159,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
     auto const& guards = translation.localTypeGuards;
     for (size_t i = 0; i < guards.size(); ++i) {
       auto const& guard = guards[i];
-      if (!validGuard(guard.type, guard.category)) return false;
+      if (!validGuard(guard.type, guard.category, guard.classGuard)) return false;
       if (i != 0 && guards[i - 1].localId >= guard.localId) {
         return false;
       }
@@ -156,7 +169,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
       auto const& guard = stackGuards[i];
       if (guard.stackIndex == 0 ||
           guard.stackIndex > translation.initialSpOffset ||
-          !validGuard(guard.type, guard.category) ||
+          !validGuard(guard.type, guard.category, guard.classGuard) ||
           (i != 0 && stackGuards[i - 1].stackIndex >= guard.stackIndex)) {
         return false;
       }

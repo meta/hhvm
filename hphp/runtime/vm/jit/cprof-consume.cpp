@@ -38,6 +38,7 @@
 #include "hphp/runtime/base/unit-cache.h"
 #include "hphp/runtime/base/unit-preloader.h"
 #include "hphp/runtime/base/vm-worker.h"
+#include "hphp/runtime/vm/class.h"
 #include "hphp/runtime/vm/debugger-hook.h"
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/jit/cprof-checkpoint.h"
@@ -57,6 +58,8 @@
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/vm-protect.h"
 #include "hphp/runtime/vm/jit/write-lease.h"
+#include "hphp/runtime/vm/preclass-emitter.h"
+#include "hphp/runtime/vm/preclass.h"
 #include "hphp/runtime/vm/srckey.h"
 #include "hphp/runtime/vm/type-profile.h"
 #include "hphp/runtime/vm/unit.h"
@@ -176,6 +179,11 @@ auto const s_limitUnexamined =
 // Prepared translations can belong to functions later skipped during import.
 auto const s_translationsPrepared =
   ContProfCounter("jit.cprof.startup.translations_prepared");
+// Guard hints prepared, including functions later withheld from import.
+auto const s_classGuardsRestored =
+  ContProfCounter("jit.cprof.startup.class_guards.restored");
+auto const s_classGuardsUnavailable =
+  ContProfCounter("jit.cprof.startup.class_guards.unavailable");
 auto const s_translationsImported =
   ContProfCounter("jit.cprof.startup.translations_imported");
 auto const s_installedFuncs =
@@ -278,6 +286,12 @@ LoadedUnits loadStartupUnits(
     if (key.closureContextName) continue;
     addPaths(key);
     for (auto const& translation : record.translations) {
+      for (auto const& guard : translation.localTypeGuards) {
+        if (guard.classGuard) paths.emplace(guard.classGuard->unitPath);
+      }
+      for (auto const& guard : translation.stackTypeGuards) {
+        if (guard.classGuard) paths.emplace(guard.classGuard->unitPath);
+      }
       for (auto const& profile : translation.targetProfiles) {
         for (auto const& path : contProfTargetProfileUnitPaths(profile)) {
           paths.emplace(path);
@@ -374,6 +388,50 @@ void discardConflictingMethProfiles(ContProfStartupCandidate& candidate) {
   }
 }
 
+const Class* resolveClassGuard(
+  const ContProfClassGuard& guard,
+  const std::map<std::string, Unit*>& units
+) {
+  if (!Cfg::Repo::Authoritative) return nullptr;
+  auto const unit = units.find(guard.unitPath);
+  if (unit == units.end()) return nullptr;
+  auto const name = lookupStaticString(folly::StringPiece{guard.className});
+  auto const cls = name ? Class::lookup(name) : nullptr;
+  if (!classHasPersistentRDS(cls) || !isNormalClass(cls) ||
+      cls->isClosureClass() ||
+      PreClassEmitter::IsAnonymousClassName(cls->name()->slice())) {
+    return nullptr;
+  }
+  auto const preClass = cls->preClass();
+  if (preClass->unit() != unit->second || !preClass->name()->same(name)) {
+    return nullptr;
+  }
+  return cls;
+}
+
+template<class Guard>
+RegionDesc::GuardedLocation prepareGuard(
+  Location location,
+  const Guard& guard,
+  const std::map<std::string, Unit*>& units
+) {
+  RegionDesc::GuardedLocation result{
+    location, Type{guard.type, PtrLocation::Bottom}, guard.category
+  };
+  if (!guard.classGuard) return result;
+  auto const cls = resolveClassGuard(*guard.classGuard, units);
+  if (!cls) {
+    s_classGuardsUnavailable->increment();
+    return result;
+  }
+  // Fresh IR uses this class's current layout and emits the input class check.
+  result.type = guard.classGuard->kind == ContProfClassGuard::Kind::Exact
+    ? Type::ExactObj(cls) : Type::SubObj(cls);
+  result.category = DataTypeSpecialized;
+  s_classGuardsRestored->increment();
+  return result;
+}
+
 ContProfStartupCandidate prepareCandidate(
   const ContProfProfileRecord& record,
   Func& func,
@@ -408,18 +466,15 @@ ContProfStartupCandidate prepareCandidate(
       SBInvOffset{static_cast<int32_t>(translation.initialSpOffset)}
     );
     for (auto const& guard : translation.localTypeGuards) {
-      block->addPreCondition(RegionDesc::GuardedLocation{
-        Location::Local{guard.localId},
-        Type{guard.type, PtrLocation::Bottom},
-        guard.category,
-      });
+      block->addPreCondition(prepareGuard(
+        Location::Local{guard.localId}, guard, units
+      ));
     }
     for (auto const& guard : translation.stackTypeGuards) {
-      block->addPreCondition(RegionDesc::GuardedLocation{
+      block->addPreCondition(prepareGuard(
         Location::Stack{SBInvOffset{static_cast<int32_t>(guard.stackIndex)}},
-        Type{guard.type, PtrLocation::Bottom},
-        guard.category,
-      });
+        guard, units
+      ));
     }
 
     PostConditions postConditions{};

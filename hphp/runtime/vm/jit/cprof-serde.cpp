@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -34,7 +35,7 @@ namespace HPHP::jit::cprof {
 namespace {
 
 // Format version for external readers.
-constexpr uint32_t kRecordLayoutVersion = 7;
+constexpr uint32_t kRecordLayoutVersion = 8;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;
@@ -48,6 +49,7 @@ using EncodedGuardCount = size_t;
 using EncodedLocalId = uint32_t;
 using EncodedGuardType = Type::bits_t;
 using EncodedGuardCategory = uint8_t;
+using EncodedClassGuardKind = uint8_t;
 using EncodedIncomingCount = size_t;
 using EncodedIncomingIndex = uint32_t;
 using EncodedPostConditionCount = size_t;
@@ -66,10 +68,11 @@ constexpr size_t kMinEncodedTargetProfileSize =
   sizeof(size_t) +
   sizeof(EncodedTargetProfilePayloadSize);
 constexpr size_t kEncodedIncomingIndexSize = sizeof(EncodedIncomingIndex);
-constexpr size_t kEncodedLocalTypeGuardSize =
+constexpr size_t kMinEncodedLocalTypeGuardSize =
   sizeof(EncodedLocalId) +
   sizeof(EncodedGuardType) +
-  sizeof(EncodedGuardCategory);
+  sizeof(EncodedGuardCategory) +
+  sizeof(EncodedClassGuardKind);
 
 constexpr size_t kEncodedLocalPostConditionSize =
   sizeof(EncodedPostConditionLocalId) +
@@ -190,6 +193,40 @@ private:
   const uint8_t* m_data;
   size_t m_remaining;
 };
+
+void writeClassGuard(
+  Writer& writer,
+  const std::shared_ptr<const ContProfClassGuard>& guard
+) {
+  writer.writeByte(guard ? static_cast<EncodedClassGuardKind>(guard->kind) : 0);
+  if (!guard) return;
+  writer.writeString(guard->unitPath);
+  writer.writeString(guard->className);
+}
+
+bool readClassGuard(
+  Reader& reader,
+  std::shared_ptr<const ContProfClassGuard>& guard
+) {
+  EncodedClassGuardKind kind{};
+  if (!reader.readByte(kind)) return false;
+  if (!kind) {
+    guard.reset();
+    return true;
+  }
+  if (kind != static_cast<EncodedClassGuardKind>(ContProfClassGuard::Kind::Exact) &&
+      kind != static_cast<EncodedClassGuardKind>(ContProfClassGuard::Kind::Sub)) {
+    return false;
+  }
+  ContProfClassGuard decoded;
+  decoded.kind = static_cast<ContProfClassGuard::Kind>(kind);
+  if (!reader.readString(decoded.unitPath) ||
+      !reader.readString(decoded.className)) {
+    return false;
+  }
+  guard = std::make_shared<const ContProfClassGuard>(std::move(decoded));
+  return true;
+}
 
 void writeTargetProfiles(
   Writer& writer,
@@ -320,6 +357,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
       writer.writeValue(guard.localId);
       writer.writeBytes(&guard.type, sizeof(guard.type));
       writer.writeByte(static_cast<EncodedGuardCategory>(guard.category));
+      writeClassGuard(writer, guard.classGuard);
     }
 
     writer.writeValue(translation.incoming.size());
@@ -344,6 +382,7 @@ serializeContProfProfileRecord(const ContProfProfileRecord& record) {
       writer.writeValue(guard.stackIndex);
       writer.writeBytes(&guard.type, sizeof(guard.type));
       writer.writeByte(static_cast<EncodedGuardCategory>(guard.category));
+      writeClassGuard(writer, guard.classGuard);
     }
     writer.writeValue(translation.stackPostConditions.size());
     for (auto const& post : translation.stackPostConditions) {
@@ -433,7 +472,7 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
         !reader.readValue(translation.regionLength) ||
         !reader.readValue(translation.executionCount) ||
         !reader.readValue(guardCount) ||
-        guardCount > reader.remaining() / kEncodedLocalTypeGuardSize) {
+        guardCount > reader.remaining() / kMinEncodedLocalTypeGuardSize) {
       return std::nullopt;
     }
 
@@ -444,15 +483,17 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       EncodedLocalId localId{};
       EncodedGuardType encodedType{};
       EncodedGuardCategory category{};
+      std::shared_ptr<const ContProfClassGuard> classGuard;
 
       if (!reader.readValue(localId) ||
           !reader.readBytes(&encodedType, sizeof(encodedType)) ||
-          !reader.readByte(category)) {
+          !reader.readByte(category) || !readClassGuard(reader, classGuard)) {
         return std::nullopt;
       }
 
       translation.localTypeGuards.push_back({
-        localId, encodedType, static_cast<DataTypeCategory>(category)
+        localId, encodedType, static_cast<DataTypeCategory>(category),
+        std::move(classGuard)
       });
     }
 
@@ -500,7 +541,7 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
     if (!reader.readValue(translation.asmSize) ||
         !reader.readValue(translation.initialSpOffset) ||
         !reader.readValue(guardCount) ||
-        guardCount > reader.remaining() / kEncodedLocalTypeGuardSize) {
+        guardCount > reader.remaining() / kMinEncodedLocalTypeGuardSize) {
       return std::nullopt;
     }
     translation.stackTypeGuards.reserve(guardCount);
@@ -508,13 +549,15 @@ deserializeContProfProfileRecord(folly::ByteRange encoded) {
       EncodedStackOffset stackIndex{};
       EncodedGuardType encodedType{};
       EncodedGuardCategory category{};
+      std::shared_ptr<const ContProfClassGuard> classGuard;
       if (!reader.readValue(stackIndex) ||
           !reader.readBytes(&encodedType, sizeof(encodedType)) ||
-          !reader.readByte(category)) {
+          !reader.readByte(category) || !readClassGuard(reader, classGuard)) {
         return std::nullopt;
       }
       translation.stackTypeGuards.push_back({
-        stackIndex, encodedType, static_cast<DataTypeCategory>(category)
+        stackIndex, encodedType, static_cast<DataTypeCategory>(category),
+        std::move(classGuard)
       });
     }
     if (!reader.readValue(postConditionCount) ||

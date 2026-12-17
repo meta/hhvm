@@ -22,11 +22,13 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "hphp/runtime/vm/class.h"
 #include "hphp/runtime/vm/func.h"
 #include "hphp/runtime/vm/jit/func-order.h"
 #include "hphp/runtime/vm/jit/guard-constraint.h"
@@ -35,7 +37,10 @@
 #include "hphp/runtime/vm/jit/srcdb.h"
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/trans-cfg.h"
+#include "hphp/runtime/vm/preclass-emitter.h"
+#include "hphp/runtime/vm/preclass.h"
 #include "hphp/util/assertions.h"
+#include "hphp/util/configs/repo.h"
 #include "hphp/util/hash-map.h"
 #include "hphp/util/hash-set.h"
 #include "hphp/util/logger.h"
@@ -46,6 +51,29 @@ namespace HPHP::jit::cprof {
 TRACE_SET_MOD(cprof)
 
 namespace {
+
+std::shared_ptr<const ContProfClassGuard> snapshotClassGuard(
+  Type type,
+  DataTypeCategory category
+) {
+  if (!Cfg::Repo::Authoritative || category != DataTypeSpecialized ||
+      type.rawBits() != Type::kObj || !type.clsSpec()) {
+    return nullptr;
+  }
+  auto const spec = type.clsSpec();
+  auto const cls = spec.cls();
+  if (!classHasPersistentRDS(cls) || !isNormalClass(cls) ||
+      cls->isClosureClass() ||
+      PreClassEmitter::IsAnonymousClassName(cls->name()->slice())) {
+    return nullptr;
+  }
+  auto const path = contProfUnitPath(*cls->preClass()->unit());
+  if (!path) return nullptr;
+  return std::make_shared<const ContProfClassGuard>(ContProfClassGuard{
+    *path, cls->preClass()->name()->toCppString(),
+    spec.exact() ? ContProfClassGuard::Kind::Exact : ContProfClassGuard::Kind::Sub
+  });
+}
 
 /*
  * Snapshot basic local or stack types and guard categories. MBase preconditions
@@ -91,12 +119,17 @@ std::optional<std::vector<Guard>> snapshotTypeGuards(
       return std::nullopt;
     }
 
+    auto const classGuard = snapshotClassGuard(type, precondition.category);
     auto [it, inserted] = guards.try_emplace(
-      index, Guard{index, bits, category}
+      index, Guard{index, bits, category, classGuard}
     );
     if (!inserted) {
       if (it->second.type != bits) return std::nullopt;
       it->second.category = std::max(it->second.category, category);
+      if (!it->second.classGuard || !classGuard ||
+          *it->second.classGuard != *classGuard) {
+        it->second.classGuard.reset();
+      }
     }
   }
 
