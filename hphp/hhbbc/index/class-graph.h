@@ -20,6 +20,7 @@
 
 #include "hphp/hhbbc/index.h"
 
+#include "hphp/util/bitset-utils.h"
 #include "hphp/util/compact-tagged-ptrs.h"
 #include "hphp/util/hash-map.h"
 
@@ -745,6 +746,248 @@ ClassGraph::forEachChildImpl(Node& n, const F& f, NodeIdxSet* v, bool start) {
     }
   }
   return Action::Continue;
+}
+
+/*
+ * When operating over ClassGraph nodes, we often need compact sets of
+ * them. This is easy to do with bitsets, but we don't have a fixed
+ * upper-size of the sets. We could always use dynamic_bitset, but
+ * this can be inefficient. Instead we templatize the algorithm over
+ * the bitset, and use a fixed size std::bitset for the common case
+ * and dynamic_bitset for the (rare) exceptions.
+ */
+struct ClassGraph::SmallBitset {
+  explicit SmallBitset(size_t limit) {
+    assertx(limit <= bits.size());
+  }
+  SmallBitset(size_t limit, size_t idx) {
+    assertx(limit <= bits.size());
+    assertx(idx < limit);
+    bits[idx] = true;
+  }
+  SmallBitset& operator|=(const SmallBitset& o) {
+    bits |= o.bits;
+    return *this;
+  }
+  SmallBitset& operator&=(const SmallBitset& o) {
+    bits &= o.bits;
+    return *this;
+  }
+  SmallBitset& operator-=(size_t idx) {
+    assertx(idx < bits.size());
+    bits[idx] = false;
+    return *this;
+  }
+  SmallBitset& flip(size_t limit) {
+    assertx(limit <= bits.size());
+    bits.flip();
+    auto const offset = bits.size() - limit;
+    bits <<= offset;
+    bits >>= offset;
+    return *this;
+  }
+  bool test(size_t idx) const {
+    assertx(idx < bits.size());
+    return bits[idx];
+  }
+  bool any() const { return bits.any(); }
+  bool none() const { return bits.none(); }
+  bool all(size_t limit) const {
+    auto s = *this;
+    s.flip(limit);
+    return s.none();
+  }
+  size_t first() const { return bitset_find_first(bits); }
+  size_t next(size_t prev) const { return bitset_find_next(bits, prev); }
+  bool operator==(const SmallBitset& o) const { return bits == o.bits; }
+
+  static constexpr size_t kMaxSize = 64;
+  using B = std::bitset<kMaxSize>;
+  B bits;
+
+  struct Hasher {
+    size_t operator()(const SmallBitset& b) const {
+      return std::hash<B>{}(b.bits);
+    }
+  };
+};
+
+struct ClassGraph::LargeBitset {
+  explicit LargeBitset(size_t limit): bits{limit} {}
+  LargeBitset(size_t limit, size_t idx): bits{limit} {
+    assertx(idx < limit);
+    bits[idx] = true;
+  }
+  LargeBitset& operator|=(const LargeBitset& o) {
+    bits |= o.bits;
+    return *this;
+  }
+  LargeBitset& operator&=(const LargeBitset& o) {
+    bits &= o.bits;
+    return *this;
+  }
+  LargeBitset& operator-=(size_t idx) {
+    assertx(idx < bits.size());
+    bits[idx] = false;
+    return *this;
+  }
+  LargeBitset& flip(size_t limit) {
+    assertx(limit == bits.size());
+    bits.flip();
+    return *this;
+  }
+  bool test(size_t idx) const {
+    assertx(idx < bits.size());
+    return bits[idx];
+  }
+  bool any() const { return bits.any(); }
+  bool none() const { return bits.none(); }
+  bool all(size_t) const { return bits.all(); }
+  size_t first() const { return bits.find_first(); }
+  size_t next(size_t prev) const { return bits.find_next(prev); }
+  bool operator==(const LargeBitset& o) const { return bits == o.bits; }
+
+  boost::dynamic_bitset<> bits;
+
+  struct Hasher {
+    size_t operator()(const LargeBitset& b) const {
+      return std::hash<boost::dynamic_bitset<>>{}(b.bits);
+    }
+  };
+};
+
+// Helper class (parameterized over bitset type) to track Nodes and
+// their parents.
+template <typename Set>
+struct ClassGraph::ParentTracker {
+  // Heads is the universe of nodes which are tracked.
+  template <typename T>
+  explicit ParentTracker(const T& heads, const NodeSet* ignore = nullptr)
+    : count{heads.size()}
+    , valid{count}
+    , ignore{ignore}
+  {
+    toNode.insert(heads.begin(), heads.end());
+    indices.reserve(count);
+    for (size_t i = 0; i < count; ++i) indices[toNode[i]] = i;
+    valid.flip(count);
+  }
+
+  // Intersect this node and it's parents with the current valid ones
+  // and return true if any remain.
+  bool operator()(Node& n) {
+    valid &= set(n);
+    return valid.any();
+  }
+  // Return true if this node and it's parents contain all nodes being
+  // tracked.
+  bool all(Node& n) { return set(n).all(count); }
+
+  // Return all nodes left in the valid set.
+  NodeSet nodes() const {
+    NodeSet s;
+    for (auto i = valid.first(); i < count; i = valid.next(i)) {
+      s.emplace(toNode[i]);
+    }
+    return s;
+  }
+
+private:
+  struct Wrapper {
+    explicit Wrapper(size_t limit): s{limit} {}
+    Wrapper(size_t limit, size_t b): s{limit, b} {}
+    explicit operator bool() const { return stop; }
+    Wrapper& operator|=(const Wrapper& o) {
+      s |= o.s;
+      stop &= o.stop;
+      return *this;
+    }
+    Set s;
+    bool stop{false};
+  };
+
+  Set set(Node& n) {
+    if (n.isMissing()) {
+      auto const idx = folly::get_ptr(indices, &n);
+      if (!idx) return Set{count};
+      assertx(*idx < count);
+      return Set{count, *idx};
+    }
+
+    auto wrapper = foldParents(
+      n,
+      [&] (Node& p) {
+        if (ignore && ignore->contains(&p)) {
+          Wrapper w{count};
+          w.stop = true;
+          return w;
+        }
+        auto const idx = folly::get_ptr(indices, &p);
+        if (!idx) return Wrapper{count};
+        assertx(*idx < count);
+        return Wrapper{count, *idx};
+      },
+      [&] { return Wrapper{count}; },
+      nodeToParents
+    );
+    return wrapper.s;
+  }
+
+  size_t count;
+  Set valid;
+  NodeMap<size_t> indices;
+  NodeMap<Wrapper> nodeToParents;
+  NodeVec toNode;
+  const NodeSet* ignore;
+};
+
+template <typename F>
+void ClassGraph::enumerateIsectMembers(const NodeVec& nodes,
+                                       bool nonReg,
+                                       const F& f,
+                                       bool all) {
+  assertx(!table().locking);
+
+  if (nodes.empty()) return;
+
+  if (table().index) {
+    for (auto const n : nodes) ClassGraph{n}.ensure();
+  }
+
+  // Find the "best" node to start with.
+  auto head = *std::min_element(nodes.begin(), nodes.end(), betterNode);
+  ClassGraph{head}.ensureWithChildren(!nonReg);
+  if (head->isMissing() || !head->hasCompleteChildren()) {
+    // If the best node is missing or doesn't have complete children,
+    // they all don't, so just supply the input list.
+    for (auto const n : nodes) {
+      assertx(n->isMissing() || !n->hasCompleteChildren());
+      if (!f(*n)) break;
+    }
+    return;
+  }
+
+  // Otherwise report Nodes which are children of all of the Nodes.
+  auto const run = [&] (auto tracker) {
+    forEachChild(
+      *head,
+      [&] (Node& c) {
+        if (nonReg || c.isRegular()) {
+          if (tracker.all(c)) {
+            if (!f(c)) return Action::Stop;
+            return all ? Action::Continue : Action::Skip;
+          }
+        }
+        return Action::Continue;
+      }
+    );
+  };
+
+  if (nodes.size() <= SmallBitset::kMaxSize) {
+    return run(ParentTracker<SmallBitset>{nodes});
+  } else {
+    return run(ParentTracker<LargeBitset>{nodes});
+  }
 }
 
 //////////////////////////////////////////////////////////////////////
