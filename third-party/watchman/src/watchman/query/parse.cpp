@@ -6,6 +6,7 @@
  */
 
 #include <fmt/core.h>
+#include <limits>
 
 #include "watchman/CommandRegistry.h"
 #include "watchman/Errors.h"
@@ -249,8 +250,15 @@ void parse_benchmark(Query* res, const json_ref& query) {
   if (bench) {
     if (bench->isBool()) {
       res->bench_iterations = 100;
-    } else {
-      res->bench_iterations = bench->asInt();
+    } else if (bench->isInt()) {
+      auto iterations = bench->asInt();
+      if (iterations < 0 || iterations > std::numeric_limits<uint32_t>::max()) {
+        throw QueryParseError(
+            fmt::format(
+                "bench must be a boolean or an integer value between 0 and {}",
+                std::numeric_limits<uint32_t>::max()));
+      }
+      res->bench_iterations = static_cast<uint32_t>(iterations);
     }
   }
 }

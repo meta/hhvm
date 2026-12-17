@@ -56,3 +56,25 @@ class TestInvalidExpr(WatchmanTestCase.WatchmanTestCase):
             "query", root, {"expression": ["exists"], "sync_timeout": 2000}
         )
         self.assertEqual(res["files"], [])
+
+    def test_invalid_bench(self) -> None:
+        root = self.mkdtemp()
+        self.watchmanCommand("watch", root)
+
+        for bench in (-(1 << 32), -1, 1 << 32):
+            with self.assertRaises(pywatchman.WatchmanError) as ctx:
+                self.watchmanCommand(
+                    "query", root, {"expression": ["exists"], "bench": bench}
+                )
+
+            self.assertIn(
+                "failed to parse query: bench must be a boolean or an integer "
+                "value between 0 and 4294967295",
+                str(ctx.exception),
+            )
+
+        for bench in (0, 2):
+            res = self.watchmanCommand(
+                "query", root, {"expression": ["exists"], "bench": bench}
+            )
+            self.assertEqual(res["files"], [])
