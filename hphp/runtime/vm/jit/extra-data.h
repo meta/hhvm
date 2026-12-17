@@ -3452,55 +3452,57 @@ X(RaiseStrToClassNotice,        StrToClassData);
 
 //////////////////////////////////////////////////////////////////////
 
-template<bool hasExtra, Opcode opc, class T> struct AssertExtraTypes {
-  static void doassertx() {
-    assertx(false && "called extra on an opcode without extra data");
-  }
-  static void doassert_same() {
-    assertx(false && "called extra on an opcode without extra data");
-  }
+template<bool hasExtra, Opcode opc, class T> struct ExtraTypeMatches {
+  static constexpr bool derived = false;
+  static constexpr bool same = false;
 };
 
-template<Opcode opc, class T> struct AssertExtraTypes<true,opc,T> {
+template<Opcode opc, class T> struct ExtraTypeMatches<true,opc,T> {
   using ExtraType = typename IRExtraDataType<opc>::type;
-
-  static void doassertx() {
-    if (!std::is_base_of<T,ExtraType>::value) {
-      assertx(false && "extra<T> was called with an extra data "
-                       "type that doesn't match the opcode type");
-    }
-  }
-  static void doassert_same() {
-    if (!std::is_same<T,ExtraType>::value) {
-      fprintf(stderr, "opcode = %s\n", opcodeName(opc));   \
-      assertx(false && "extra<T> was called with an extra data type that "
-                       "doesn't exactly match the opcode type");
-    }
-  }
+  static constexpr bool derived = std::is_base_of<T,ExtraType>::value;
+  static constexpr bool same = std::is_same<T,ExtraType>::value;
 };
+
+inline constexpr bool kOpcodeHasExtra[] = {
+#define O(opcode, dstinfo, srcinfo, flags) OpHasExtraData<opcode>::value,
+  IR_OPCODES
+#undef O
+};
+static_assert(sizeof(kOpcodeHasExtra) == kNumOpcodes);
 
 // Asserts that Opcode opc has extradata and it is of type T, or a
 // type derived from T.
 template<class T> void assert_opcode_extra(Opcode opc) {
-#define O(opcode, dstinfo, srcinfo, flags)      \
-  case opcode:                                  \
-    AssertExtraTypes<                           \
-      OpHasExtraData<opcode>::value,opcode,T    \
-    >::doassertx();                              \
-    break;
-  switch (opc) { IR_OPCODES default: not_reached(); }
+  static constexpr bool kMatches[] = {
+#define O(opcode, dstinfo, srcinfo, flags)                              \
+    ExtraTypeMatches<OpHasExtraData<opcode>::value,opcode,T>::derived,
+    IR_OPCODES
 #undef O
+  };
+  auto const i = static_cast<size_t>(opc);
+  if (!kOpcodeHasExtra[i]) {
+    assertx(false && "called extra on an opcode without extra data");
+  } else if (!kMatches[i]) {
+    assertx(false && "extra<T> was called with an extra data "
+                     "type that doesn't match the opcode type");
+  }
 }
 
 template<class T> void assert_opcode_extra_same(Opcode opc) {
-#define O(opcode, dstinfo, srcinfo, flags)      \
-  case opcode:                                  \
-    AssertExtraTypes<                           \
-      OpHasExtraData<opcode>::value,opcode,T    \
-    >::doassert_same();                         \
-    break;
-  switch (opc) { IR_OPCODES default: not_reached(); }
+  static constexpr bool kMatches[] = {
+#define O(opcode, dstinfo, srcinfo, flags)                              \
+    ExtraTypeMatches<OpHasExtraData<opcode>::value,opcode,T>::same,
+    IR_OPCODES
 #undef O
+  };
+  auto const i = static_cast<size_t>(opc);
+  if (!kOpcodeHasExtra[i]) {
+    assertx(false && "called extra on an opcode without extra data");
+  } else if (!kMatches[i]) {
+    fprintf(stderr, "opcode = %s\n", opcodeName(opc));
+    assertx(false && "extra<T> was called with an extra data type that "
+                     "doesn't exactly match the opcode type");
+  }
 }
 
 size_t hashExtra(Opcode opc, const IRExtraData* data);
