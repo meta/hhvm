@@ -1962,6 +1962,35 @@ struct ClassBundle {
 
 //////////////////////////////////////////////////////////////////////
 
+inline bool func_supports_AER(const php::Func* func) {
+  // Async functions always support async eager return, and no other
+  // functions support it yet.
+  return func->isAsync && !func->isGenerator;
+}
+
+inline uint32_t func_num_inout(const php::Func* func) {
+  if (!func->hasInOutArgs) return 0;
+  uint32_t count = 0;
+  for (auto& p : func->params) count += p.inout;
+  return count;
+}
+
+inline PrepKind func_param_prep(const php::Func* f, uint32_t paramId) {
+  auto const sz = f->params.size();
+  if (paramId >= sz) return PrepKind{TriBool::No, TriBool::No};
+  PrepKind kind;
+  kind.inOut = yesOrNo(f->params[paramId].inout);
+  kind.readonly = yesOrNo(f->params[paramId].readonly);
+  return kind;
+}
+
+inline uint32_t numNVArgs(const php::Func& f) {
+  uint32_t cnt = f.params.size();
+  return cnt && f.params[cnt - 1].isVariadic ? cnt - 1 : cnt;
+}
+
+//////////////////////////////////////////////////////////////////////
+
 inline bool isExactClosure(const Type& t) {
   if (!t.subtypeOf(BObj) || !is_specialized_obj(t)) return false;
   auto const& dobj = dobj_of(t);
