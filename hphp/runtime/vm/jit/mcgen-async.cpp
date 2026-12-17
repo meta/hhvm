@@ -486,14 +486,8 @@ struct AsyncTranslationWorker
       return;
     }
 
-    if (isLive(translator.kind) &&
-        translator.exceededMaxLiveTranslations(numTrans)) {
-      FTRACE(2, "Max translations reached for sk {}\n", show(ctx.sk));
-      translator.setCachedForProcessFail();
-      s_permFailTrans++;
-      return;
-    }
-
+    // A full TC can turn queued Profile work into Live. Reject it before
+    // checking its profiling chain against the smaller live limit.
     if (auto const s = translator.shouldTranslate(noThreshold,
                                                   false /*noSizeLimit*/);
       s != TranslationResult::Scope::Success) {
@@ -503,6 +497,14 @@ struct AsyncTranslationWorker
         translator.setCachedForProcessFail();
         s_permFailTrans++;
       }
+      return;
+    }
+
+    if (isLive(translator.kind) &&
+        translator.exceededMaxLiveTranslations(numTrans)) {
+      FTRACE(2, "Max translations reached for sk {}\n", show(ctx.sk));
+      translator.setCachedForProcessFail();
+      s_permFailTrans++;
       return;
     }
 

@@ -150,5 +150,92 @@ TEST(MCGenAsync, OptimizationRetriesAfterFunctionLeaseContention) {
   }, testing::ExitedWithCode(0), "");
 }
 
+void checkAsyncRegionAtTCLimit() {
+  Cfg::Jit::PGO = true;
+  Cfg::Jit::Concurrently = 1;
+  Cfg::Jit::EnableConcurrentCodeViews = false;
+  Cfg::Jit::ProfileThreshold = 0;
+  Cfg::Jit::MaxTranslations = 1;
+  Cfg::Jit::MaxProfileTranslations = 4;
+  Cfg::Jit::RetranslateAllRequest = 0;
+  Cfg::Jit::RetranslateAllSeconds = 0;
+  Cfg::Eval::EnableReusableTC = false;
+  Cfg::Eval::EnableAsyncJIT = true;
+  Cfg::Eval::AsyncJitWorkerThreads = 1;
+
+  UnitEmitter ue{
+    SHA1{307}, SHA1{308}, RepoOptions::defaults().packageInfo()
+  };
+  ue.m_filepath = makeStaticString("mcgen-async-tc-limit.php");
+  auto const fe = ue.newFuncEmitter(makeStaticString("async_region_tc_limit"));
+  fe->init(1, 1, AttrNone, nullptr, false);
+  fe->retTypeConstraints = TypeIntersectionConstraint{TypeConstraint{}};
+  fe->recordSourceLocation(HPHP::Location::Range{1, 1, 1, 1}, 0);
+  fe->emitOp(Op::Null);
+  fe->emitOp(Op::RetC);
+  fe->emitByte(static_cast<uint8_t>(VerifyRetKind::None));
+  fe->maxStackCells = 1;
+  fe->finish();
+  ue.finish();
+  auto const unit = ue.create().release();
+  SCOPE_EXIT { unit->startDestroy(); };
+  ASSERT_EQ(1, unit->funcs().size());
+  auto const func = unit->funcs().front();
+  auto const sk = SrcKey{func, 0, false, SrcKey::FuncEntryTag{}};
+  auto const srcRec = tc::createSrcRec(sk, SBInvOffset{0});
+  ASSERT_NE(nullptr, srcRec);
+
+  if (!globalProfData()) processInitProfData();
+  requestInitProfData();
+  auto const pd = profData();
+  ASSERT_NE(nullptr, pd);
+
+  auto const enqueue = [&] {
+    mcgen::enqueueAsyncTranslateRequest(TransKind::Profile, sk, [&] {
+      return RegionContext{sk, SBInvOffset{0}};
+    }, srcRec->numTrans());
+    mcgen::waitForAsyncTranslationWorkerThreadsToEmpty();
+  };
+  // This chain is legal while profiling, but exceeds the live limit.
+  for (int i = 0; i < 3; ++i) {
+    enqueue();
+    ASSERT_EQ(i + 1, srcRec->numTrans());
+  }
+  ASSERT_TRUE(pd->profiling(func));
+  ASSERT_FALSE(pd->optimized(func));
+  ASSERT_EQ(3, pd->funcProfTransIDs(func).size());
+
+  // Model a queued profiling job whose worker observes a full TC. It must
+  // install the interpreter fallback before checking the smaller live limit.
+  Cfg::Jit::MaxLiveMainUsage = 0;
+  enqueue();
+  EXPECT_EQ(3, srcRec->numTrans());
+  EXPECT_EQ(tc::ustubs().handleInterpMainFuncEntryNoTranslate,
+            func->getFuncEntry());
+}
+
+TEST(MCGenAsync, FullTCRejectsQueuedProfileBeforeLiveTranslationLimit) {
+  auto const oldStyle = GTEST_FLAG_GET(death_test_style);
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  SCOPE_EXIT { GTEST_FLAG_SET(death_test_style, oldStyle); };
+  ASSERT_EXIT({
+    std::thread{[] {
+      HphpSessionAndThread session{Treadmill::SessionKind::UnitTests};
+      checkAsyncRegionAtTCLimit();
+    }}.join();
+    auto const result = testing::UnitTest::GetInstance()
+      ->current_test_info()->result();
+    for (int i = 0; i < result->total_part_count(); ++i) {
+      auto const& part = result->GetTestPartResult(i);
+      if (!part.failed()) continue;
+      std::fprintf(stderr, "%s:%d\n%s\n",
+                   part.file_name() ? part.file_name() : "unknown",
+                   part.line_number(), part.message());
+    }
+    std::fflush(stderr);
+    std::_Exit(testing::Test::HasFailure() ? 1 : 0);
+  }, testing::ExitedWithCode(0), "");
+}
+
 }
 }
