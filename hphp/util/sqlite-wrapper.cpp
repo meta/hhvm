@@ -293,6 +293,15 @@ void SQLiteTxn::commit() {
   m_pending = false;
 }
 
+void SQLiteTxn::rollback() noexcept {
+  if (!m_pending) {
+    return;
+  }
+  assertx(m_db != nullptr);
+  m_db->rollback();
+  m_pending = false;
+}
+
 //==============================================================================
 // SQLiteStmt.
 

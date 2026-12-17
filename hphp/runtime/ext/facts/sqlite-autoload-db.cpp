@@ -990,6 +990,11 @@ struct SQLiteAutoloadDBImpl final : public SQLiteAutoloadDB {
     m_txn = m_db.begin();
   }
 
+  void rollback() override {
+    m_txn.rollback();
+    m_txn = m_db.begin();
+  }
+
   void insertPath(const fs::path& path) override {
     assertx(path.is_relative());
     XLOGF(DBG9, "Registering path {} in the DB", path.native());

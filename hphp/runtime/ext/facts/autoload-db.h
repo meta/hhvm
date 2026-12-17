@@ -96,6 +96,12 @@ struct AutoloadDB {
    */
   virtual void commit() = 0;
 
+  /**
+   * Throw away any changes made since the last commit() and start a fresh
+   * transaction.
+   */
+  virtual void rollback() = 0;
+
   virtual void insertPath(const std::filesystem::path& path) = 0;
   virtual void erasePath(const std::filesystem::path& path) = 0;
 

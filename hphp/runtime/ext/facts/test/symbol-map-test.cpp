@@ -104,6 +104,7 @@ constexpr int kTypeFlagFinalBit = 2;
 struct MockAutoloadDB : public AutoloadDB {
   MOCK_METHOD(bool, isReadOnly, (), (const override));
   MOCK_METHOD(void, commit, (), (override));
+  MOCK_METHOD(void, rollback, (), (override));
 
   MOCK_METHOD(
       void,
@@ -481,7 +482,8 @@ class TestingSymbolMap : public SymbolMap {
       bool enableBlockingDbWait,
       bool useSymbolMapForGetFilesWithAttrAndAnyVal,
       std::chrono::milliseconds blockingDbWaitTimeout,
-      bool useManualExecutor)
+      bool useManualExecutor,
+      bool rollbackFailedUpdates)
       : SymbolMap(
             root,
             std::move(dbOpener),
@@ -490,7 +492,8 @@ class TestingSymbolMap : public SymbolMap {
             enableBlockingDbWait,
             useSymbolMapForGetFilesWithAttrAndAnyVal,
             blockingDbWaitTimeout,
-            /* endReadTransactions = */ true) {
+            /* endReadTransactions = */ true,
+            rollbackFailedUpdates) {
     if (useManualExecutor) {
       auto manual_executor = std::make_unique<folly::ManualExecutor>();
       m_token = folly::getKeepAliveToken(*manual_executor);
@@ -543,13 +546,35 @@ class SymbolMapTest : public ::testing::TestWithParam<bool> {
         true,
         true,
         std::chrono::milliseconds(5000),
-        useManualExecutor);
+        useManualExecutor,
+        m_rollbackFailedUpdates);
   }
 
   fs::path dbPathFor(const std::string& root) const {
     return m_tmpdir->path() /
         folly::to<std::string>(
                "autoload_", std::hash<std::string>{}(root), "_db.sql3");
+  }
+
+  // A truncating checkpoint is busy while any connection holds a read
+  // transaction, so this is how a test sees a pinned WAL.
+  bool walCheckpointIsBusy(const std::string& root) const {
+    auto db =
+        SQLite::connect(dbPathFor(root).native(), SQLite::OpenMode::ReadWrite);
+    db.setBusyTimeout(0);
+    auto checkpoint = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)");
+    auto txn = db.begin();
+    auto result = txn.query(checkpoint);
+    result.step();
+    return result.getInt(0) != 0;
+  }
+
+  std::shared_ptr<AutoloadDB> openDB(const std::string& root) const {
+    return SQLiteAutoloadDB::get(
+        SQLiteKey::readWriteCreate(
+            fs::path{dbPathFor(root).native()},
+            static_cast<::gid_t>(-1),
+            0644));
   }
 
   TestingSymbolMap make(
@@ -587,6 +612,8 @@ class SymbolMapTest : public ::testing::TestWithParam<bool> {
   }
 
   std::unique_ptr<folly::test::TemporaryDirectory> m_tmpdir;
+  // `Autoload.DB.RollbackFailedUpdates` for maps that make() builds.
+  bool m_rollbackFailedUpdates = true;
 };
 
 TEST_F(SymbolMapTest, OpensDatabaseWithoutFunctionAttributeTable) {
@@ -1057,15 +1084,67 @@ TEST_F(SymbolMapTest, DBReadDoesNotBlockWALCheckpoint) {
   // m2 has no facts in memory, so this lookup reads the DB.
   EXPECT_EQ(m2.getTypeFile("SomeClass"), path.native());
 
-  auto db = SQLite::connect(
-      dbPathFor("/var/www").native(), SQLite::OpenMode::ReadWrite);
-  db.setBusyTimeout(0);
-  auto checkpoint = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)");
-  auto txn = db.begin();
-  auto result = txn.query(checkpoint);
-  result.step();
-  constexpr int kNotBusy = 0;
-  EXPECT_EQ(result.getInt(0), kNotBusy);
+  EXPECT_FALSE(walCheckpointIsBusy("/var/www"));
+}
+
+TEST_F(SymbolMapTest, FailedDBUpdateDoesNotBlockWALCheckpoint) {
+  auto m1 = make("/var/www", /* useManualExecutor = */ true);
+  auto m2 = make("/var/www", /* useManualExecutor = */ true);
+  fs::path path = {"some/path.php"};
+  FileFacts ff{.types = {{.name = "SomeClass", .kind = TypeKind::Class}}};
+
+  // Both maps start from an empty DB. m1 writes first, so m2's DB update
+  // finds the DB at m1's clock instead of its own `since`, and fails.
+  update(m1, "", "1:2:3", {path}, {}, {ff});
+  update(m2, "", "1:2:4", {path}, {}, {ff});
+  m1.drain();
+  m2.drain();
+
+  // Check before reading anything else through m2: a read on this thread
+  // would end the transaction the failed update left open.
+  EXPECT_FALSE(walCheckpointIsBusy("/var/www"));
+  EXPECT_EQ(m2.dbClock().m_clock, "1:2:3");
+}
+
+TEST_F(SymbolMapTest, RollbackAfterBusySnapshotDoesNotBlockWALCheckpoint) {
+  auto db = openDB("/var/www");
+  auto other = openDB("/var/www");
+
+  // db reads the clock, then other commits before db's first write, so db's
+  // snapshot is stale and SQLite rejects the write.
+  db->getClock();
+  other->insertClock(Clock{.m_clock = "1:2:3"});
+  other->commit();
+  EXPECT_THROW(db->insertClock(Clock{.m_clock = "1:2:4"}), SQLiteExc);
+  EXPECT_TRUE(walCheckpointIsBusy("/var/www"));
+
+  db->rollback();
+  EXPECT_FALSE(walCheckpointIsBusy("/var/www"));
+}
+
+TEST_F(SymbolMapTest, RollbackDiscardsUncommittedWrites) {
+  auto db = openDB("/var/www");
+  db->insertPath("some/path.php");
+  db->rollback();
+
+  EXPECT_EQ(openDB("/var/www")->getPathCount(), 0);
+}
+
+TEST_F(SymbolMapTest, FailedDBUpdatePinsWALWithoutRollbackOption) {
+  m_rollbackFailedUpdates = false;
+  auto m1 = make("/var/www", /* useManualExecutor = */ true);
+  auto m2 = make("/var/www", /* useManualExecutor = */ true);
+  fs::path path = {"some/path.php"};
+  FileFacts ff{.types = {{.name = "SomeClass", .kind = TypeKind::Class}}};
+
+  update(m1, "", "1:2:3", {path}, {}, {ff});
+  update(m2, "", "1:2:4", {path}, {}, {ff});
+  m1.drain();
+  m2.drain();
+
+  // Without the option, the failed update's transaction stays open, as it
+  // always has.
+  EXPECT_TRUE(walCheckpointIsBusy("/var/www"));
 }
 
 TEST_F(SymbolMapTest, ChangeSymbolCase) {

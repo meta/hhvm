@@ -86,6 +86,27 @@ TEST(SQLiteWrapperTest, Rollback) {
   }
 }
 
+TEST(SQLiteWrapperTest, RollbackAfterCommitDoesNothing) {
+  auto db = SQLite::connect(":memory:");
+
+  auto txn = db.begin();
+  txn.exec("CREATE TABLE foo (bar)");
+  txn.commit();
+  txn.rollback();
+
+  {
+    auto next = db.begin();
+    next.exec("INSERT INTO foo VALUES (1)");
+    // rollback
+  }
+
+  auto check = db.begin();
+  auto stmt = db.prepare("SELECT bar FROM foo");
+  auto query = check.query(stmt);
+  query.step();
+  EXPECT_TRUE(query.done());
+}
+
 TEST(SQLiteWrapperTest, MoveConstructor) {
   SQLite db = SQLite::connect(":memory:");
 

@@ -541,6 +541,7 @@ struct FactsStoreImpl final
             Cfg::Autoload::DBUseSymbolMapForGetFilesWithAttributeAndAnyVal,
             std::chrono::milliseconds(Cfg::Autoload::DBBlockingDbWaitTimeoutMs),
             Cfg::Autoload::DBEndReadTransactions,
+            Cfg::Autoload::DBRollbackFailedUpdates,
         },
         m_watcher{std::move(watcher)},
         m_suppressionFilePath{std::move(suppressionFilePath)} {}
@@ -560,7 +561,8 @@ struct FactsStoreImpl final
             Cfg::Autoload::DBEnableBlockingDbWait,
             Cfg::Autoload::DBUseSymbolMapForGetFilesWithAttributeAndAnyVal,
             std::chrono::milliseconds(Cfg::Autoload::DBBlockingDbWaitTimeoutMs),
-            Cfg::Autoload::DBEndReadTransactions} {}
+            Cfg::Autoload::DBEndReadTransactions,
+            Cfg::Autoload::DBRollbackFailedUpdates} {}
 
   ~FactsStoreImpl() override {
     try {

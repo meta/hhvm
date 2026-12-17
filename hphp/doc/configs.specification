@@ -499,6 +499,12 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   finishes. A read transaction left open pins the SQLite WAL: checkpoints
   can't copy it back into the DB, so it grows until HHVM restarts.
 
+- bool Autoload.DB.RollbackFailedUpdates = false, UNKNOWN
+
+  If true, roll back the native Facts DB writer's transaction when an
+  update fails. Otherwise the failed transaction stays open, and its read
+  pins the SQLite WAL the same way an open read transaction does.
+
 - bool Autoload.AllowLoggingPropagation = false, UNKNOWN
 - bool Autoload.RethrowExceptions = true, UNKNOWN
 - uint32_t Autoload.PerfSampleRate = 0, UNKNOWN

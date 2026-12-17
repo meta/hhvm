@@ -67,6 +67,12 @@ struct SQLiteTxn {
    */
   void commit();  // throws(SQLiteExc)
 
+  /**
+   * Throw away the transaction's modifications now, rather than when this
+   * object is destroyed. Does nothing if the transaction already ended.
+   */
+  void rollback() noexcept;
+
  private:
   SQLiteTxn() = delete;
   SQLiteTxn(const SQLiteTxn&) = delete;

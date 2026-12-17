@@ -125,7 +125,8 @@ struct SymbolMap {
       bool enableBlockingDbWait,
       bool useSymbolMapForGetFilesWithAttrAndAnyVal,
       std::chrono::milliseconds blockingDbWaitTimeout,
-      bool endReadTransactions);
+      bool endReadTransactions,
+      bool rollbackFailedUpdates);
   SymbolMap() = delete;
   SymbolMap(const SymbolMap&) = delete;
   SymbolMap(SymbolMap&&) noexcept = delete;
@@ -674,6 +675,7 @@ struct SymbolMap {
    *
    * We throw an UpdateExc if the `since` token does not match the clock
    * in the DB, and we don't catch SQLiteExc from the underlying SQLite layer.
+   * With `Autoload.DB.RollbackFailedUpdates`, a failed update is rolled back.
    */
   void updateDB(
       const Clock& since,
@@ -759,6 +761,7 @@ struct SymbolMap {
   const std::chrono::milliseconds m_blockingDbWaitTimeout;
   const bool m_useSymbolMapForGetFilesWithAttrAndAnyVal;
   const bool m_endReadTransactions;
+  const bool m_rollbackFailedUpdates;
 };
 
 } // namespace Facts

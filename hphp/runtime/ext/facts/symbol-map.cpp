@@ -170,7 +170,8 @@ SymbolMap::SymbolMap(
     bool enableBlockingDbWait,
     bool useSymbolMapForGetFilesWithAttrAndAnyVal,
     std::chrono::milliseconds blockingDbWaitTimeout,
-    bool endReadTransactions)
+    bool endReadTransactions,
+    bool rollbackFailedUpdates)
     : m_exec{std::make_unique<folly::CPUThreadPoolExecutor>(
           1,
           std::make_shared<folly::NamedThreadFactory>("Autoload DB update"))},
@@ -182,7 +183,8 @@ SymbolMap::SymbolMap(
       m_blockingDbWaitTimeout{blockingDbWaitTimeout},
       m_useSymbolMapForGetFilesWithAttrAndAnyVal{
           useSymbolMapForGetFilesWithAttrAndAnyVal},
-      m_endReadTransactions{endReadTransactions} {
+      m_endReadTransactions{endReadTransactions},
+      m_rollbackFailedUpdates{rollbackFailedUpdates} {
   assertx(m_root.is_absolute());
 }
 
@@ -1632,17 +1634,32 @@ void SymbolMap::updateDB(
 
   auto db = getDB();
 
+  SCOPE_FAIL {
+    if (!m_rollbackFailedUpdates) {
+      return;
+    }
+    try {
+      db->rollback();
+    } catch (const std::exception& e) {
+      XLOG(ERR) << "Failed to roll back autoload DB update: " << e.what();
+    }
+  };
+
   // Only update the DB if its clock matches the clock we thought it had.
   //
   // If the clocks don't match, someone updated the DB in the meantime
   // and proceeding might overwrite newer data.
   auto const dbClock = db->getClock();
   if (dbClock != since) {
-    throw UpdateExc{fmt::format(
+    auto msg = fmt::format(
         "Told to update the DB with information from {}, but DB is currently "
         "at {}",
         since,
-        dbClock)};
+        dbClock);
+    if (m_rollbackFailedUpdates) {
+      XLOG(WARN) << msg;
+    }
+    throw UpdateExc{msg};
   }
 
   for (auto i = 0; i < alteredPaths.size(); ++i) {
