@@ -30,6 +30,7 @@
 #include "hphp/runtime/vm/jit/prof-data.h"
 #include "hphp/runtime/vm/jit/region-selection.h"
 #include "hphp/runtime/vm/jit/srcdb.h"
+#include "hphp/runtime/vm/jit/tc-internal.h"
 #include "hphp/runtime/vm/jit/tc.h"
 #include "hphp/runtime/vm/jit/write-lease.h"
 #include "hphp/runtime/vm/unit-emitter.h"
@@ -222,6 +223,90 @@ TEST(MCGenAsync, FullTCRejectsQueuedProfileBeforeLiveTranslationLimit) {
     std::thread{[] {
       HphpSessionAndThread session{Treadmill::SessionKind::UnitTests};
       checkAsyncRegionAtTCLimit();
+    }}.join();
+    auto const result = testing::UnitTest::GetInstance()
+      ->current_test_info()->result();
+    for (int i = 0; i < result->total_part_count(); ++i) {
+      auto const& part = result->GetTestPartResult(i);
+      if (!part.failed()) continue;
+      std::fprintf(stderr, "%s:%d\n%s\n",
+                   part.file_name() ? part.file_name() : "unknown",
+                   part.line_number(), part.message());
+    }
+    std::fflush(stderr);
+    std::_Exit(testing::Test::HasFailure() ? 1 : 0);
+  }, testing::ExitedWithCode(0), "");
+}
+
+void checkAsyncRegionEmissionOverflow() {
+  Cfg::Jit::PGO = true;
+  Cfg::Jit::Concurrently = 1;
+  Cfg::Jit::EnableConcurrentCodeViews = false;
+  Cfg::Jit::ProfileThreshold = 0;
+  Cfg::Jit::MaxRegionInstrs = 512;
+  Cfg::Jit::RetranslateAllRequest = 0;
+  Cfg::Jit::RetranslateAllSeconds = 0;
+  Cfg::Eval::EnableReusableTC = false;
+  Cfg::Eval::EnableAsyncJIT = true;
+  Cfg::Eval::AsyncJitWorkerThreads = 1;
+  Cfg::Eval::ThreadTCMainBufferSize = 1024;
+
+  UnitEmitter ue{
+    SHA1{309}, SHA1{310}, RepoOptions::defaults().packageInfo()
+  };
+  ue.m_filepath = makeStaticString("mcgen-async-emission-overflow.php");
+  auto const fe = ue.newFuncEmitter(makeStaticString("async_emission_overflow"));
+  fe->init(1, 1, AttrNone, nullptr, false);
+  fe->retTypeConstraints = TypeIntersectionConstraint{TypeConstraint{}};
+  fe->recordSourceLocation(HPHP::Location::Range{1, 1, 1, 1}, 0);
+  // Side effects keep this region larger than the worker's local code buffer.
+  for (int i = 0; i < 128; ++i) {
+    fe->emitOp(Op::Int);
+    fe->emitInt64(i);
+    fe->emitOp(Op::Print);
+    fe->emitOp(Op::PopC);
+  }
+  fe->emitOp(Op::Null);
+  fe->emitOp(Op::RetC);
+  fe->emitByte(static_cast<uint8_t>(VerifyRetKind::None));
+  fe->maxStackCells = 1;
+  fe->finish();
+  ue.finish();
+  auto const unit = ue.create().release();
+  SCOPE_EXIT { unit->startDestroy(); };
+  auto const func = unit->funcs().front();
+  auto const sk = SrcKey{func, 0, false, SrcKey::FuncEntryTag{}};
+  auto const srcRec = tc::createSrcRec(sk, SBInvOffset{0});
+  ASSERT_NE(nullptr, srcRec);
+  ASSERT_FALSE(tc::tcIsFull());
+
+  if (!globalProfData()) processInitProfData();
+  requestInitProfData();
+  auto const pd = profData();
+  ASSERT_NE(nullptr, pd);
+  auto const before = pd->numTransRecs();
+  mcgen::enqueueAsyncTranslateRequest(TransKind::Profile, sk, [&] {
+    return RegionContext{sk, SBInvOffset{0}};
+  }, srcRec->numTrans());
+  mcgen::waitForAsyncTranslationWorkerThreadsToEmpty();
+
+  // Code generation was attempted, but no translation was published. Local
+  // buffer exhaustion must stop retries without disabling the shared TC.
+  EXPECT_EQ(before + 1, pd->numTransRecs());
+  EXPECT_EQ(0, srcRec->numTrans());
+  EXPECT_FALSE(tc::tcIsFull());
+  EXPECT_EQ(tc::ustubs().handleInterpMainFuncEntryNoTranslate,
+            func->getFuncEntry());
+}
+
+TEST(MCGenAsync, CachesPermanentRegionEmissionFailure) {
+  auto const oldStyle = GTEST_FLAG_GET(death_test_style);
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  SCOPE_EXIT { GTEST_FLAG_SET(death_test_style, oldStyle); };
+  ASSERT_EXIT({
+    std::thread{[] {
+      HphpSessionAndThread session{Treadmill::SessionKind::UnitTests};
+      checkAsyncRegionEmissionOverflow();
     }}.join();
     auto const result = testing::UnitTest::GetInstance()
       ->current_test_info()->result();

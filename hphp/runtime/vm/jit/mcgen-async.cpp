@@ -531,6 +531,10 @@ struct AsyncTranslationWorker
     } else {
       FTRACE(2, "Background jitting failed for sk {}\n", show(ctx.sk));
       s_failTrans++;
+      if (result.scope() == TranslationResult::Scope::Process) {
+        translator.setCachedForProcessFail();
+        s_permFailTrans++;
+      }
     }
   }
 
@@ -607,6 +611,10 @@ struct AsyncTranslationWorker
       FTRACE(2, "Background prologue generation failed for func {}\n",
              func->name());
       s_failPrologue++;
+      if (result.scope() == TranslationResult::Scope::Process) {
+        translator.setCachedForProcessFail();
+        s_permFailPrologue++;
+      }
     }
   }
 
