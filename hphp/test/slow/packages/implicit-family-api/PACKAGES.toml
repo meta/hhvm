@@ -27,6 +27,7 @@ path = "//families/soft/"
 
 [implicit_deployments.zeta]
 packages = ["explicit"]
+soft_packages = ["optional"]
 
 [deployments]
 

@@ -9,6 +9,9 @@ families
 alpha: path=families/alpha/; includes=shared; soft_includes=optional
 soft: path=families/soft/; includes=; soft_includes=
 zeta: path=families/zeta/; includes=; soft_includes=
+implicit deployments
+zeta: packages=explicit; soft_packages=optional
+bool(false)
 legacy
 bool(true)
 Package alpha does not allow deployed-package checks

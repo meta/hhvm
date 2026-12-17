@@ -15,6 +15,15 @@ function metadata_print_families(): void {
   }
 }
 
+function metadata_print_implicit_deployments(): void {
+  $deployments = HH\get_all_implicit_deployments();
+  \ksort(inout $deployments);
+  foreach ($deployments as $name => $deployment) {
+    echo $name.': packages='.\implode(',', $deployment['packages']).
+      '; soft_packages='.\implode(',', $deployment['soft_packages'])."\n";
+  }
+}
+
 <<__EntryPoint>>
 function metadata_main(): void {
   echo "exists\n";
@@ -24,6 +33,10 @@ function metadata_main(): void {
 
   echo "families\n";
   metadata_print_families();
+
+  echo "implicit deployments\n";
+  metadata_print_implicit_deployments();
+  var_dump(\array_key_exists('zeta', HH\get_all_deployments()));
 
   echo "legacy\n";
   var_dump(HH\package_exists('explicit'));

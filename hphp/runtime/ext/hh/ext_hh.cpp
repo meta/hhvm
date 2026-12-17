@@ -1601,10 +1601,11 @@ Array HHVM_FUNCTION(get_all_implicit_package_families) {
   return result.toArray();
 }
 
-Array HHVM_FUNCTION(get_all_deployments) {
-  auto const& packageInfo = g_context->getPackageInfo();
-  DictInit result(packageInfo.deployments().size());
-  for (auto const& [name, d] : packageInfo.deployments()) {
+namespace {
+template <typename Deployments>
+Array deploymentsToArray(const Deployments& deployments) {
+  DictInit result(deployments.size());
+  for (auto const& [name, d] : deployments) {
     DictInit deployment(2);
 
     VecInit packages(d.m_packages.size());
@@ -1619,6 +1620,17 @@ Array HHVM_FUNCTION(get_all_deployments) {
   }
 
   return result.toArray();
+}
+} // namespace
+
+Array HHVM_FUNCTION(get_all_deployments) {
+  return deploymentsToArray(g_context->getPackageInfo().deployments());
+}
+
+Array HHVM_FUNCTION(get_all_implicit_deployments) {
+  return deploymentsToArray(
+    g_context->getPackageInfo().implicitDeployments()
+  );
 }
 
 bool HHVM_FUNCTION(package_exists, StringArg name) {
@@ -1725,6 +1737,7 @@ static struct HHExtension final : Extension {
     X(implicit_package_family_exists);
     X(get_all_implicit_package_families);
     X(get_all_deployments);
+    X(get_all_implicit_deployments);
     X(package_exists);
     X(active_config_experiments);
     X(inactive_config_experiments);

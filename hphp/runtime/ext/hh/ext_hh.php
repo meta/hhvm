@@ -379,6 +379,16 @@ function get_all_deployments()[]: dict<string, shape(
   'soft_packages' => vec<string>,
 )>;
 
+/**
+ * Return all implicit deployment templates from PACKAGES.toml, keyed by the
+ * implicit package family each one deploys.
+ */
+<<__Native>>
+function get_all_implicit_deployments()[]: dict<string, shape(
+  'packages' => vec<string>,
+  'soft_packages' => vec<string>,
+)>;
+
 /*
  * Returns whether a package named $name exist in the current deployment.
  * Throws InvalidOperationException if $name disallows deployed-package checks.
