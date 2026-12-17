@@ -357,12 +357,14 @@ LoadedUnits loadStartupUnits(
 }
 
 void discardConflictingMethProfiles(ContProfStartupCandidate& candidate) {
-  using Site = std::tuple<uint64_t, Offset, const StringData*>;
+  using Site = std::tuple<uint64_t, ResumeMode, Offset, const StringData*>;
   auto const site = [](auto const& translation, auto const& profile) {
     // Synthetic offsets are shared by distinct entry arities.
     auto const entry = profile.bytecodeOffset < 0
       ? translation.start.toAtomicInt() : uint64_t{0};
-    return Site{entry, profile.bytecodeOffset, profile.name};
+    return Site{
+      entry, translation.start.resumeMode(), profile.bytecodeOffset, profile.name
+    };
   };
   std::map<Site, const Func*> methods;
   for (auto const& translation : candidate.translations) {

@@ -317,7 +317,11 @@ snapshotContProfProfileRecord(
     if (stats) ++stats->translationsExamined;
     auto const record = profData.transRec(transId);
     auto const start = record->srcKey();
-    if (start.prologue() || start.resumeMode() != ResumeMode::None) {
+    auto const mode = start.resumeMode();
+    if (start.prologue() ||
+        (mode != ResumeMode::None &&
+         (mode != ResumeMode::Async || !func.isAsyncFunction() ||
+          func.isEagerOnly()))) {
       reject(ContProfCaptureRejection::PrologueOrResumedTranslation);
       continue;
     }
@@ -391,7 +395,8 @@ snapshotContProfProfileRecord(
         continue;
       }
 
-      translation.startKind = ContProfStartKind::Bytecode;
+      translation.startKind = mode == ResumeMode::Async
+        ? ContProfStartKind::AsyncBytecode : ContProfStartKind::Bytecode;
       translation.offsetOrNumEntryArgs = static_cast<uint32_t>(offset);
     }
 
@@ -475,7 +480,7 @@ snapshotContProfProfileRecord(
       )] != 0;
     stats->stackPostconditionNoContinuations = rejectedContinuation &&
       std::none_of(candidates.begin(), candidates.end(), [](auto const& c) {
-        return c.translation.startKind == ContProfStartKind::Bytecode;
+        return c.translation.isBytecode();
       });
   }
 
@@ -514,7 +519,7 @@ snapshotContProfProfileRecord(
 
   for (size_t i = 0; i < candidates.size(); ++i) {
     auto const& candidate = candidates[i];
-    if (candidate.translation.startKind != ContProfStartKind::Bytecode) {
+    if (!candidate.translation.isBytecode()) {
       continue;
     }
 

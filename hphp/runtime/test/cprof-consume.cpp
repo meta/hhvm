@@ -111,6 +111,13 @@ constexpr auto kHhas = R"HHAS(
   Null
   RetC None
 }
+.function N cont_prof_consume_async_52d9c47b(N $x) isAsync {
+  CGetL $x
+  Await
+  PopC
+  Null
+  RetC None
+}
 )HHAS";
 
 struct DestroyTestUnit {
@@ -200,7 +207,7 @@ struct ContProfConsumeTest : testing::Test {
     ASSERT_FALSE(emitter->m_fatalUnit);
     m_unit.reset(emitter->create().release());
     ASSERT_NE(nullptr, m_unit);
-    ASSERT_EQ(2, m_unit->funcs().size());
+    ASSERT_EQ(3, m_unit->funcs().size());
     m_unit->merge();
 
     m_alphaFunc = m_unit->funcs()[0];
@@ -648,6 +655,86 @@ TEST_F(ContProfConsumeTest, InstallsVariantsWithStackStateAndIncoming) {
     };
     ASSERT_TRUE(target.optimizing());
     EXPECT_EQ((i == 0 ? firstValue : secondValue).toDynamic(),
+              target.data().toDynamic());
+  }
+}
+
+TEST_F(ContProfConsumeTest, InstallsAsyncResumeProfilesSeparately) {
+  auto const func = m_unit->funcs()[2];
+  auto offset = instrLen(func->at(0));
+  ASSERT_EQ(Op::Await, peek_op(func->at(offset)));
+  offset += instrLen(func->at(offset));
+  ASSERT_EQ(Op::PopC, peek_op(func->at(offset)));
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+  ContProfProfileRecord record;
+  record.header = {*key, 1};
+  record.translations = {
+    {ContProfStartKind::FuncEntry, 1, 3, 500},
+    {ContProfStartKind::Bytecode, static_cast<uint32_t>(offset), 3, 23},
+    {ContProfStartKind::AsyncBytecode, static_cast<uint32_t>(offset), 3, 1'000'000},
+  };
+  auto const name = decRefProfileKey(-1);
+  DecRefProfile const eagerValue{23, 20, 10, 10, 0, KindOfString};
+  DecRefProfile const resumedValue{1'000'000, 900'000, 500'000, 400'000, 0,
+                                 KindOfString};
+  for (size_t i = 1; i < record.translations.size(); ++i) {
+    auto& translation = record.translations[i];
+    translation.initialSpOffset = 1;
+    translation.stackTypeGuards = {{1, Type::kStr}};
+    auto const target = snapshotTestTargetProfile(
+      i == 1 ? eagerValue : resumedValue, name, offset
+    );
+    ASSERT_TRUE(target);
+    translation.targetProfiles = {*target};
+  }
+  auto const prepared = prepareContProfStartupCandidates({record}, m_units, 1);
+  ASSERT_EQ(1, prepared.candidates.size());
+  auto const& candidate = prepared.candidates.front();
+  ASSERT_EQ(3, candidate.translations.size());
+  EXPECT_EQ((SrcKey{func, offset, ResumeMode::None}),
+            candidate.translations[1].start);
+  EXPECT_EQ((SrcKey{func, offset, ResumeMode::Async}),
+            candidate.translations[2].start);
+
+  auto const oldPGO = std::exchange(Cfg::Jit::PGO, true);
+  SCOPE_EXIT { Cfg::Jit::PGO = oldPGO; };
+  auto const previousProfData = jit::profData();
+  auto const createdProfData = globalProfData() == nullptr;
+  if (createdProfData) processInitProfData();
+  SCOPE_EXIT {
+    if (createdProfData) discardProfData();
+    *rl_profData = previousProfData;
+  };
+  requestInitProfData();
+  auto const profData = jit::profData();
+  ASSERT_NE(nullptr, profData);
+  auto const hadTargetProfiles = profData->targetProfile() != nullptr;
+  SCOPE_EXIT {
+    profData->cleanupFunc(func, {}, {});
+    if (!hadTargetProfiles) profData->setTargetProfile(nullptr);
+  };
+  auto const installed = installContProfStartupCandidates(
+    *profData, prepared.candidates
+  );
+  ASSERT_EQ(1, installed.size());
+  auto const ids = profData->funcProfTransIDs(func);
+  ASSERT_EQ(3, ids.size());
+  EXPECT_EQ(500, profData->transCounter(ids[0]));
+  for (size_t i = 1; i < ids.size(); ++i) {
+    auto const start = candidate.translations[i].start;
+    auto const region = profData->transRec(ids[i])->region();
+    ASSERT_NE(nullptr, region);
+    EXPECT_EQ(start, region->start());
+    EXPECT_EQ(SBInvOffset{1}, region->entry()->initialSpOffset());
+    EXPECT_NE(nullptr, tc::findSrcRec(start));
+    EXPECT_EQ(record.translations[i].executionCount,
+              profData->transCounter(ids[i]));
+    TargetProfile<DecRefProfile> const target{
+      TransIDSet{ids[i]}, TransKind::Optimize, start, name
+    };
+    ASSERT_TRUE(target.optimizing());
+    EXPECT_EQ((i == 1 ? eagerValue : resumedValue).toDynamic(),
               target.data().toDynamic());
   }
 }
@@ -2476,6 +2563,40 @@ TEST_F(ContProfConsumeTest, DropsConflictingMethSitesAndKeepsAgreement) {
         EXPECT_EQ(method, translation.targetProfiles[0].meth->uniqueMeth());
       }
     }
+  }
+
+  auto const asyncFunc = m_unit->funcs()[2];
+  auto offset = instrLen(asyncFunc->at(0));
+  ASSERT_EQ(Op::Await, peek_op(asyncFunc->at(offset)));
+  offset += instrLen(asyncFunc->at(offset));
+  auto const asyncKey = makeContProfFuncKey(*asyncFunc);
+  ASSERT_TRUE(asyncKey);
+  ContProfProfileRecord asyncRecord;
+  asyncRecord.header = {*asyncKey, 1};
+  asyncRecord.translations = {
+    {ContProfStartKind::FuncEntry, 1, 3, 500},
+    {ContProfStartKind::Bytecode, static_cast<uint32_t>(offset), 3, 7},
+    {ContProfStartKind::AsyncBytecode, static_cast<uint32_t>(offset), 3, 11},
+  };
+  for (size_t i = 1; i < asyncRecord.translations.size(); ++i) {
+    auto site = i == 1 ? *firstSite : *secondSite;
+    site.bytecodeOffset = offset;
+    asyncRecord.translations[i].initialSpOffset = 1;
+    asyncRecord.translations[i].targetProfiles = {std::move(site)};
+  }
+  auto const asyncCandidates = prepareContProfStartupCandidates(
+    {asyncRecord}, m_units, 1
+  );
+  ASSERT_EQ(1, asyncCandidates.candidates.size());
+  auto const& asyncTranslations = asyncCandidates.candidates[0].translations;
+  ASSERT_EQ(3, asyncTranslations.size());
+  EXPECT_EQ(ResumeMode::None, asyncTranslations[1].start.resumeMode());
+  EXPECT_EQ(ResumeMode::Async, asyncTranslations[2].start.resumeMode());
+  for (size_t i = 1; i < asyncTranslations.size(); ++i) {
+    ASSERT_EQ(1, asyncTranslations[i].targetProfiles.size());
+    auto const& target = asyncTranslations[i].targetProfiles[0].meth;
+    ASSERT_NE(nullptr, target);
+    EXPECT_EQ(i == 1 ? method : otherMethod, target->uniqueMeth());
   }
 
   auto unavailable = m_units;

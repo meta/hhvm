@@ -848,6 +848,117 @@ TEST(ContProfReader, ValidatesCatchHandlerStackDepth) {
   EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
 }
 
+TEST(ContProfReader, ValidatesAsyncResumeStackDepthAndEdges) {
+  constexpr auto hhas = R"HHAS(
+.function N cont_prof_reader_async_4e08d291(N $x) isAsync {
+  CGetL $x
+  Await
+  PopC
+  Null
+  RetC None
+}
+)HHAS";
+  auto const emitter = assemble_string(
+    hhas, "hphp/runtime/test/cont-prof-reader-async.php", SHA1{uint64_t{9}},
+    nullptr, RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  auto const unit = emitter->create();
+  ASSERT_EQ(1, unit->funcs().size());
+  auto const func = unit->funcs().front();
+  auto pop = instrLen(func->at(0));
+  ASSERT_EQ(Op::Await, peek_op(func->at(pop)));
+  pop += instrLen(func->at(pop));
+  ASSERT_EQ(Op::PopC, peek_op(func->at(pop)));
+  auto const next = pop + instrLen(func->at(pop));
+  auto const popDepth = mcgen::offsetAtLocation(
+    SrcKey{func, pop, ResumeMode::Async}
+  );
+  auto const nextDepth = mcgen::offsetAtLocation(
+    SrcKey{func, next, ResumeMode::Async}
+  );
+  ASSERT_TRUE(popDepth);
+  ASSERT_TRUE(nextDepth);
+  EXPECT_EQ(SBInvOffset{1}, *popDepth);
+  EXPECT_EQ(SBInvOffset{0}, *nextDepth);
+
+  auto const key = makeContProfFuncKey(*func);
+  ASSERT_TRUE(key);
+  auto record = makeBytecodeRecord(*key, pop, 1);
+  record.translations.front().offsetOrNumEntryArgs = 1;
+  record.translations.back().initialSpOffset = 1;
+  auto resumed = record.translations.back();
+  resumed.startKind = ContProfStartKind::AsyncBytecode;
+  record.translations.push_back(resumed);
+  record.translations.push_back({
+    ContProfStartKind::AsyncBytecode, static_cast<uint32_t>(next), 1, 11,
+    {}, {2}
+  });
+  ASSERT_TRUE(isValidContProfProfileRecord(record));
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func));
+  EXPECT_EQ((SrcKey{func, pop, ResumeMode::None}),
+            contProfTranslationSrcKey(record.translations[1], *func));
+  EXPECT_EQ((SrcKey{func, pop, ResumeMode::Async}),
+            contProfTranslationSrcKey(record.translations[2], *func));
+
+  record.translations[2].initialSpOffset = 0;
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+  record.translations[2].initialSpOffset = 2;
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+  record.translations[2].initialSpOffset = 1;
+  // Matching bytecode offsets do not make an eager predecessor a resumed one.
+  record.translations.back().incoming = {1};
+  EXPECT_FALSE(isContProfProfileRecordCompatible(record, *func));
+  record.translations.back().incoming = {2};
+  EXPECT_TRUE(isContProfProfileRecordCompatible(record, *func));
+}
+
+TEST(ContProfReader, RejectsAsyncResumesForOtherFunctionKinds) {
+  constexpr auto hhas = R"HHAS(
+.function N cont_prof_reader_sync_4e08d291() {
+  Null
+  PopC
+  Null
+  RetC None
+}
+.function [eager_only] N cont_prof_reader_eager_4e08d291() isAsync {
+  Null
+  PopC
+  Null
+  RetC None
+}
+.function N cont_prof_reader_generator_4e08d291() isAsync isGenerator {
+  CreateCont
+  PopC
+  Null
+  Yield
+  PopC
+  Null
+  RetC None
+}
+)HHAS";
+  auto const emitter = assemble_string(
+    hhas, "hphp/runtime/test/cont-prof-reader-resume-kinds.php", SHA1{uint64_t{10}},
+    nullptr, RepoOptions::defaults().packageInfo(),
+    UnitEmitterAttributes::defaults(), false
+  );
+  ASSERT_NE(nullptr, emitter);
+  ASSERT_FALSE(emitter->m_fatalUnit);
+  auto const unit = emitter->create();
+  ASSERT_EQ(3, unit->funcs().size());
+  ASSERT_TRUE(unit->funcs()[1]->isEagerOnly());
+  ASSERT_TRUE(unit->funcs()[2]->isAsyncGenerator());
+  for (auto const func : unit->funcs()) {
+    auto const offset = instrLen(func->at(0));
+    ContProfProfileTranslation translation{
+      ContProfStartKind::AsyncBytecode, static_cast<uint32_t>(offset), 1, 7
+    };
+    EXPECT_FALSE(contProfTranslationSrcKey(translation, *func));
+  }
+}
+
 TEST(ContProfReader, MemoGetStackOffsets) {
   auto const unit = makeMemoTestUnit();
   ASSERT_NE(nullptr, unit);

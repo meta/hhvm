@@ -35,7 +35,7 @@ namespace HPHP::jit::cprof {
 namespace {
 
 // Format version for external readers.
-constexpr uint32_t kRecordLayoutVersion = 8;
+constexpr uint32_t kRecordLayoutVersion = 9;
 
 using EncodedStartKind = uint8_t;
 using EncodedStartValue = uint32_t;

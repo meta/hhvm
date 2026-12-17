@@ -91,6 +91,14 @@ main:
   Null
   RetC None
 }
+
+.function N cont_prof_capture_async_test_81d926f4(N $x) isAsync {
+  CGetL $x
+  Await
+  PopC
+  Null
+  RetC None
+}
 )HHAS";
 
 struct DestroyTestUnit {
@@ -247,7 +255,7 @@ struct ContProfCaptureTest : testing::Test {
   static void SetUpTestSuite() {
     s_unit = makeTestUnit();
     ASSERT_NE(nullptr, s_unit);
-    ASSERT_EQ(3, s_unit->funcs().size());
+    ASSERT_EQ(4, s_unit->funcs().size());
 
     s_func = s_unit->funcs()[0];
     s_requiredFunc = s_unit->funcs()[1];
@@ -275,6 +283,7 @@ struct ContProfCaptureTest : testing::Test {
   static Func* func() { return s_func; }
   static Func* requiredFunc() { return s_requiredFunc; }
   static Func* refreshFunc() { return s_refreshFunc; }
+  static Func* asyncFunc() { return s_unit->funcs()[3]; }
 
   static SrcKey mid() { return SrcKey{func(), s_midOffset, ResumeMode::None}; }
 
@@ -1121,7 +1130,69 @@ TEST_F(ContProfCaptureTest, CountsUnexpectedMultiblockRegion) {
   });
 }
 
-TEST_F(ContProfCaptureTest, CountsResumedAndInvalidBytecodeStarts) {
+TEST_F(ContProfCaptureTest, CapturesAsyncResumeProfilesSeparately) {
+  auto const f = asyncFunc();
+  ASSERT_TRUE(f->isAsyncFunction());
+  auto offset = instrLen(f->at(0));
+  ASSERT_EQ(Op::Await, peek_op(f->at(offset)));
+  offset += instrLen(f->at(offset));
+  ASSERT_EQ(Op::PopC, peek_op(f->at(offset)));
+
+  ProfData profData;
+  profData.resetCounters(2'000'000);
+  auto const entry = addProfileTranslation(
+    profData, SrcKey{f, 1, false, SrcKey::FuncEntryTag{}}, 3, 500
+  );
+  auto const resumed = addProfileTranslation(
+    profData, SrcKey{f, offset, ResumeMode::Async}, 1, 1'000'000,
+    SBInvOffset{1}, {{Location::Stack{SBInvOffset{1}}, TStr, DataTypeSpecific}}
+  );
+  auto const eager = addProfileTranslation(
+    profData, SrcKey{f, offset, ResumeMode::None}, 1, 23, SBInvOffset{1},
+    {{Location::Stack{SBInvOffset{1}}, TInt, DataTypeSpecific}}, {entry}
+  );
+  auto const variant = addProfileTranslation(
+    profData, SrcKey{f, offset, ResumeMode::Async}, 1, 17, SBInvOffset{1},
+    {{Location::Stack{SBInvOffset{1}}, TInt, DataTypeSpecific}}
+  );
+  auto const value = makeDecRefProfileValue(100, 90, 60, 30, 0, KindOfString);
+  ScopedDecRefProfile target{resumed, offset, decRefProfileKey(-1), value};
+
+  ContProfCaptureStats stats;
+  std::vector<TransID> ids;
+  auto const record = snapshotContProfProfileRecord(profData, *f, &ids, &stats);
+  ASSERT_TRUE(record);
+  EXPECT_TRUE(isContProfProfileRecordCompatible(*record, *f));
+  EXPECT_EQ((std::vector<TransID>{entry, eager, resumed, variant}), ids);
+  EXPECT_EQ(500, record->functionExecutions());
+  EXPECT_EQ(4, stats.translationsRetained);
+  EXPECT_EQ(1, stats.translationsAdditionalVariantsRetained);
+  EXPECT_FALSE(stats.stackPostconditionNoContinuations);
+  expectRejections(stats, {});
+  ASSERT_EQ(4, record->translations.size());
+  EXPECT_EQ(ContProfStartKind::Bytecode, record->translations[1].startKind);
+  auto const& saved = record->translations[2];
+  EXPECT_EQ(ContProfStartKind::AsyncBytecode, saved.startKind);
+  EXPECT_EQ(offset, saved.offset());
+  EXPECT_EQ(1, saved.initialSpOffset);
+  EXPECT_EQ(1'000'000, saved.executionCount);
+  EXPECT_EQ((std::vector<ContProfStackTypeGuard>{{1, Type::kStr}}),
+            saved.stackTypeGuards);
+  ASSERT_TRUE(captureContProfProfile(profData, *f));
+  auto const records = snapshotContProfProfileRecords();
+  auto const stored = std::find_if(records.begin(), records.end(),
+    [&](auto const& r) { return r.header.funcKey == record->header.funcKey; }
+  );
+  ASSERT_NE(records.end(), stored);
+  ASSERT_EQ(4, stored->translations.size());
+  EXPECT_EQ((std::vector<ContProfTargetProfile>{
+    makeContProfDecRefTargetProfile(offset, -1, value)
+  }), stored->translations[2].targetProfiles);
+  EXPECT_TRUE(stored->translations[1].targetProfiles.empty());
+  EXPECT_TRUE(stored->translations[3].targetProfiles.empty());
+}
+
+TEST_F(ContProfCaptureTest, CountsUnsupportedResumesAndInvalidBytecodeStarts) {
   ProfData profData;
   profData.resetCounters(100);
   addProfileTranslation(

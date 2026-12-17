@@ -42,6 +42,8 @@ enum class ContProfStartKind : uint8_t {
   NamedParamsFuncEntry = 2,
   // A single-block ResumeMode::None region.
   Bytecode = 3,
+  // A single-block ResumeMode::Async region in an ordinary async function.
+  AsyncBytecode = 4,
 };
 
 // A speculative input check against the current class, not a saved layout fact.
@@ -166,7 +168,17 @@ struct ContProfProfileTranslation {
   std::vector<ContProfStackTypeGuard> stackTypeGuards;
   std::vector<ContProfStackPostCondition> stackPostConditions;
 
-  // Valid only for Bytecode starts.
+  bool anyFuncEntry() const {
+    return startKind == ContProfStartKind::FuncEntry ||
+      startKind == ContProfStartKind::NamedParamsFuncEntry;
+  }
+
+  bool isBytecode() const {
+    return startKind == ContProfStartKind::Bytecode ||
+      startKind == ContProfStartKind::AsyncBytecode;
+  }
+
+  // Valid only for bytecode starts, including AsyncBytecode.
   uint32_t offset() const;
   // Valid only for FuncEntry starts, not NamedParamsFuncEntry.
   uint32_t numEntryArgs() const;

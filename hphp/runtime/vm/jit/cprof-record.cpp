@@ -58,7 +58,7 @@ bool validPostCondition(Type::bits_t bits, bool changed) {
 }
 
 uint32_t ContProfProfileTranslation::offset() const {
-  assertx(startKind == ContProfStartKind::Bytecode);
+  assertx(isBytecode());
   return offsetOrNumEntryArgs;
 }
 
@@ -78,7 +78,7 @@ uint32_t ContProfProfileTranslation::numEntryArgs() const {
 uint64_t ContProfProfileRecord::functionExecutions() const {
   uint64_t result{};
   for (auto const& translation : translations) {
-    if (translation.startKind == ContProfStartKind::Bytecode) continue;
+    if (!translation.anyFuncEntry()) continue;
     result += translation.executionCount;
   }
   return result;
@@ -138,6 +138,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
         break;
 
       case ContProfStartKind::Bytecode:
+      case ContProfStartKind::AsyncBytecode:
         if (translation.offset() == 0 || translation.offset() >= kInvalidOffset) {
           return false;
         }
@@ -151,8 +152,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
         translation.regionLength > std::numeric_limits<int32_t>::max() ||
         translation.executionCount == 0 ||
         translation.initialSpOffset > std::numeric_limits<int32_t>::max() ||
-        (translation.startKind != ContProfStartKind::Bytecode &&
-         translation.initialSpOffset != 0)) {
+        (translation.anyFuncEntry() && translation.initialSpOffset != 0)) {
       return false;
     }
 
@@ -175,8 +175,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
       }
     }
     auto const& incoming = translation.incoming;
-    if (translation.startKind != ContProfStartKind::Bytecode &&
-        !incoming.empty()) {
+    if (translation.anyFuncEntry() && !incoming.empty()) {
       return false;
     }
 
@@ -226,7 +225,7 @@ bool isValidContProfProfileRecord(const ContProfProfileRecord& record) {
       }
     }
 
-    if (translation.startKind != ContProfStartKind::Bytecode) {
+    if (translation.anyFuncEntry()) {
       if (translation.executionCount >
           std::numeric_limits<uint64_t>::max() - entryExecutions) {
         return false;

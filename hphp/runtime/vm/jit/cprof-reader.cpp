@@ -157,14 +157,20 @@ std::optional<SrcKey> contProfTranslationSrcKey(
       };
     }
 
-    case ContProfStartKind::Bytecode: {
+    case ContProfStartKind::Bytecode:
+    case ContProfStartKind::AsyncBytecode: {
+      auto const async =
+        translation.startKind == ContProfStartKind::AsyncBytecode;
+      if (async && (!func.isAsyncFunction() || func.isEagerOnly())) {
+        return std::nullopt;
+      }
       auto const offset = static_cast<Offset>(translation.offset());
 
       if (!func.contains(offset) || func.isEntry(offset)) {
         return std::nullopt;
       }
 
-      return SrcKey{&func, offset, ResumeMode::None};
+      return SrcKey{&func, offset, async ? ResumeMode::Async : ResumeMode::None};
     }
   }
 

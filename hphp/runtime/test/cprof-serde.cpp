@@ -357,7 +357,7 @@ TEST(ContProfSerde, PreservesTranslationsWithTheSameStart) {
   ASSERT_TRUE(serialized);
   uint32_t version{};
   std::memcpy(&version, serialized->data(), sizeof(version));
-  EXPECT_EQ(8, version);
+  EXPECT_EQ(9, version);
   auto const decoded = deserializeContProfProfileRecord(
     folly::ByteRange{serialized->data(), serialized->size()}
   );
@@ -443,7 +443,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6, 7}) {
+  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6, 7, 8}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(
@@ -468,6 +468,32 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{legacy.data(), legacy.size()}
   ));
+}
+
+TEST(ContProfSerde, PreservesAsyncResumeStarts) {
+  auto record = exampleProfileRecord();
+  auto resumed = exampleBytecodeTranslation();
+  resumed.startKind = ContProfStartKind::AsyncBytecode;
+  resumed.executionCount = 1'000'000;
+  resumed.initialSpOffset = 1;
+  resumed.stackTypeGuards = {{1, Type::kInt}};
+  resumed.stackPostConditions = {{1, true, Type::kCell}};
+  resumed.incoming = {4};
+  record.translations.push_back(resumed);
+
+  auto const serialized = serializeContProfProfileRecord(record);
+  ASSERT_TRUE(serialized);
+  auto const decoded = deserializeContProfProfileRecord(
+    folly::ByteRange{serialized->data(), serialized->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(record, *decoded);
+  EXPECT_EQ(exampleProfileRecord().functionExecutions(),
+            decoded->functionExecutions());
+  // A hot resumed loop does not make a record usable without a function entry.
+  record.translations = {resumed};
+  record.translations.front().incoming = {0};
+  EXPECT_FALSE(serializeContProfProfileRecord(record));
 }
 
 TEST(ContProfSerde, PreservesProloguesAndAssemblySizes) {
