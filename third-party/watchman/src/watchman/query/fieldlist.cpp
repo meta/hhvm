@@ -102,7 +102,7 @@ std::optional<json_ref> make_new(FileResult* file, const QueryContext* ctx) {
       is_new = ctime->ticks > since_clock->ticks;
     } else {
       auto& since_ts = std::get<QuerySince::Timestamp>(ctx->since.since);
-      is_new = since_ts.time > ctime->timestamp;
+      is_new = ctime->timestamp >= since_ts.time;
     }
   }
 

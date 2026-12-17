@@ -713,6 +713,52 @@ TEST_P(InMemoryViewTest, path_that_changed_type_is_new_when_found_by_crawl) {
   EXPECT_EQ(expected, changes);
 }
 
+TEST_P(InMemoryViewTest, new_field_with_timestamp_since) {
+  fs.defineContents({FAKEFS_ROOT "root"});
+
+  auto root = std::make_shared<Root>(
+      fs, root_path, "fs_type", w_string_to_json("{}"), config, view, [] {});
+
+  InMemoryView::IoThreadState state{std::chrono::minutes(5)};
+  EXPECT_EQ(Continue::Continue, view->stepIoThread(root, state, pending));
+
+  const auto reportAt = [&](const char* path, time_t when) {
+    pending.lock()->add(
+        path,
+        std::chrono::system_clock::from_time_t(when),
+        W_PENDING_VIA_NOTIFY);
+    pending.lock()->ping();
+    EXPECT_EQ(Continue::Continue, view->stepIoThread(root, state, pending));
+  };
+
+  fs.defineContents({FAKEFS_ROOT "root/created_before"});
+  reportAt(FAKEFS_ROOT "root/created_before", 100);
+  fs.defineContents({FAKEFS_ROOT "root/created_at_since"});
+  reportAt(FAKEFS_ROOT "root/created_at_since", 150);
+  fs.defineContents({FAKEFS_ROOT "root/created_after"});
+  reportAt(FAKEFS_ROOT "root/created_before", 200);
+  reportAt(FAKEFS_ROOT "root/created_after", 200);
+
+  Query query;
+  query.fieldList.add("name");
+  query.fieldList.add("new");
+
+  QueryContext ctx{&query, root, false};
+  ctx.since = QuerySince::Timestamp{150};
+  view->timeGenerator(&query, &ctx);
+
+  std::map<std::string, bool> isNew;
+  for (const auto& file : ctx.resultsArray) {
+    isNew.emplace(file.get("name").asCString(), file.get("new").asBool());
+  }
+  const std::map<std::string, bool> expected{
+      {"created_before", false},
+      {"created_at_since", true},
+      {"created_after", true},
+  };
+  EXPECT_EQ(expected, isNew);
+}
+
 TEST_P(InMemoryViewTest, dir_seen_after_its_entry_is_crawled) {
   // As on Windows: the watcher reports each file, and no inode number tells
   // that a directory is not the one the view has.
