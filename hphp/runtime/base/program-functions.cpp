@@ -34,7 +34,6 @@
 #include "hphp/runtime/base/implicit-context.h"
 #include "hphp/runtime/base/ini-setting.h"
 #include "hphp/runtime/base/init-fini-node.h"
-#include "hphp/runtime/base/member-reflection.h"
 #include "hphp/runtime/base/memory-manager.h"
 #include "hphp/runtime/base/perf-mem-event.h"
 #include "hphp/runtime/base/php-globals.h"
@@ -2158,19 +2157,6 @@ static int execute_program_impl(int argc, char** argv) {
     exit(HPHP_EXIT_FAILURE);
   }
   ThreadLocalManager::GetManager().initTypeIndices();
-
-  // It's okay if this fails.
-  init_member_reflection(
-    addTypeToEmbeddedPath(
-      Cfg::Eval::EmbeddedDataExtractPath,
-      "member_reflection"
-    ),
-    addTypeToEmbeddedPath(
-      Cfg::Eval::EmbeddedDataFallbackPath,
-      "member_reflection"
-    ),
-    Cfg::Eval::EmbeddedDataTrustExtract
-  );
 
   if (!ShmCounters::initialize(true, Logger::Error)) {
     exit(HPHP_EXIT_FAILURE);

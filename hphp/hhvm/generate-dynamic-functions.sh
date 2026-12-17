@@ -21,7 +21,6 @@ fi
 cat >> "$FILE" <<- EOM
   extern "C" {
     hphp_type_scan_module_init;
-    g_member_reflection_vtable_impl;
     /* functions defined by jemalloc */
     dallocx;
     mallctl;

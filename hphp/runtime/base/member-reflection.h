@@ -16,63 +16,20 @@
 
 #pragma once
 
-#include "hphp/runtime/base/vanilla-dict.h"
-
 namespace HPHP {
 
 ///////////////////////////////////////////////////////////////////////////////
-
-#define HPHP_REFLECTABLES_UNQ \
-  X(TypedValue)\
-  /* vm metadata */\
-  X(Func)\
-  X(Class)\
-  /* arrays */\
-  X(ArrayData)\
-  X(VanillaDict)\
-  /* other php types */\
-  X(StringData)\
-  X(ObjectData)\
-  X(ResourceData)\
-  /* collections */\
-  X(c_Pair)\
-  X(BaseVector)\
-  X(HashCollection)\
-  /* */
-
-#define HPHP_REFLECTABLES \
-  HPHP_REFLECTABLES_UNQ\
-  X(VanillaDict::Elm)\
-  /* */
-
-#define X(name) struct name;
-  HPHP_REFLECTABLES_UNQ
-#undef X
-
-///////////////////////////////////////////////////////////////////////////////
-
-/*
- * Initialize the module by dynamically linking in generated code.
- *
- * Returns true on success, else false.
- */
-
-bool init_member_reflection(const std::string& extractPath,
-                            const std::string& fallbackPath,
-                            bool trust);
 
 /*
  * Given an object pointer `base' and an internal pointer `internal' for
  * `base', get the name of the data member referred to by `internal'.
  *
- * Returns nullptr if reflection is not supported for the base type, or if the
- * internal pointer is invalid.
+ * This is currently not used (its only caller, perf-mem-event logging, is
+ * disabled), so it always returns nullptr. To implement it, walk T's data
+ * members with C++26 reflection (std::meta::nonstatic_data_members_of) or,
+ * until that is available, clang's __builtin_dump_struct, and return the
+ * member whose bytes contain `internal'.
  */
-#define X(name) \
-  const char* nameof_member(const HPHP::name* base, const void* internal);
-  HPHP_REFLECTABLES
-#undef X
-
 template <typename T>
 const char* nameof_member(const T* /*base*/, const void* /*internal*/) {
   return nullptr;
@@ -80,14 +37,4 @@ const char* nameof_member(const T* /*base*/, const void* /*internal*/) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-namespace detail {
-
-constexpr const char* const kMemberReflectionTableName =
-  "g_member_reflection_vtable_impl";
-
 }
-
-///////////////////////////////////////////////////////////////////////////////
-
-}
-
