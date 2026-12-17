@@ -539,7 +539,7 @@ QueryResult w_query_execute(
 
   // If there is a since spec, check if it is fresh instance
   // By default new instances are fresh instance
-  if (ctx.since.is_fresh_instance()) {
+  if (!ctx.since.is_timestamp() && ctx.since.is_fresh_instance()) {
     if (query->since_spec) {
       ctx.freshInstanceCause = "Since spec eval resulted in fresh instance";
       log(DBG, "Since spec eval resulted in fresh instance\n");

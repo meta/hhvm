@@ -12,6 +12,7 @@ import os
 import shutil
 from typing import Any, Dict, List, Optional
 
+import pywatchman
 from watchman.integration.lib import WatchmanEdenTestCase
 
 
@@ -534,3 +535,17 @@ class TestEdenSince(WatchmanEdenTestCase.WatchmanEdenTestCase):
             res["files"],
             ["dotfiles/.file1", "dotfiles/.file2"],
         )
+
+    def test_eden_since_unix_timestamp(self) -> None:
+        root = self.makeEdenMount(populate)
+        res = self.watchmanCommand("watch", root)
+        self.assertEqual("eden", res["watcher"])
+
+        with self.assertRaisesRegex(
+            pywatchman.WatchmanError, "not supported with eden"
+        ):
+            self.watchmanCommand("query", root, {"since": 0, "fields": ["name"]})
+
+        with self.assertRaisesRegex(pywatchman.WatchmanError, "unix timestamp since"):
+            self.watchmanCommand("subscribe", root, "sub", {"since": 0})
+        self.watchmanCommand("version")

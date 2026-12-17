@@ -501,6 +501,12 @@ static UntypedResponse cmd_subscribe(Client* clientbase, const json_ref& args) {
       : std::nullopt;
   query->subscriptionName = json_to_w_string(jname);
 
+  if (query->since_spec &&
+      std::holds_alternative<ClockSpec::Timestamp>(query->since_spec->spec)) {
+    throw ErrorResponse(
+        "subscribe does not support a unix timestamp since; use a clock");
+  }
+
   auto defer_list = query_spec.get_optional("defer");
   if (defer_list && !defer_list->isArray()) {
     throw ErrorResponse("defer field must be an array of strings");

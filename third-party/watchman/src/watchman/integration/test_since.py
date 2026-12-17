@@ -10,7 +10,9 @@
 import json
 import os
 import os.path
+import time
 
+import pywatchman
 from watchman.integration.lib import WatchmanTestCase
 
 
@@ -270,3 +272,31 @@ class TestSince(WatchmanTestCase.WatchmanTestCase):
         self.assertFalse(res["is_fresh_instance"])
         self.assertFileListsEqual(res["files"], ["111", "222"])
         self.assertTrue("warning" not in res)
+
+    def test_sinceUnixTimestamp(self) -> None:
+        root = self.mkdtemp()
+        self.touchRelative(root, "111")
+        self.watchmanCommand("watch", root)
+        self.assertFileList(root, ["111"])
+
+        now = int(time.time())
+        self.touchRelative(root, "222")
+        self.assertFileList(root, ["111", "222"])
+
+        res = self.watchmanCommand("query", root, {"since": 0, "fields": ["name"]})
+        self.assertFileListsEqual(res["files"], ["111", "222"])
+
+        res = self.watchmanCommand("query", root, {"since": now, "fields": ["name"]})
+        self.assertIn("222", res["files"])
+
+        res = self.watchmanCommand(
+            "query", root, {"since": now + 3600, "fields": ["name"]}
+        )
+        self.assertFileListsEqual(res["files"], [])
+
+    def test_subscribeUnixTimestamp(self) -> None:
+        root = self.mkdtemp()
+        self.watchmanCommand("watch", root)
+
+        with self.assertRaisesRegex(pywatchman.WatchmanError, "unix timestamp since"):
+            self.watchmanCommand("subscribe", root, "sub", {"since": 0})

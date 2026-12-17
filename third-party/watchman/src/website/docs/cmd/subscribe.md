@@ -58,10 +58,11 @@ this:
 }
 ```
 
-The subscribe command object allows the client to specify a since parameter; if
-present in the command, the initial set of subscription results will only
-include files that changed since the specified clockspec, equivalent to using
-the `query` command with the `since` generator.
+The optional `since` parameter limits the initial subscription results to
+files that changed since the specified [clockspec](../clockspec.md).
+
+`subscribe` does not accept a Unix timestamp for `since`. Use a clock ID
+returned by the `clock` or `query` command.
 
 ```json
 ["subscribe", "/path/to/root", "myname", {
