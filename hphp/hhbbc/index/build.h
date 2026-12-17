@@ -610,6 +610,8 @@ void build_subclass_lists_local(
 
 void init_types(Index::IndexData& index, InitTypesMetadata meta);
 void init_types_local(Index::IndexData& index);
+
+void bundle_classes(Index::IndexData& index);
 //////////////////////////////////////////////////////////////////////
 
 }
