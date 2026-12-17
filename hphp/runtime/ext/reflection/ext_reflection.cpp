@@ -403,11 +403,38 @@ static const StaticString s_unsupported_callable_type(
   "static class method references, and closures for the callable."
 );
 
+namespace {
+
+// The class an hphp_* helper's class argument refers to, autoloading a name.
+// Raises "Class undefined" if there is none.
+Class* load_class_arg(const Variant& class_or_name) {
+  auto const cls = class_or_name.isClass()
+    ? class_or_name.toClassVal()
+    : Class::load(class_or_name.toString().get());
+  if (!cls) {
+    raise_error(Strings::UNKNOWN_CLASS, class_or_name.toString().data());
+  }
+  return cls;
+}
+
+// The same without autoloading: null unless the class is already loaded.
+Class* lookup_class_arg(const Variant& class_or_name) {
+  if (class_or_name.isClass()) return class_or_name.toClassVal();
+  return Class::lookup(class_or_name.toString().get());
+}
+
+}
+
 Variant HHVM_FUNCTION(hphp_invoke_method, const Variant& obj,
-                                          const OptString& cls,
+                                          const Variant& class_or_name,
                                           const OptString& name,
                                           const Variant& params) {
   if (obj.isNull()) {
+    auto const cls = lookup_class_arg(class_or_name);
+    if (!cls) {
+      o_invoke_failed(class_or_name.toString().data(), name.data());
+      return init_null();
+    }
     return invoke_static_method(cls, name, params, nullptr);
   }
 
@@ -415,13 +442,11 @@ Variant HHVM_FUNCTION(hphp_invoke_method, const Variant& obj,
     Reflection::ThrowReflectionExceptionObject(s_invoke_non_object);
   }
 
-  auto const providedClass = Class::load(cls.get());
-  if (!providedClass) {
-    raise_error("Class undefined: %s", cls.data());
-  }
+  auto const providedClass = load_class_arg(class_or_name);
   auto const selectedFunc = providedClass->lookupMethod(name.get());
   if (!selectedFunc) {
-    raise_error("Call to undefined method %s::%s()", cls.data(), name.data());
+    raise_error("Call to undefined method %s::%s()",
+                providedClass->name()->data(), name.data());
   }
 
   auto const objData = obj.asCObjRef().get();
@@ -510,48 +535,57 @@ Variant HHVM_FUNCTION(hphp_invoke_callable_named_args,
   );
 }
 
-Object HHVM_FUNCTION(hphp_create_object, const OptString& name,
+Object HHVM_FUNCTION(hphp_create_object, const Variant& class_or_name,
                      const Variant& params) {
-  return Object::attach(g_context->createObject(name.get(), params, nullptr));
-}
-
-Object HHVM_FUNCTION(hphp_create_object_without_constructor,
-                      const OptString& name) {
   return Object::attach(
-    g_context->createObject(name.get(), init_null_variant, nullptr, false)
+    g_context->createObject(
+      load_class_arg(class_or_name), params, nullptr, true
+    )
   );
 }
 
-Variant HHVM_FUNCTION(hphp_get_property, const Object& obj, const OptString& cls,
+Object HHVM_FUNCTION(hphp_create_object_without_constructor,
+                      const Variant& class_or_name) {
+  return Object::attach(
+    g_context->createObject(
+      load_class_arg(class_or_name), init_null_variant, nullptr, false
+    )
+  );
+}
+
+Variant HHVM_FUNCTION(hphp_get_property, const Object& obj, const Variant& cls,
                                          const OptString& prop) {
   /* It's possible to get a ReflectionProperty for a property which
    * no longer exists.  Silentyly fail to match PHP5 behavior
    */
-  auto ret = obj->o_get(prop, false /* error */, cls);
+  auto ret = obj->o_get(prop, false /* error */, lookup_class_arg(cls));
   if (ret.isInitialized()) return ret;
   return init_null();
 }
 
-void HHVM_FUNCTION(hphp_set_property, const Object& obj, const OptString& cls,
+void HHVM_FUNCTION(hphp_set_property, const Object& obj, const Variant& cls,
                                       const OptString& prop, const Variant& value) {
-  if (!cls.empty() && Cfg::Eval::AuthoritativeMode) {
+  auto const hasContext =
+    !cls.isNull() && !(cls.isString() && cls.getStringData()->empty());
+  if (hasContext && Cfg::Eval::AuthoritativeMode) {
     raise_error(
       "We've already made many assumptions about private variables. "
       "You can't change accessibility in Whole Program mode"
     );
   }
 
-  obj->o_set(prop, value, cls);
+  obj->o_set(prop, value, lookup_class_arg(cls));
 }
 
-Variant HHVM_FUNCTION(hphp_get_static_property, const OptString& cls,
-                                                const OptString& prop,
-                                                bool force) {
-  auto const sd = cls.get();
-  auto const class_ = Class::lookup(sd);
+Variant HHVM_FUNCTION(hphp_get_static_property,
+                      const Variant& class_or_name,
+                      const OptString& prop,
+                      bool force) {
+  auto const class_ = lookup_class_arg(class_or_name);
   if (!class_) {
-    raise_error("Non-existent class %s", sd->data());
+    raise_error("Non-existent class %s", class_or_name.toString().data());
   }
+  auto const sd = class_->name();
   VMRegAnchor _;
   CoeffectsAutoGuard _2;
 
@@ -574,18 +608,20 @@ Variant HHVM_FUNCTION(hphp_get_static_property, const OptString& cls,
   return tvAsVariant(lookup.val);
 }
 
-void HHVM_FUNCTION(hphp_set_static_property, const OptString& cls,
-                                             const OptString& prop,
-                                             const Variant& value,
-                                             bool force) {
+void HHVM_FUNCTION(hphp_set_static_property,
+                   const Variant& class_or_name,
+                   const OptString& prop,
+                   const Variant& value,
+                   bool force) {
   if (Cfg::Eval::AuthoritativeMode) {
     raise_error("Setting static properties through reflection is not "
       "allowed in RepoAuthoritative mode");
   }
-  auto const sd = cls.get();
-  auto const class_ = Class::lookup(sd);
-
-  if (!class_) raise_error("Non-existent class %s", sd->data());
+  auto const class_ = lookup_class_arg(class_or_name);
+  if (!class_) {
+    raise_error("Non-existent class %s", class_or_name.toString().data());
+  }
+  auto const sd = class_->name();
 
   VMRegAnchor _;
   CoeffectsAutoGuard _2;

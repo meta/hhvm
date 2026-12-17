@@ -690,18 +690,13 @@ invoke(const OptString& function, const Variant& params,
                           function.c_str());
 }
 
-Variant invoke_static_method(const OptString& s, const OptString& method,
+Variant invoke_static_method(Class* class_, const OptString& method,
                              const Variant& params, const ArrayData* namedArgNames,
                              bool fatal /* = true */) {
-  HPHP::Class* class_ = Class::lookup(s.get());
-  if (class_ == nullptr) {
-    o_invoke_failed(s.data(), method.data(), fatal);
-    return init_null();
-  }
   const HPHP::Func* f = class_->lookupMethod(method.get());
   if (f == nullptr || !f->isStaticInPrologue() ||
     (!isContainer(params) && !params.isNull())) {
-    o_invoke_failed(s.data(), method.data(), fatal);
+    o_invoke_failed(class_->name()->data(), method.data(), fatal);
     return init_null();
   }
   auto ret = Variant::attach(

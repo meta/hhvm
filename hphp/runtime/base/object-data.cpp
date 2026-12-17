@@ -398,6 +398,12 @@ void ObjectData::setDynProp(const StringData* key, TypedValue val) {
 
 Variant ObjectData::o_get(const OptString& propName, bool error /* = true */,
                           const OptString& context /*= null_string*/) {
+  auto const ctx = context.empty() ? nullptr : Class::lookup(context.get());
+  return o_get(propName, error, ctx);
+}
+
+Variant ObjectData::o_get(const OptString& propName, bool error,
+                          const Class* context) {
   assertx(kindIsValid());
 
   // This is not (just) a check for empty string; property names that start
@@ -406,12 +412,8 @@ Variant ObjectData::o_get(const OptString& propName, bool error /* = true */,
     throw_invalid_property_name(propName);
   }
 
-  Class* ctx = nullptr;
-  if (!context.empty()) {
-    ctx = Class::lookup(context.get());
-  }
   auto const propCtx =
-    ctx ? MemberLookupContext(ctx, ctx->moduleName()) : nullctx;
+    context ? MemberLookupContext(context, context->moduleName()) : nullctx;
 
   // Can't use propImpl here because if the property is not accessible and
   // there is no native get, propImpl will raise_error("Cannot access ...",
@@ -439,6 +441,12 @@ Variant ObjectData::o_get(const OptString& propName, bool error /* = true */,
 
 void ObjectData::o_set(const OptString& propName, const Variant& v,
                        const OptString& context /* = null_string */) {
+  auto const ctx = context.empty() ? nullptr : Class::lookup(context.get());
+  o_set(propName, v, ctx);
+}
+
+void ObjectData::o_set(const OptString& propName, const Variant& v,
+                       const Class* context) {
   assertx(kindIsValid());
 
   // This is not (just) a check for empty string; property names that start
@@ -447,12 +455,8 @@ void ObjectData::o_set(const OptString& propName, const Variant& v,
     throw_invalid_property_name(propName);
   }
 
-  Class* ctx = nullptr;
-  if (!context.empty()) {
-    ctx = Class::lookup(context.get());
-  }
   auto const propCtx =
-    ctx ? MemberLookupContext(ctx, ctx->moduleName()) : nullctx;
+    context ? MemberLookupContext(context, context->moduleName()) : nullctx;
 
   // Can't use setProp here because if the property is not accessible and
   // there is no native set, setProp will raise_error("Cannot access ...",

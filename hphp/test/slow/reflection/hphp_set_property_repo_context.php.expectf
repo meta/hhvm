@@ -1,0 +1,2 @@
+
+Fatal error: We've already made many assumptions about private variables. You can't change accessibility in Whole Program mode in %s on line %d

@@ -349,9 +349,12 @@ struct ObjectData : Countable, type_scan::MarkCollectable<ObjectData> {
 
   Variant o_get(const OptString& s, bool error = true,
                 const OptString& context = null_string);
+  // The same with the context as a class; null for public access only.
+  Variant o_get(const OptString& s, bool error, const Class* context);
 
   void o_set(const OptString& s, const Variant& v,
              const OptString& context = null_string);
+  void o_set(const OptString& s, const Variant& v, const Class* context);
 
   void o_setArray(const Array& properties);
   void o_getArray(Array& props,

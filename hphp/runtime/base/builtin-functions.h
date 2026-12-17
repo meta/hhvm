@@ -210,7 +210,7 @@ Variant vm_call_user_func(T&& t, const Variant& params,
 Variant invoke(const OptString& function, const Variant& params,
                bool allowDynCallNoPointer = false);
 
-Variant invoke_static_method(const OptString& s, const OptString& method,
+Variant invoke_static_method(Class* cls, const OptString& method,
                              const Variant& params, const ArrayData* namedArgNames,
                              bool fatal = true);
 
