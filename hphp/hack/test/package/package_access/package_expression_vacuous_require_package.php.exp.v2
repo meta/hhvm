@@ -1,0 +1,147 @@
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg2` by this `__RequirePackage` attribute [2]
+-> The checked package `pkg2` is the required package, so this check is always true [3]
+
+package_expression_vacuous_require_package.php--a.php:8:15
+ 3 | // The "always true" errors need package_allow_vacuous_checks=false (.exp.v2).
+ 4 | 
+ 5 | <<__RequirePackage('pkg2')>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+ 6 | function requires_pkg2(): void {
+ 7 |   // Error: pkg2 is the required package
+ 8 |   if (package pkg2) {}
+   |               ^^^^ [1]
+ 9 | 
+10 |   // Error: negating it doesn't make it any less vacuous
+
+PACKAGES.toml:7:11
+ 5 | allow_deployed_packages_checking = true
+ 6 | 
+ 7 | [packages.pkg2]
+   |           ^^^^ [3]
+ 8 | include_paths=[
+ 9 |     "//cross_package_access_internal1_foo.php",
+
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg2` by this `__RequirePackage` attribute [2]
+-> The checked package `pkg2` is the required package, so this check is always true [3]
+
+package_expression_vacuous_require_package.php--a.php:11:16
+ 3 | // The "always true" errors need package_allow_vacuous_checks=false (.exp.v2).
+ 4 | 
+ 5 | <<__RequirePackage('pkg2')>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+ 6 | function requires_pkg2(): void {
+ 7 |   // Error: pkg2 is the required package
+ 8 |   if (package pkg2) {}
+ 9 | 
+10 |   // Error: negating it doesn't make it any less vacuous
+11 |   if (!package pkg2) {}
+   |                ^^^^ [1]
+12 | 
+13 |   // Error: a lambda runs under its enclosing function's __RequirePackage
+
+PACKAGES.toml:7:11
+ 5 | allow_deployed_packages_checking = true
+ 6 | 
+ 7 | [packages.pkg2]
+   |           ^^^^ [3]
+ 8 | include_paths=[
+ 9 |     "//cross_package_access_internal1_foo.php",
+
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg2` by this `__RequirePackage` attribute [2]
+-> The checked package `pkg2` is the required package, so this check is always true [3]
+
+package_expression_vacuous_require_package.php--a.php:14:23
+ 3 | // The "always true" errors need package_allow_vacuous_checks=false (.exp.v2).
+ 4 | 
+ 5 | <<__RequirePackage('pkg2')>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+ 6 | function requires_pkg2(): void {
+ 7 |   // Error: pkg2 is the required package
+   :
+12 | 
+13 |   // Error: a lambda runs under its enclosing function's __RequirePackage
+14 |   $f = () ==> package pkg2;
+   |                       ^^^^ [1]
+15 | 
+16 |   // OK: pkg3 strictly includes pkg2, so it may or may not be deployed
+
+PACKAGES.toml:7:11
+ 5 | allow_deployed_packages_checking = true
+ 6 | 
+ 7 | [packages.pkg2]
+   |           ^^^^ [3]
+ 8 | include_paths=[
+ 9 |     "//cross_package_access_internal1_foo.php",
+
+error: NastCheck[3109] Invalid package expression [1]
+-> This code belongs to package `pkg1` by this entry in the package config [2]
+-> The checked package `pkg1` must strictly include (i.e. cannot equal) `pkg1` [2]
+
+package_expression_vacuous_require_package.php--a.php:23:15
+21 | 
+22 |   // Only the file-package error: pkg1 is this file's own package
+23 |   if (package pkg1) {}
+   |               ^^^^ [1]
+24 | }
+25 | 
+
+PACKAGES.toml:3:11
+ 1 | [packages]
+ 2 | 
+ 3 | [packages.pkg1]
+   |           ^^^^ [2]
+ 4 | include_paths=["//"]
+ 5 | allow_deployed_packages_checking = true
+
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg3` by this `__RequirePackage` attribute [2]
+-> The required package `pkg3` includes the checked package `pkg2`, so this check is always true [3]
+
+package_expression_vacuous_require_package.php--a.php:29:21
+24 | }
+25 | 
+26 | <<__RequirePackage('pkg3')>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+27 | function requires_pkg3(): void {
+28 |   // Error: pkg3 includes pkg2
+29 |   invariant(package pkg2, 'always true');
+   |                     ^^^^ [1]
+30 | 
+31 |   // OK: pkg7 strictly includes pkg3
+
+PACKAGES.toml:21:11
+19 | allow_deployed_packages_checking = true
+20 | 
+21 | [packages.pkg3]
+   |           ^^^^ [3]
+22 | include_paths=["//pkg3/"]
+23 | includes = ["pkg2", "pkg2_soft", "pkg1"]
+
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg2` by this `__RequirePackage` attribute [2]
+-> The checked package `pkg2` is the required package, so this check is always true [3]
+
+package_expression_vacuous_require_package.php--a.php:50:17
+45 | 
+46 | class C {
+47 |   <<__RequirePackage('pkg2')>>
+   |     ^^^^^^^^^^^^^^^^ [2]
+48 |   public function requiresPkg2(): void {
+49 |     // Error: methods honor __RequirePackage too
+50 |     if (package pkg2) {}
+   |                 ^^^^ [1]
+51 |   }
+52 | 
+
+PACKAGES.toml:7:11
+ 5 | allow_deployed_packages_checking = true
+ 6 | 
+ 7 | [packages.pkg2]
+   |           ^^^^ [3]
+ 8 | include_paths=[
+ 9 |     "//cross_package_access_internal1_foo.php",
+
+6 errors found

@@ -1,0 +1,21 @@
+error: NastCheck[3109] Invalid package expression [1]
+-> This code belongs to package `pkg1` by this entry in the package config [2]
+-> The checked package `pkg1` must strictly include (i.e. cannot equal) `pkg1` [2]
+
+package_expression_vacuous_require_package.php--a.php:23:15
+21 | 
+22 |   // Only the file-package error: pkg1 is this file's own package
+23 |   if (package pkg1) {}
+   |               ^^^^ [1]
+24 | }
+25 | 
+
+PACKAGES.toml:3:11
+ 1 | [packages]
+ 2 | 
+ 3 | [packages.pkg1]
+   |           ^^^^ [2]
+ 4 | include_paths=["//"]
+ 5 | allow_deployed_packages_checking = true
+
+1 error found

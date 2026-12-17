@@ -174,7 +174,12 @@
   nast_check_env
   nast_visitor
   stateful_aast_visitor)
- (libraries nast provider_context naming_attributes_params)
+ (libraries
+  naming_attributes
+  naming_attributes_params
+  naming_special_names
+  nast
+  provider_context)
  (preprocess
   (pps ppx_deriving.std)))
 

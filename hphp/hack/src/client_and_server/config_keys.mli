@@ -142,6 +142,8 @@ module Hhconfig : sig
 
   val package_allow_enforceable_enum_violations : string
 
+  val package_allow_vacuous_checks : string
+
   val package_allow_all_tconst_violations : string
 
   val package_allow_classconst_violations : string

@@ -1,1 +1,26 @@
-No errors
+error: NastCheck[3109] Invalid package expression [1]
+-> This function requires package `pkg3` by this `__RequirePackage` attribute [2]
+-> The required package `pkg3` includes the checked package `pkg2`, so this check is always true [3]
+
+cross_package_with_requirepackage_attr_method.php--a.php:28:15
+22 | }
+23 | 
+24 | <<__RequirePackage("pkg3")>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+25 | function foo(): void {
+26 |   pkg3_call();
+27 |   pkg2_call(); // ok, because pkg3 includes pkg2
+28 |   if (package pkg2) {
+   |               ^^^^ [1]
+29 |     pkg2_call(); // ok as above, the if package is redundant
+30 |   }
+
+PACKAGES.toml:21:11
+19 | allow_deployed_packages_checking = true
+20 | 
+21 | [packages.pkg3]
+   |           ^^^^ [3]
+22 | include_paths=["//pkg3/"]
+23 | includes = ["pkg2", "pkg2_soft", "pkg1"]
+
+1 error found

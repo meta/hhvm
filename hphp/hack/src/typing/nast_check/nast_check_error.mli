@@ -225,6 +225,13 @@ type t =
       current_pos: Pos.t;
       current_package_assignment_kind: string;
     }
+  | Package_expression_vacuous_by_require_package of {
+      pkg_pos: Pos.t;
+      pkg: string;
+      required: string;
+      required_pos: Pos.t;
+      def_pos: Pos_or_decl.t;
+    }
   | Observation_not_allowed_for_package of {
       pos: Pos.t;
       pkg: string;

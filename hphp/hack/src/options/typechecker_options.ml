@@ -265,6 +265,9 @@ let package_allow_all_tconst_violations t =
 let package_allow_enforceable_enum_violations t =
   t.Global_options.tco_package_allow_enforceable_enum_violations
 
+let package_allow_vacuous_checks t =
+  t.Global_options.tco_package_allow_vacuous_checks
+
 let package_exclude_patterns t = t.Global_options.tco_package_exclude_patterns
 
 let class_sub_classname t = t.Global_options.class_sub_classname

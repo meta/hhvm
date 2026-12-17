@@ -560,6 +560,8 @@ let load_config (config : Config_file_common.t) (options : Global_options.t) :
       (bool_opt
          Config_keys.Hhconfig.package_allow_enforceable_enum_violations
          config)
+    ?tco_package_allow_vacuous_checks:
+      (bool_opt Config_keys.Hhconfig.package_allow_vacuous_checks config)
     ?tco_package_exclude_patterns:
       (string_list_opt Config_keys.Hhconfig.package_exclude_patterns config)
     ?tco_extended_reasons:(reasons_config_opt config)

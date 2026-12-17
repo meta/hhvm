@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<6a4b3334f474430c5134cecd539a3ada>>
+// @generated SignedSource<<73e527ca32d706c084dd3df408e7e33a>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -379,6 +379,10 @@ pub struct GlobalOptions {
     /// unlike classes/interfaces, an enum is not covered by the class-name
     /// [Cross_pkg_access] check.
     pub tco_package_allow_enforceable_enum_violations: bool,
+    /// Skips the error for a package check that is always true because a
+    /// [__RequirePackage] or an earlier package check already guarantees the
+    /// package. Default [true] until existing code is clean.
+    pub tco_package_allow_vacuous_checks: bool,
     /// Disable RE cache when calling hh_distc. Useful for performance testing.
     /// Corresponds to the `--no-cache` options of hh_distc.
     pub re_no_cache: bool,

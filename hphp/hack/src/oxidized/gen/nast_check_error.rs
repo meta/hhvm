@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<24422564e313d7ece0ae4d3ece5b0047>>
+// @generated SignedSource<<02490f9e8edb0c49487551f9ff1591a4>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -366,6 +366,14 @@ pub enum NastCheckError {
         current: String,
         current_pos: pos::Pos,
         current_package_assignment_kind: String,
+    },
+    #[rust_to_ocaml(name = "Package_expression_vacuous_by_require_package")]
+    PackageExpressionVacuousByRequirePackage {
+        pkg_pos: pos::Pos,
+        pkg: String,
+        required: String,
+        required_pos: pos::Pos,
+        def_pos: pos_or_decl::PosOrDecl,
     },
     #[rust_to_ocaml(name = "Observation_not_allowed_for_package")]
     ObservationNotAllowedForPackage {

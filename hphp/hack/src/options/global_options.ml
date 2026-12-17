@@ -179,6 +179,7 @@ type t = {
   tco_package_allow_classconst_violations: bool;
   tco_package_allow_all_tconst_violations: bool;
   tco_package_allow_enforceable_enum_violations: bool;
+  tco_package_allow_vacuous_checks: bool;
   re_no_cache: bool;
   hh_distc_should_disable_trace_store: bool;
   hh_distc_exponential_backoff_num_retries: int;
@@ -290,6 +291,7 @@ let default =
     tco_package_allow_classconst_violations = true;
     tco_package_allow_all_tconst_violations = true;
     tco_package_allow_enforceable_enum_violations = true;
+    tco_package_allow_vacuous_checks = true;
     re_no_cache = false;
     hh_distc_should_disable_trace_store = false;
     hh_distc_exponential_backoff_num_retries = 10;
@@ -398,6 +400,7 @@ let set
     ?tco_package_allow_classconst_violations
     ?tco_package_allow_all_tconst_violations
     ?tco_package_allow_enforceable_enum_violations
+    ?tco_package_allow_vacuous_checks
     ?re_no_cache
     ?hh_distc_should_disable_trace_store
     ?hh_distc_exponential_backoff_num_retries
@@ -672,6 +675,10 @@ let set
       setting
         tco_package_allow_enforceable_enum_violations
         options.tco_package_allow_enforceable_enum_violations;
+    tco_package_allow_vacuous_checks =
+      setting
+        tco_package_allow_vacuous_checks
+        options.tco_package_allow_vacuous_checks;
     re_no_cache = setting re_no_cache options.re_no_cache;
     hh_distc_should_disable_trace_store =
       setting
