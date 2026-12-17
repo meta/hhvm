@@ -773,7 +773,10 @@ fn fold_mul(x: TypedValue, y: TypedValue) -> Option<TypedValue> {
 // and don't attempt to implement overflow-to-float semantics.
 fn fold_div(x: TypedValue, y: TypedValue) -> Option<TypedValue> {
     match (x, y) {
-        (TypedValue::Int(i1), TypedValue::Int(i2)) if i2 != 0 && i1 % i2 == 0 => {
+        // `checked_rem` is `None` for `i64::MIN / -1`, which overflows (and
+        // panics in every build profile); that case falls through to the
+        // float result, as at runtime (`Div` in tv-arith.cpp).
+        (TypedValue::Int(i1), TypedValue::Int(i2)) if i1.checked_rem(i2) == Some(0) => {
             Some(TypedValue::Int(i1 / i2))
         }
         (TypedValue::Int(i1), TypedValue::Int(i2)) if i2 != 0 => {
@@ -924,5 +927,44 @@ mod cast_tests {
     fn nan_to_int() {
         let res = cast_to_int(TypedValue::float(f64::NAN)).unwrap();
         assert_eq!(res, i64::MIN);
+    }
+}
+
+#[cfg(test)]
+mod div_tests {
+    use super::*;
+
+    fn as_f64(v: Option<TypedValue>) -> Option<f64> {
+        match v {
+            Some(TypedValue::Float(f)) => Some(f.to_f64()),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn exact_int_division_folds_to_int() {
+        assert!(matches!(
+            fold_div(TypedValue::Int(6), TypedValue::Int(3)),
+            Some(TypedValue::Int(2))
+        ));
+    }
+
+    #[test]
+    fn inexact_int_division_folds_to_float() {
+        let res = as_f64(fold_div(TypedValue::Int(7), TypedValue::Int(2)));
+        assert_eq!(res, Some(3.5));
+    }
+
+    #[test]
+    fn min_by_minus_one_folds_to_float() {
+        // HHVM computes `PHP_INT_MIN / -1` as the double 2^63 at runtime;
+        // folding it must not overflow.
+        let res = as_f64(fold_div(TypedValue::Int(i64::MIN), TypedValue::Int(-1)));
+        assert_eq!(res, Some(9223372036854775808.0));
+    }
+
+    #[test]
+    fn division_by_zero_is_not_folded() {
+        assert!(fold_div(TypedValue::Int(1), TypedValue::Int(0)).is_none());
     }
 }
