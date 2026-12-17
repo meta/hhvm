@@ -9,4 +9,7 @@ getTraits: T => T
 getInterfaces: I2 => I2 I1 => I1
 getRequirements: Base => Base I1 => I1
 getRequirements (missing): Class MissingBase does not exist
+getParentClass: Base
+getClosureScopeClass: Base
+getClosureScopeClass (unscoped): none
 done

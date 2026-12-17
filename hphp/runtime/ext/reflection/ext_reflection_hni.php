@@ -610,12 +610,12 @@ class ReflectionFunction extends ReflectionFunctionAbstract {
   }
 
   <<__Native>>
-  private function getClosureScopeClassname(\HH\object $closure)[]: ?string;
+  private function getClosureScopeClassPtr(\HH\object $closure)[]: ?class<mixed>;
 
   public function getClosureScopeClass(): ?ReflectionClass {
     if ($this->closure) {
-      $cls = $this->getClosureScopeClassname($this->closure);
-      if ($cls) {
+      $cls = $this->getClosureScopeClassPtr($this->closure);
+      if ($cls is nonnull) {
         return new ReflectionClass($cls);
       }
     }
@@ -1066,35 +1066,22 @@ class ReflectionClass implements Reflector {
   private $obj = null;
 
   /**
-   * ( excerpt from http://php.net/manual/en/reflectionclass.construct.php )
-   *
-   * Constructs a new ReflectionClass object. Warning: This function is
-   * currently not documented; only its argument list is available.
-   *
-   * @name       mixed   Either a string containing the name of the class to
-   *                     reflect, or an object.
+   * Constructs a ReflectionClass from a class pointer, such as `C::class`.
+   * For a class named by a string, pass HH\classname_to_class($name); for an
+   * object, use ReflectionObject.
    */
-  public function __construct(mixed $name_or_obj)[] {
-    if (HH\is_class($name_or_obj)) {
-      $this->__initFromClass($name_or_obj);
-      $this->name = HH\class_to_classname($name_or_obj);
-      return;
+  public function __construct(class<mixed> $class)[] {
+    // class<mixed> still admits strings; drop this once its enforcement
+    // rejects them.
+    if (!HH\is_class($class)) {
+      throw new InvalidArgumentException(
+        'ReflectionClass::__construct expects a class pointer, got string "'.
+        HH\class_to_classname($class).
+        '"',
+      );
     }
-    if (is_object($name_or_obj)) {
-      $classname = get_class($name_or_obj);
-      $this->__maybeNoticeNonClassArg($classname);
-      $this->obj = $name_or_obj;
-    } else {
-      if (is_string($name_or_obj)) {
-        $this->__maybeNoticeNonClassArg($name_or_obj);
-      }
-      $classname = $name_or_obj;
-    }
-    $cls = $this->__init($classname);
-    if ($cls is null) {
-      throw new ReflectionException("Class $classname does not exist");
-    }
-    $this->name = HH\class_to_classname($cls);
+    $this->__init($class);
+    $this->name = HH\class_to_classname($class);
   }
 
   protected function setObject($object)[write_this_props]: void {
@@ -1102,13 +1089,7 @@ class ReflectionClass implements Reflector {
   }
 
   <<__Native("NoRecording")>>
-  private function __init(string $name)[]: ?class<mixed>;
-
-  <<__Native("NoRecording")>>
-  private function __initFromClass(class<mixed> $cls)[]: void;
-
-  <<__Native("NoRecording")>>
-  private function __maybeNoticeNonClassArg(string $name)[]: void;
+  private function __init(class<mixed> $cls)[]: void;
 
   public static function loadFromClassname(
     class_or_classname<mixed> $class_or_classname,

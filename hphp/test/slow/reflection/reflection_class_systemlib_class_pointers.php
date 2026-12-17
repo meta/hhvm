@@ -1,7 +1,7 @@
 <?hh
 <<file:__EnableUnstableFeatures('class_type')>>
 
-// Systemlib's own ReflectionClass construction must not raise the notice.
+// Systemlib's own ReflectionClass construction must pass class pointers.
 
 interface I1 {}
 interface I2 extends I1 {}
@@ -13,6 +13,9 @@ class Base implements I2 {
   public int $p = 0;
   public static int $sp = 0;
   public function f(int $x): void {}
+  public static function closure(): (function(): void) {
+    return () ==> {};
+  }
 }
 
 class C extends Base {
@@ -36,15 +39,7 @@ function print_classes(dict<string, ReflectionClass> $classes): void {
 }
 
 <<__EntryPoint>>
-function main_reflection_class_non_class_notice_systemlib(): void {
-  set_error_handler((int $_errno, string $msg) ==> {
-    if (strpos($msg, 'non-class argument') !== false) {
-      echo "NOTICE: ".$msg."\n";
-      return true;
-    }
-    return false;
-  });
-
+function main_reflection_class_systemlib_class_pointers(): void {
   echo "ReflectionMethod: ";
   echo (new ReflectionMethod(C::class, 'f'))->getDeclaringClass()->getName();
   echo "\n";
@@ -96,6 +91,19 @@ function main_reflection_class_non_class_notice_systemlib(): void {
   } catch (ReflectionException $e) {
     echo "getRequirements (missing): ".$e->getMessage()."\n";
   }
+
+  echo "getParentClass: ";
+  $parent = (new ReflectionClass(C::class))->getParentClass();
+  echo $parent is ReflectionClass ? $parent->getName() : 'none';
+  echo "\n";
+
+  echo "getClosureScopeClass: ";
+  echo (new ReflectionFunction(C::closure()))->getClosureScopeClass()?->getName();
+  echo "\n";
+  echo "getClosureScopeClass (unscoped): ";
+  echo (new ReflectionFunction(() ==> {}))->getClosureScopeClass()?->getName()
+    ?? 'none';
+  echo "\n";
 
   echo "done\n";
 }

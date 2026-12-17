@@ -1,0 +1,6 @@
+class pointer: C
+classname_to_class: C
+ReflectionObject: C
+string: ReflectionClass::__construct expects a class pointer, got string "C"
+object: Argument 1 passed to ReflectionClass::__construct() must be an instance of HH\class, C given
+int: Argument 1 passed to ReflectionClass::__construct() must be an instance of HH\class, int given

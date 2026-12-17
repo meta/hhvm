@@ -43,11 +43,9 @@
 #include "hphp/system/systemlib.h"
 
 #include "hphp/util/configs/eval.h"
-#include "hphp/util/random.h"
 
 #include <functional>
 #include <boost/algorithm/string/predicate.hpp>
-#include <folly/Random.h>
 #include <fmt/core.h>
 
 namespace HPHP {
@@ -1346,15 +1344,15 @@ static bool HHVM_METHOD(ReflectionFunction, __initClosure,
 const StaticString s_ExpectedClosureInstance("Expected closure instance");
 
 // helper for getClosureScopeClass
-static OptString HHVM_METHOD(ReflectionFunction, getClosureScopeClassname,
-                           const Object& closure) {
+static TypedValue HHVM_METHOD(ReflectionFunction, getClosureScopeClassPtr,
+                              const Object& closure) {
   if (!closure->instanceof(c_Closure::classof())) {
     SystemLib::throwExceptionObject(s_ExpectedClosureInstance);
   }
   if (auto scope = c_Closure::fromObject(closure.get())->getScope()) {
-    return OptString(const_cast<StringData*>(scope->name()));
+    return make_tv<KindOfClass>(scope);
   }
-  return OptString{};
+  return make_tv<KindOfNull>();
 }
 
 static Variant HHVM_METHOD(ReflectionFunction, getClosureThisObject,
@@ -1372,25 +1370,7 @@ static Variant HHVM_METHOD(ReflectionFunction, getClosureThisObject,
 /////////////////////////////////////////////////////////////////////////////
 // class ReflectionClass
 
-// helper for __construct
-static TypedValue HHVM_METHOD(ReflectionClass, __init, const OptString& name) {
-  auto const cls = ReflectionClassHandle::Get(this_)->init(name);
-  if (!cls) return make_tv<KindOfNull>();
-  return make_tv<KindOfClass>(const_cast<Class*>(cls));
-}
-
-static void HHVM_METHOD(ReflectionClass, __maybeNoticeNonClassArg,
-                        const OptString& name) {
-  auto const rate = Cfg::Eval::ReflectionClassNonClassArgNoticeSampleRate;
-  if (rate > 0 && folly::Random::oneIn(rate, threadLocalRng64())) {
-    raise_notice(
-      "ReflectionClass::__construct called with a non-class argument "
-      "for class %s; pass a class pointer instead",
-      name.get()->data());
-  }
-}
-
-static void HHVM_METHOD(ReflectionClass, __initFromClass, TypedValue cls) {
+static void HHVM_METHOD(ReflectionClass, __init, TypedValue cls) {
   auto const c = [&]() -> const Class* {
     if (isClassType(cls.m_type)) return val(cls).pclass;
     assertx(isLazyClassType(cls.m_type));
@@ -2564,7 +2544,7 @@ struct ReflectionExtension final : Extension {
 
     HHVM_ME(ReflectionFunction, __initName);
     HHVM_ME(ReflectionFunction, __initClosure);
-    HHVM_ME(ReflectionFunction, getClosureScopeClassname);
+    HHVM_ME(ReflectionFunction, getClosureScopeClassPtr);
     HHVM_ME(ReflectionFunction, getClosureThisObject);
 
     HHVM_ME(ReflectionModule, __init);
@@ -2600,8 +2580,6 @@ struct ReflectionExtension final : Extension {
     HHVM_ME(ReflectionTypeAlias, getFileName);
 
     HHVM_ME(ReflectionClass, __init);
-    HHVM_ME(ReflectionClass, __initFromClass);
-    HHVM_ME(ReflectionClass, __maybeNoticeNonClassArg);
     HHVM_ME(ReflectionClass, get);
     HHVM_ME(ReflectionClass, getParent);
     HHVM_ME(ReflectionClass, isHack);

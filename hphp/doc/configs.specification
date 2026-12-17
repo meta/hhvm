@@ -754,8 +754,9 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - uint32_t Eval.ReflectionClassNonClassArgNoticeSampleRate = 0, dizzy
 
-  Whether ReflectionClass::__construct raises a sampled notice when it
-  receives a string or object instead of a class pointer
+  Unused. ReflectionClass::__construct throws for anything but a class
+  pointer. Kept so configs that still set it load without a bad config node
+  warning; remove once none do.
 
 - uint32_t Eval.CheckedUnsafeCastSampleRate = 0, UNKNOWN
 
