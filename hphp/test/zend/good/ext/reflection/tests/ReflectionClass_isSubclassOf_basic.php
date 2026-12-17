@@ -9,7 +9,7 @@ class X implements I {}
 $classNames = vec['A', 'B', 'C', 'I', 'X'];
 $rcs = dict[];
 foreach ($classNames as $className) {
-    $rcs[$className] = new ReflectionClass($className);
+    $rcs[$className] = new ReflectionClass(HH\classname_to_class($className));
 }
 
 foreach ($rcs as $childName => $child) {

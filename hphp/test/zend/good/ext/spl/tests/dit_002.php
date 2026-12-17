@@ -9,7 +9,7 @@ $classes = dict[
 
 foreach ($classes as $class => $flags) {
 	echo "===$class===\n";
-	$ref = new ReflectionClass($class);
+	$ref = new ReflectionClass(HH\classname_to_class($class));
 	$obj = $ref->newInstance('glob://*');
 	echo get_class($obj->current()) . "\n";
 	if ($flags)

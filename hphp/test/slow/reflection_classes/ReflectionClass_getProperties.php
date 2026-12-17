@@ -142,7 +142,7 @@ class cls3 extends cls2 {
 }
 
 function properties_dump($class_name) :mixed{
-  $reflectionClass = new ReflectionClass($class_name);
+  $reflectionClass = new ReflectionClass(HH\classname_to_class($class_name));
   var_dump(array_map(function($prop) { return $prop->getName(); },
                      $reflectionClass->getProperties()));
 }

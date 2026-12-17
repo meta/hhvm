@@ -34,7 +34,7 @@ final class Q extends P {
 
 function static_names(string $cls): vec<string> {
   $names = vec[];
-  $props = (new ReflectionClass($cls))
+  $props = (new ReflectionClass(HH\classname_to_class($cls)))
     ->getProperties(ReflectionProperty::IS_STATIC);
   foreach ($props as $prop) {
     $names[] = $prop->getName();

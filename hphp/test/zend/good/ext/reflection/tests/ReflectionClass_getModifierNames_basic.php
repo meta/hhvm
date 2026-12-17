@@ -24,12 +24,12 @@ abstract class y
 }
 
 function dump_modifierNames($class) :mixed{
-    $obj = new ReflectionClass($class);
+    $obj = new ReflectionClass(HH\classname_to_class($class));
     var_dump($obj->getName(), Reflection::getModifierNames($obj->getModifiers()));
 }
 
 function dump_methodModifierNames($class) :mixed{
-    $obj = new ReflectionClass($class);
+    $obj = new ReflectionClass(HH\classname_to_class($class));
     foreach($obj->getMethods() as $method) {
         var_dump($obj->getName() . "::" . $method->getName(), Reflection::getModifierNames($method->getModifiers()));
     }

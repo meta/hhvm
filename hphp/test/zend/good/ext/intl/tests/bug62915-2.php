@@ -14,7 +14,7 @@ class D extends SpoofChecker {
 }
 <<__EntryPoint>> function main(): void {
 foreach (range('A', 'D') as $subclass) {
-        $rc = new ReflectionClass($subclass);
+        $rc = new ReflectionClass(HH\classname_to_class($subclass));
             $obj = $rc->newInstanceArgs($subclass::$ARGS);
                 $clone = clone $obj;
                     var_dump(get_class($clone));

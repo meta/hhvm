@@ -15,7 +15,7 @@ $instances = dict[    "myA" => new A,
                     "myX" => new X ];
 
 foreach ($classes as $class) {
-    $rc = new ReflectionClass($class);
+    $rc = new ReflectionClass(HH\classname_to_class($class));
 
     foreach ($instances as $name => $instance) {
         echo "is $name a $class? ";

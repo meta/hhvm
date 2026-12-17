@@ -29,7 +29,7 @@ abstract class NotCloneable_abstractClone {
 }
 
 function isCloneable($class_name) :mixed{
-  $info = new ReflectionClass($class_name);
+  $info = new ReflectionClass(HH\classname_to_class($class_name));
   return $info->isCloneable();
 }
 

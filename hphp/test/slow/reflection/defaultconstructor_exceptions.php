@@ -16,7 +16,7 @@ class C extends P {
 function reflect($class_name) :mixed{
   $c = new $class_name('a', 1, 2);
 
-  $rc = new ReflectionClass($class_name);
+  $rc = new ReflectionClass(HH\classname_to_class($class_name));
 
   try {
     $c2 = $rc->newInstance('a', 1, 2);

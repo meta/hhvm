@@ -11,7 +11,7 @@ $classNames = vec['A', 'B', 'C', 'I', 'X'];
 //Create ReflectionClasses
 $rcs = dict[];
 foreach ($classNames as $className) {
-    $rcs[$className] = new ReflectionClass($className);
+    $rcs[$className] = new ReflectionClass(HH\classname_to_class($className));
 }
 
 //Create ReflectionObjects

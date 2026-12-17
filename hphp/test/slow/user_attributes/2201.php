@@ -1,7 +1,7 @@
 <?hh
 
 function get_rf_for_method($fn, $class) :mixed{
-  $rc = new ReflectionClass($class);
+  $rc = new ReflectionClass(HH\classname_to_class($class));
   return $rc->getMethod($fn);
 }
 

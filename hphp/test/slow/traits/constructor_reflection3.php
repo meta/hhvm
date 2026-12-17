@@ -11,7 +11,7 @@ class A {
 
 function main() :mixed{
   foreach (vec['A', 'B'] as $class) {
-    $rc = new ReflectionClass($class);
+    $rc = new ReflectionClass(HH\classname_to_class($class));
     foreach ($rc->getMethods() as $method) {
       var_dump($method->isConstructor());
     }

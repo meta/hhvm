@@ -27,7 +27,7 @@ class B extends A {
 }
 <<__EntryPoint>> function main(): void {
 foreach(vec['A', 'B'] as $class) {
-    $rc = new ReflectionClass($class);
+    $rc = new ReflectionClass(HH\classname_to_class($class));
     $rps = $rc->getProperties();
     foreach($rps as $rp) {
         echo "\n\n---> Doc comment for $class::$" . $rp->getName() . ":\n";

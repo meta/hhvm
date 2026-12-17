@@ -30,7 +30,7 @@ function main() :mixed{
 
   $out = dict[];
   foreach ($classes as $class) {
-    $rc = (new ReflectionClass($class));
+    $rc = (new ReflectionClass(HH\classname_to_class($class)));
     $out[$class] = $rc->getMethod('__construct')->isConstructor();
   }
 

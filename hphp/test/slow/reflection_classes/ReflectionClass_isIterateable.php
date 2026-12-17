@@ -12,7 +12,7 @@ class DerivedClass extends IteratorClass {}
 class NonIterator {}
 
 function dump_iterateable($class) :mixed{
-  $reflection = new ReflectionClass($class);
+  $reflection = new ReflectionClass(HH\classname_to_class($class));
   var_dump($reflection->isIterateable());
 }
 

@@ -52,7 +52,7 @@ class B extends A {
 function main_entry(): void {
 
   foreach (vec['A', 'B'] as $class) {
-      $rc = new ReflectionClass($class);
+      $rc = new ReflectionClass(HH\classname_to_class($class));
       $rms = $rc->getMethods();
       foreach ($rms as $rm) {
           echo "\n\n---> Doc comment for $class::" . $rm->getName() . "():\n";

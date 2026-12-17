@@ -42,7 +42,7 @@ function main_entry(): void {
   $classes = vec['A', 'B', 'C', 'D', 'E', 'F', 'G', 'I'];
   foreach ($classes as $class) {
   	echo "\n\n---> Doc comment for class $class:\n";
-  	$rc = new ReflectionClass($class);	
+  	$rc = new ReflectionClass(HH\classname_to_class($class));	
   	var_dump($rc->getDocComment());	
   }
 }

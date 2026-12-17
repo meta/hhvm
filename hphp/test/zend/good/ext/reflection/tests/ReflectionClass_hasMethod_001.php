@@ -24,7 +24,7 @@ $classes = vec["pubf", "subpubf", "protf", "subprotf",
                  "privf", "subprivf"];
 foreach($classes as $class) {
     echo "Reflecting on class $class: \n";
-    $rc = new ReflectionClass($class);
+    $rc = new ReflectionClass(HH\classname_to_class($class));
     echo "  --> Check for f(): ";
     var_dump($rc->hasMethod("f"));
     echo "  --> Check for s(): ";

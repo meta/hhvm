@@ -9,7 +9,7 @@ class A_DateTime extends DateTime {
 
 function test($cls, $args = vec[]) :mixed{
   echo $cls . "\n";
-  $a = (new ReflectionClass($cls))->newInstanceArgs($args);
+  $a = (new ReflectionClass(HH\classname_to_class($cls)))->newInstanceArgs($args);
   var_dump($a);
   // serialize and unserialize
   $b = serialize($a);
@@ -27,7 +27,7 @@ function test($cls, $args = vec[]) :mixed{
 
   $cls = 'A_' . $cls;
   echo $cls . "\n";
-  $a = (new ReflectionClass($cls))->newInstanceArgs($args);
+  $a = (new ReflectionClass(HH\classname_to_class($cls)))->newInstanceArgs($args);
   var_dump($a);
   // serialize and unserialize
   $b = serialize($a);

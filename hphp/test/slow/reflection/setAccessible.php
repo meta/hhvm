@@ -13,7 +13,7 @@ class E {
 
 function getProps($class, $obj) :mixed{
   $ret = dict[];
-  foreach ((new ReflectionClass($class))->getProperties() as $key => $prop) {
+  foreach ((new ReflectionClass(HH\classname_to_class($class)))->getProperties() as $key => $prop) {
     $values = vec[];
 
     $key = $prop->getName();
