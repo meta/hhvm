@@ -121,6 +121,11 @@ facebook::datatype::MemcacheFetcher<HPHP::Facts::(anonymous namespace)::FactsMem
 guard variable for facebook::datatype::MemcacheFetcher<HPHP::Facts::(anonymous namespace)::FactsMemcacheDataType, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::timeToLive() const::gen
 facebook::datatype::MemcacheFetcher<HPHP::Decl::(anonymous namespace)::DeclsMemcacheDataType, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::timeToLive() const::gen
 guard variable for facebook::datatype::MemcacheFetcher<HPHP::Decl::(anonymous namespace)::DeclsMemcacheDataType, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::timeToLive() const::gen
+# libc++ spellings of the above
+facebook::datatype::MemcacheFetcher<HPHP::Facts::(anonymous namespace)::FactsMemcacheDataType, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> >, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> > >::timeToLive() const::gen
+guard variable for facebook::datatype::MemcacheFetcher<HPHP::Facts::(anonymous namespace)::FactsMemcacheDataType, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> >, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> > >::timeToLive() const::gen
+facebook::datatype::MemcacheFetcher<HPHP::Decl::(anonymous namespace)::DeclsMemcacheDataType, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> >, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> > >::timeToLive() const::gen
+guard variable for facebook::datatype::MemcacheFetcher<HPHP::Decl::(anonymous namespace)::DeclsMemcacheDataType, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> >, std::__2::basic_string<char, std::__2::char_traits<char>, std::__2::allocator<char> > >::timeToLive() const::gen
 
 # Outlining data caches are background JIT thread local
 HPHP::jit::(anonymous namespace)::tl_dataStorePtr
