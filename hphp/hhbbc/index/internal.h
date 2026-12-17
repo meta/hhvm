@@ -21,6 +21,7 @@
 #include <tbb/concurrent_hash_map.h>
 
 #include "hphp/hhbbc/index.h"
+#include "hphp/hhbbc/index/class-graph.h"
 #include "hphp/hhbbc/representation.h"
 #include "hphp/hhbbc/type-system.h"
 
@@ -34,10 +35,6 @@ namespace HPHP::HHBBC {
 
 struct ClassInfo;
 struct ClassInfo2;
-
-struct ClassGraphHasher;
-
-struct AuxClassGraphs;
 
 struct ClassBundle;
 
@@ -1319,6 +1316,647 @@ struct Index::IndexData {
    * that so we can return it again.
    */
   ContextRetTyMap contextualReturnTypes{};
+};
+
+//////////////////////////////////////////////////////////////////////
+
+/*
+ * Each ClassInfo has a table of public static properties with these entries.
+ */
+struct PublicSPropEntry {
+  Type inferredType{TInitCell};
+  uint32_t refinements{0};
+  bool everModified{true};
+};
+
+//////////////////////////////////////////////////////////////////////
+/*
+ * Entries in the ClassInfo method table need to track some additional
+ * information.
+ *
+ * The reason for this is that we need to record attributes of the
+ * class hierarchy.
+ *
+ * We store a lot of these, so we go to some effort to keep it as
+ * small as possible.
+ */
+struct MethTabEntry {
+  MethTabEntry()
+    : MethTabEntry{MethRef{}, Attr{}} {}
+  explicit MethTabEntry(const php::Func& f)
+    : MethTabEntry{MethRef{f}, f.attrs} {}
+  MethTabEntry(const php::Func& f, Attr a)
+    : MethTabEntry{MethRef{f}, a} {}
+  MethTabEntry(MethRef meth, Attr a)
+    : cls{TopLevel, meth.cls}
+    , clsIdx{meth.idx}
+    , attrs{a} {}
+
+  MethRef meth() const { return MethRef{cls.ptr(), clsIdx}; }
+  void setMeth(MethRef m) { cls.set(cls.tag(), m.cls); clsIdx = m.idx; }
+
+  // There's a private method further up the class hierarchy with the
+  // same name.
+  bool hasPrivateAncestor() const { return cls.tag() & HasPrivateAncestor; }
+  // This method came from the ClassInfo that owns the MethTabEntry,
+  // or one of its used traits.
+  bool topLevel() const { return cls.tag() & TopLevel; }
+  // This method isn't overridden by methods in any regular classes.
+  bool noOverrideRegular() const { return cls.tag() & NoOverrideRegular; }
+  // First appearance of a method with this name in the hierarchy.
+  bool firstName() const { return cls.tag() & FirstName; }
+
+  void setHasPrivateAncestor() {
+    cls.set(Bits(cls.tag() | HasPrivateAncestor), cls.ptr());
+  }
+  void setTopLevel() {
+    cls.set(Bits(cls.tag() | TopLevel), cls.ptr());
+  }
+  void setNoOverrideRegular() {
+    cls.set(Bits(cls.tag() | NoOverrideRegular), cls.ptr());
+  }
+  void setFirstName() {
+    cls.set(Bits(cls.tag() | FirstName), cls.ptr());
+  }
+
+  void clearHasPrivateAncestor() {
+    cls.set(Bits(cls.tag() & ~HasPrivateAncestor), cls.ptr());
+  }
+  void clearTopLevel() {
+    cls.set(Bits(cls.tag() & ~TopLevel), cls.ptr());
+  }
+  void clearNoOverrideRegular() {
+    cls.set(Bits(cls.tag() & ~NoOverrideRegular), cls.ptr());
+  }
+  void clearFirstName() {
+    cls.set(Bits(cls.tag() & ~FirstName), cls.ptr());
+  }
+
+private:
+  // Logically, a MethTabEntry stores a MethRef. However doing so
+  // makes the MethTabEntry larger, due to alignment. So instead we
+  // store the MethRef fields (which lets the clsIdx and attrs share
+  // the same 64-bits). Moreover, we can store the special bits in the
+  // cls name pointer.
+  enum Bits : uint8_t {
+    HasPrivateAncestor = (1u << 0),
+    TopLevel = (1u << 1),
+    NoOverrideRegular = (1u << 2),
+    FirstName = (1u << 3)
+  };
+  CompactTaggedPtr<const StringData, Bits> cls;
+  uint32_t clsIdx;
+
+public:
+  // A method could be imported from a trait, and its attributes
+  // changed.
+  Attr attrs;
+
+  template <typename SerDe> void serde(SerDe& sd) {
+    if constexpr (SerDe::deserializing) {
+      SString clsname;
+      Bits bits;
+      sd(clsname)(clsIdx)(attrs)(bits);
+      cls.set(bits, clsname);
+    } else {
+      sd(cls.ptr())(clsIdx)(attrs)(cls.tag());
+    }
+  }
+};
+
+// Don't indeliberably make this larger
+static_assert(CheckSize<MethTabEntry, 16>(), "");
+
+//////////////////////////////////////////////////////////////////////
+
+// Stores information about declarations of properties. Using this, a
+// class can find the parent class the property is inherited from,
+// as well as any possible subclasses which have redeclarations.
+struct PropDeclInfo {
+  // The class that declares this prop (if any)
+  SString decl{nullptr};
+  // Subclasses that also declare/override this prop
+  TSStringSet subDecls;
+
+  template <typename SerDe> void serde(SerDe& sd) {
+    sd(decl)
+      (subDecls, string_data_lt_type{})
+      ;
+  }
+};
+
+/*
+ * For a given class (non-type) constant, information about the
+ * constant and any redeclarations in subclasses. ClassInfo2 will have
+ * an entry for every constant declared on the class (or inherited
+ * from parent). It may have entries for constants which are not known
+ * to the class. This represents a constant declared solely in a
+ * subclass. In this case, the presence of an entry is to indicate the
+ * constant may exist (as opposed to definitely not existing).
+ *
+ * This exists to avoid having to visit all subclasses to resolve the
+ * type (which can be expensive).
+ */
+struct ClsCnsSubInfo {
+  // Union of possible ClsConstLookupResults (non-dynamic) which can
+  // result from looking up this constant.
+  ClsConstLookupResult result;
+  // Subclasses which have a dynamic initialization of this constant.
+  SStringSet dynamic;
+
+  ClsCnsSubInfo& operator|=(const ClsCnsSubInfo& o) {
+    result |= o.result;
+    dynamic.insert(begin(o.dynamic), end(o.dynamic));
+    if (result.ty.is(BInitCell) &&
+        result.found == TriBool::Maybe &&
+        result.mightThrow) {
+      dynamic.clear();
+    }
+    return *this;
+  }
+
+  bool isMissing() const { return result.found == TriBool::No; }
+
+  static ClsCnsSubInfo missing() {
+    return ClsCnsSubInfo{
+      ClsConstLookupResult{ TBottom, TriBool::No, false }
+    };
+  }
+
+  static ClsCnsSubInfo conservative() {
+    return ClsCnsSubInfo{
+      ClsConstLookupResult{ TInitCell, TriBool::Maybe, true }
+    };
+  }
+
+  static ClsCnsSubInfo fromCns(const php::Class& cls, const php::Const& cns) {
+    using C = ClsCnsSubInfo;
+    using R = ClsConstLookupResult;
+    if (!cns.val.has_value() || cns.kind != ConstModifierFlags::Kind::Value) {
+      return missing();
+    }
+    if (type(*cns.val) != KindOfUninit) {
+      auto const mightThrow = bool(cls.attrs & AttrInternal);
+      return C{ R{ from_cell(*cns.val), TriBool::Yes, mightThrow }};
+    }
+    C c{ R{ TBottom, TriBool::Yes, true }};
+    c.dynamic.emplace(cls.name);
+    return c;
+  }
+
+  template <typename SerDe> void serde(SerDe& sd) {
+    sd(result)
+      (dynamic, string_data_lt{})
+      ;
+  }
+};
+
+//////////////////////////////////////////////////////////////////////
+
+/*
+ * Known information about an instantiatiable class.
+ */
+struct ClassInfo {
+  /*
+   * A pointer to the underlying php::Class that we're storing
+   * information about.
+   */
+  const php::Class* cls = nullptr;
+
+  /*
+   * The info for the parent of this Class.
+   */
+  ClassInfo* parent = nullptr;
+
+  struct ConstIndex {
+    const php::Const& operator*() const {
+      return cls->constants[idx];
+    }
+    const php::Const* operator->() const {
+      return get();
+    }
+    const php::Const* get() const {
+      return &cls->constants[idx];
+    }
+    const php::Class* cls;
+    uint32_t idx;
+  };
+
+  /*
+   * A (case-sensitive) map from class constant name to the php::Class* and
+   * index into the constants vector that it came from. This map is flattened
+   * across the inheritance hierarchy. Use a vector_map for stable iteration.
+   */
+  hphp_vector_map<SString, ConstIndex> clsConstants;
+
+  /*
+   * Inferred class constant types for the constants declared on this
+   * class. The order mirrors the order in the php::Class constants
+   * vector. If the vector is smaller than a constant's index, that
+   * constant's type is implicitly TInitCell.
+   */
+  CompactVector<ClsConstInfo> clsConstTypes;
+
+  /*
+   * The traits used by this class, which *haven't* been flattened
+   * into it. If the class is AttrNoExpandTrait, this will always be
+   * empty.
+   */
+  CompactVector<const ClassInfo*> usedTraits;
+
+  /*
+   * A list of extra properties supplied by this class's used traits.
+   */
+  CompactVector<php::Prop> traitProps;
+
+  /*
+   * A (case-sensitive) map from class method names to the php::Func
+   * associated with it. This map is flattened across the inheritance
+   * hierarchy. There's a lot of these, so we use a sorted_vector_map
+   * to minimize wasted space.
+   */
+  folly::sorted_vector_map<SString, MethTabEntry> methods;
+
+  /*
+   * A (case-sensitive) map from class method names to associated
+   * FuncFamilyOrSingle objects that represent the set of
+   * possibly-overriding methods.
+   *
+   * In addition to the set of methods, a bit is also set indicating
+   * whether the set of "complete" or not. A complete set means the
+   * ultimate method will definitely be one in the set. An incomplete
+   * set means that the ultimate method will either be one in the set,
+   * or won't resolve to anything (a missing function).
+   *
+   * We do not encode "special" methods in these, as their semantics
+   * are special and it's not useful.
+   *
+   * For every method present in this ClassInfo's method table, there
+   * will be an entry in methodFamilies. For regular classes, this
+   * suffices for looking up information for both all subclasses and
+   * the regular subset. For non-regular classes, the results for
+   * "all" and the regular subset may differ. In that case, there is a
+   * separate "aux" table containing the results for the regular
+   * subset. If there is no associated entry in the aux table, the
+   * result is the same as the entry in the normal table (this is a
+   * common case and saves on memory). For regular classes the aux
+   * table is always empty.
+   *
+   * If a method is marked as AttrNoOverride, it will not have an
+   * entry in these maps. If a method is marked as noOverrideRegular,
+   * it will not have an entry in the aux map (if it would have
+   * otherwise). In either case, the resolved method is assumed to be
+   * the same method in this ClassInfo's method table.
+   *
+   * The above is true for all class types. For abstract classes and
+   * interfaces, however, there may be more entries here than present
+   * in the methods table. These correspond to methods implemented by
+   * *all* regular subclasses of the abstract class/interface. For
+   * that reason, they will only be present in the regular variant of
+   * the map. This is needed to preserve monotonicity (see comment in
+   * BuildSubclassListJob::process_roots).
+   */
+  folly::sorted_vector_map<SString, FuncFamilyOrSingle> methodFamilies;
+  folly::sorted_vector_map<SString, FuncFamilyOrSingle> methodFamiliesAux;
+
+  ClassGraph classGraph;
+
+  /*
+   * Property types for public static properties, declared on this exact class
+   * (i.e. not flattened in the hierarchy).
+   */
+  SStringToOneT<PublicSPropEntry> publicStaticProps;
+
+  /*
+   * Flags to track if this class is mocked, or if any of its derived classes
+   * are mocked.
+   */
+  bool isMocked{false};
+  bool isSubMocked{false};
+
+  /*
+   * Track if this class has a property which might redeclare a property in a
+   * parent class with an inequivalent type-hint.
+   */
+  bool hasBadRedeclareProp{true};
+
+  /*
+   * Track if this class has any properties with initial values that might
+   * violate their type-hints.
+   */
+  bool hasBadInitialPropValues{true};
+
+  /*
+   * Track if this class has any const props (including inherited ones).
+   */
+  bool hasConstProp{false};
+
+  /*
+   * Track if any derived classes (including this one) have any const props.
+   */
+  bool subHasConstProp{false};
+
+  /*
+   * Track if this class has a reified parent.
+   */
+  bool hasReifiedParent{false};
+};
+
+//////////////////////////////////////////////////////////////////////
+
+/*
+ * Known information about an instantiable class.
+ *
+ * This class mirrors the ClassInfo struct, but is produced and used
+ * by remote workers. As needed, this struct will gain more and more
+ * of ClassInfo's fields (but stored in a more remote worker friendly
+ * way). Local calculations will continue to use ClassInfo. Once
+ * everything is converted to use remote workers, this struct will
+ * subsume ClassInfo entirely (and be renamed).
+ */
+struct ClassInfo2 {
+  /*
+   * The name of the underlying php::Class that this ClassInfo
+   * represents.
+   */
+  LSString name{nullptr};
+
+  /*
+   * The name of the parent of this class (or nullptr if none).
+   */
+  LSString parent{nullptr};
+
+  /*
+   * php::Class associated with this ClassInfo. Must be set manually
+   * when needed.
+   */
+  const php::Class* cls{nullptr};
+
+  /*
+   * A (case-sensitive) map from class constant name to the ConstIndex
+   * representing the constant. This map is flattened across the
+   * inheritance hierarchy.
+   */
+  struct ConstIndexAndKind {
+    ConstIndex idx;
+    // Store the kind here as well, so we don't need to potentially
+    // find another class to determine it.
+    ConstModifierFlags::Kind kind;
+    template <typename SerDe> void serde(SerDe& sd) {
+      sd(idx)(kind);
+    }
+  };
+  SStringToOneT<ConstIndexAndKind> clsConstants;
+
+  // Metadata tracking where a property is declared across the class
+  // hierarchy. For a given property, this allows one to identify all
+  // relevant declaring classes without walking entire hierarchies,
+  // which is expensive.
+  //
+  // If there's no entry in the map, the prop cannot be present. If
+  // there's an entry, but decl and subDecls are empty, it means the
+  // prop isn't declared on this class (or parents), but at least one
+  // subclass does. We are pessimistic in that case. This saves space
+  // in the table and such accesses shouldn't type-check anyways.
+  SStringToOneT<PropDeclInfo> propDeclInfo;
+
+  // For a class constant access like Foo::CNS, information about CNS
+  // which can be used to infer its type (without visiting all
+  // subclasses). The absence of an entry means CNS definitely doesn't
+  // exist. If CNS is not declared on this class (or parents), but is
+  // declared in a subclass, it will still have an entry here.
+  SStringToOneT<ClsCnsSubInfo> cnsSubInfo;
+
+  /*
+   * Inferred information about this class
+   */
+  InferredClassInfo inferred;
+
+  /*
+   * A list of extra properties supplied by this class's used traits.
+   */
+  CompactVector<php::Prop> traitProps;
+
+  /*
+   * A (case-sensitive) map from class method names to the
+   * MethTabEntry associated with it. This map is flattened across the
+   * inheritance hierarchy. MethTabEntry represents the php::Func,
+   * along with some metadata specific to the method on this specific
+   * class.
+   */
+  SStringToOneT<MethTabEntry> methods;
+
+  /*
+   * In most situations, methods are inherited from a parent class, so
+   * if a class declares a method, all of its subclasses are
+   * guaranteed to possess it. An exception to this is with
+   * interfaces, whose methods are not inherited.
+   *
+   * However, when building func-families and other method data, its
+   * useful to know all of the methods declared by all parents of a
+   * class. Most of those methods will be on the method table for this
+   * ClassInfo, but if any aren't, they'll be added to this set.
+   */
+  SStringSet missingMethods;
+
+  /*
+   * ClassGraph representing this class. This ClassGraph is guaranteed
+   * to have hasCompleteChildren() be true (except if this is the
+   * Closure base class).
+   */
+  ClassGraph classGraph;
+
+  /*
+   * Set of "extra" methods for this class. These are methods which
+   * aren't formally part of this class, but must be analyzed along
+   * with the class' methods. Examples are unflattened trait methods,
+   * and the invoke methods of their associated closures.
+   */
+  MethRefSet extraMethods;
+
+  /*
+   * A vector of the closures class-infos declared in this class. Such
+   * closures are stored in their declaring class, not as a top-level
+   * class.
+   */
+  CompactVector<std::unique_ptr<ClassInfo2>> closures;
+
+  /*
+   * A (case-sensitive) map from method names to associated
+   * FuncFamilyEntry objects that represent the set of
+   * possibly-overriding methods.
+   *
+   * We do not encode "special" methods in these, as their semantics
+   * are special and it's not useful.
+   *
+   * For every method present in this ClassInfo's method table, there
+   * will be an entry in methodFamilies (unless if AttrNoOverride, see
+   * below). The FuncFamilyEntry will provide the set of
+   * possibly-overriding methods, for both the regular class subset
+   * and all classes.
+   *
+   * If a method is marked as AttrNoOverride, it will not have an
+   * entry in this map. The resolved method is assumed to be the same
+   * method in this ClassInfo's method table. If a method is marked as
+   * noOverrideRegular, it will have an entry in this map, but can be
+   * treated as AttrNoOverride if you're only considering regular
+   * classes.
+   *
+   * There may be more entries in methodFamilies than in the
+   * ClassInfo's method table. For classes which aren't abstract and
+   * aren't interfaces, this is an artifact of how the table is
+   * created and can be ignored. For abstract classes and interfaces,
+   * however, these extra entries correspond to methods implemented by
+   * *all* regular subclasses of the abstract class/interface. In this
+   * situation, only the data in the FuncFamilyEntry corresponding to
+   * the regular subset is meaningful. This is needed to preserve
+   * monotonicity (see comment in
+   * BuildSubclassListJob::process_roots).
+   */
+  SStringToOneT<FuncFamilyEntry> methodFamilies;
+
+  /*
+   * FuncInfo2s for the methods declared on this class (not
+   * flattened). This is in the same order as the methods vector on
+   * the associated php::Class.
+   */
+  CompactVector<std::unique_ptr<FuncInfo2>> funcInfos;
+
+  /*
+   * If we utilize a ClassGraph while resolving types, we store it
+   * here. This ensures that that ClassGraph will always be available
+   * again.
+   */
+  AuxClassGraphs auxClassGraphs;
+
+  /*
+   * Retained information about other entities which have contributed
+   * to this class's inferred information.
+   */
+  RetainedInfo retained;
+
+  /*
+   * Track if this class has a property which might redeclare a property in a
+   * parent class with an inequivalent type-hint.
+   */
+  bool hasBadRedeclareProp{true};
+
+  /*
+   * Track if this class has any properties with initial values that might
+   * violate their type-hints.
+   */
+  bool hasBadInitialPropValues{true};
+
+  /*
+   * Track if this class has any const props (including inherited ones).
+   */
+  bool hasConstProp{false};
+
+  /*
+   * Track if any derived classes (including this one) have any const props.
+   */
+  bool subHasConstProp{false};
+
+  /*
+   * Track if this class has a reified parent.
+   */
+  bool hasReifiedParent{false};
+
+  /*
+   * Whether this class (or any derived classes) has a __Reified
+   * attribute.
+   */
+  bool hasReifiedGeneric{false};
+  bool subHasReifiedGeneric{false};
+
+  /*
+   * Initial AttrNoReifiedInit setting of attrs (which might be
+   * modified).
+   */
+  bool initialNoReifiedInit{false};
+
+  /*
+   * Whether is_mock_class() is true for this class.
+   */
+  bool isMockClass{false};
+
+  /*
+   * Whether this class is mocked (has a direct subclass for which
+   * is_mock_class() is true).
+   */
+  bool isMocked{false};
+
+  /*
+   * Whether isMocked is true for this class, or any of its
+   * subclasses.
+   */
+  bool isSubMocked{false};
+
+  /*
+   * Whether is_regular_class() is true for this class.
+   */
+  bool isRegularClass{false};
+
+  template <typename SerDe> void serde(SerDe& sd) {
+    ScopedStringDataIndexer _;
+    ClassGraph::ScopedSerdeState _2;
+    sd(name)
+      (parent)
+      (clsConstants, string_data_lt{})
+      (propDeclInfo, string_data_lt{})
+      (cnsSubInfo, string_data_lt{})
+      (inferred)
+      (traitProps)
+      (methods, string_data_lt{})
+      (missingMethods, string_data_lt{})
+      (classGraph, this)
+      (extraMethods, std::less<MethRef>{})
+      (closures)
+      (methodFamilies, string_data_lt{})
+      (funcInfos)
+      (auxClassGraphs)
+      (retained)
+      (hasBadRedeclareProp)
+      (hasBadInitialPropValues)
+      (hasConstProp)
+      (subHasConstProp)
+      (hasReifiedParent)
+      (hasReifiedGeneric)
+      (subHasReifiedGeneric)
+      (initialNoReifiedInit)
+      (isMockClass)
+      (isMocked)
+      (isSubMocked)
+      (isRegularClass)
+      ;
+  }
+};
+
+//////////////////////////////////////////////////////////////////////
+
+struct ClassBundle {
+  std::vector<std::unique_ptr<php::Class>> classes;
+  std::vector<std::unique_ptr<ClassInfo2>> classInfos;
+  std::vector<std::unique_ptr<php::ClassBytecode>> classBytecode;
+  std::vector<std::unique_ptr<php::Func>> funcs;
+  std::vector<std::unique_ptr<FuncInfo2>> funcInfos;
+  std::vector<std::unique_ptr<php::FuncBytecode>> funcBytecode;
+  std::vector<std::unique_ptr<php::Unit>> units;
+  std::vector<std::unique_ptr<MethodsWithoutCInfo>> methInfos;
+
+  template <typename SerDe> void serde(SerDe& sd) {
+    ScopedStringDataIndexer _;
+    ClassGraph::ScopedSerdeState _2;
+    sd(classes)
+      (classInfos)
+      (classBytecode)
+      (funcs)
+      (funcInfos)
+      (funcBytecode)
+      (units)
+      (methInfos)
+      ;
+  }
 };
 
 //////////////////////////////////////////////////////////////////////
