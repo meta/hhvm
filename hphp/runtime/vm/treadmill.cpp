@@ -287,11 +287,6 @@ void startRequest(SessionKind session_kind) {
   if (oldest == kNoStartTime) {
     s_oldestRequestInFlight.store(startTime, std::memory_order_release);
   }
-
-  if (!RequestInfo::s_requestInfo.isNull()) {
-    RI().changeGlobalGCStatus(RequestInfo::Idle,
-                              RequestInfo::OnRequestWithNoPendingExecution);
-  }
 }
 
 void finishRequest() {
@@ -336,33 +331,6 @@ void finishRequest() {
               (long long)item.m_timestamp.time_since_epoch().count());
         it.advance(true);
         toFire.emplace_back(&item);
-      }
-    }
-    constexpr int limit = 100;
-    if (!RequestInfo::s_requestInfo.isNull()) {
-      // If somehow we excessed the limit, GlobalGCTrigger will stay on
-      // "Triggering" stage forever. No more global GC can be triggered.
-      // But it should have no effect on APC GC -- The data will be freed
-      // by treadmill's calling
-      int i;
-      for (i = 0; i < limit; ++i) {
-        if (RI().changeGlobalGCStatus(
-              RequestInfo::OnRequestWithPendingExecution,
-              RequestInfo::Idle)) {
-          // Call globalGCTrigger to Run the pending execution
-          // TODO(20074509)
-          FTRACE(2, "treadmill executes pending global GC callbacks\n");
-          break;
-        }
-        if (RI().changeGlobalGCStatus(
-              RequestInfo::OnRequestWithNoPendingExecution,
-              RequestInfo::Idle)) {
-          break;
-        }
-      }
-      assertx(i < limit);
-      if (i == limit) {
-        Logger::Warning("Treadmill fails to set global GC status into Idle");
       }
     }
   }

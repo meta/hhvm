@@ -122,18 +122,6 @@ void RequestInfo::BroadcastSignal(int signo) {
   );
 }
 
-int RequestInfo::SetPendingGCForAllOnRequest() {
-  int cnt = 0;
-  ExecutePerRequest( [&cnt](RequestInfo* t) {
-    if ( t->changeGlobalGCStatus(OnRequestWithNoPendingExecution,
-                                 OnRequestWithPendingExecution)) {
-      t->m_reqInjectionData.setFlag(PendingGCFlag);
-      cnt++;
-    }
-  } );
-  return cnt;
-}
-
 void RequestInfo::InvokeOOMKiller(int maxToKill) {
   auto pendingOOMs = s_pendingOOMs.load(std::memory_order_acquire);
   while (!s_pendingOOMs.compare_exchange_weak(pendingOOMs,
@@ -164,10 +152,6 @@ void RequestInfo::onSessionInit(RequestId id, RequestId root_req_id) {
   m_root_req_id = root_req_id.unallocated() ? id : root_req_id;
   m_reqInjectionData.onSessionInit();
   m_coverage.onSessionInit();
-}
-
-bool RequestInfo::changeGlobalGCStatus(GlobalGCStatus from, GlobalGCStatus to) {
-  return m_globalGCStatus.compare_exchange_strong(from, to);
 }
 
 void RequestInfo::setPendingException(Exception* e) {

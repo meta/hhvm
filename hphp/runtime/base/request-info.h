@@ -44,17 +44,6 @@ struct RequestInfo {
     UserFunctions,
     NetworkIO,
   };
-  /*
-   * Set to Idle when Treadmill::finishRequest().
-   * Set to OnRequestWithNoPendingExecution when Treadmill::startRequest()
-   * If SetPendingGCForAllOnRequest() get called,
-   * set to OnRequestWithPendingExecution for each on-request context
-   */
-  enum GlobalGCStatus {
-    Idle,
-    OnRequestWithNoPendingExecution,
-    OnRequestWithPendingExecution,
-  };
 
   static void GetExecutionSamples(std::map<Executing, int>& counts);
   static void ExecutePerRequest(std::function<void(RequestInfo*)> f);
@@ -63,11 +52,6 @@ struct RequestInfo {
    * Send POSIX signal to all worker threads.
    */
   static void BroadcastSignal(int signo);
-  /*
-   * Only on-request contexts should set up PendingGCFlag
-   * Returns number of on-request contexts.
-   */
-  static int SetPendingGCForAllOnRequest();
   static RDS_LOCAL_NO_CHECK(RequestInfo, s_requestInfo);
 
   /*
@@ -94,13 +78,6 @@ struct RequestInfo {
 
   void onSessionInit(RequestId id, RequestId root_req_id = RequestId());
   void onSessionExit();
-
-  /*
-   * Change m_globalGCStatus as atomic operation
-   * Returns true if m_globalGCStatus == from when user call this, and atomic
-   * change it
-   */
-  bool changeGlobalGCStatus(GlobalGCStatus from, GlobalGCStatus to);
 
   /*
    * Setting the pending exception.
@@ -153,7 +130,6 @@ struct RequestInfo {
   uint32_t m_OOMMultiplier{1};
 
 private:
-  std::atomic<GlobalGCStatus> m_globalGCStatus{Idle};
   static std::atomic_size_t s_OOMKillThreshold;
 };
 
