@@ -6178,6 +6178,12 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
             UnionTypeSpecifier(_) | IntersectionTypeSpecifier(_) => {
                 self.check_can_use_feature(node, &FeatureName::UnionIntersectionTypeHints)
             }
+            SimpleTypeSpecifier(x)
+                if let Token(t) = &x.specifier.children
+                    && self.token_text(t) == "object" =>
+            {
+                self.check_can_use_feature(node, &FeatureName::ObjectType)
+            }
             LikeTypeSpecifier(_) if !self.env.hhi_mode => {
                 self.check_can_use_feature(node, &FeatureName::LikeTypeHints)
             }

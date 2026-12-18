@@ -69,6 +69,7 @@ impl FeatureName {
             ShapeSplatTypeParameters => OngoingRelease,
             ShapeSplatExpression => OngoingRelease,
             NamedParametersMethCaller => Unstable,
+            ObjectType => Unstable,
         }
     }
 

@@ -1,0 +1,61 @@
+error: Parsing[1002] Cannot use unstable feature: `object_type` [1]
+
+hint.php--disabled.php:2:20
+1 | <?hh
+2 | function disabled(?object $x): void {}
+  |                    ^^^^^^ [1]
+3 | function assertion(mixed $x): void {
+4 |   $x as object;
+
+error: Parsing[1002] Cannot use unstable feature: `object_type` [1]
+
+hint.php--disabled.php:4:9
+2 | function disabled(?object $x): void {}
+3 | function assertion(mixed $x): void {
+4 |   $x as object;
+  |         ^^^^^^ [1]
+5 | }
+
+error: Naming[2049] Unbound name: `object` [1]
+
+hint.php--disabled.php:2:20
+1 | <?hh
+2 | function disabled(?object $x): void {}
+  |                    ^^^^^^ [1]
+3 | function assertion(mixed $x): void {
+4 |   $x as object;
+
+error: Naming[2049] Unbound name: `object` [1]
+
+hint.php--disabled.php:4:9
+2 | function disabled(?object $x): void {}
+3 | function assertion(mixed $x): void {
+4 |   $x as object;
+  |         ^^^^^^ [1]
+5 | }
+
+error: Naming[2049] Unbound name: `object` [1]
+
+hint.php--enabled.php:3:19
+1 | <?hh
+2 | <<file:__EnableUnstableFeatures('object_type')>>
+3 | function enabled(?object $x): void {}
+  |                   ^^^^^^ [1]
+
+error: Naming[2049] Unbound name: `HH\object` [1]
+
+hint.php--qualified.php:2:19
+1 | <?hh
+2 | function relative(HH\object $x): void {}
+  |                   ^^^^^^^^^ [1]
+3 | function absolute(\HH\object $x): void {}
+
+error: Naming[2049] Unbound name: `HH\object` [1]
+
+hint.php--qualified.php:3:19
+1 | <?hh
+2 | function relative(HH\object $x): void {}
+3 | function absolute(\HH\object $x): void {}
+  |                   ^^^^^^^^^^ [1]
+
+7 errors found

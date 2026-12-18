@@ -1,4 +1,5 @@
 <?hh
+<<file:__EnableUnstableFeatures('object_type')>>
 
 function f1(varray $p1)
 :mixed{

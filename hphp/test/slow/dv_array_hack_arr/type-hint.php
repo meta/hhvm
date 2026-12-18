@@ -1,4 +1,5 @@
 <?hh
+<<file:__EnableUnstableFeatures('object_type')>>
 
 <<__DynamicallyCallable>> function takes_varray(varray $a) :mixed{}
 <<__DynamicallyCallable>> function takes_nullable_varray(?varray $a) :mixed{}

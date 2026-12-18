@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<e80df7c403412a015f4c322fd08a0bdd>>
+// @generated SignedSource<<fa9b9ad22adfa3144ca6a473e1bffbf0>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -148,6 +148,7 @@ pub enum FeatureName {
     /// "named_parameters_meth_caller": allows [meth_caller] to reference methods
     /// with named parameters. Requires HHVM support for forwarding named arguments.
     NamedParametersMethCaller,
+    ObjectType,
 }
 impl TrivialDrop for FeatureName {}
 arena_deserializer::impl_deserialize_in_arena!(FeatureName);

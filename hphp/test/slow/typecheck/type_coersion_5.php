@@ -1,4 +1,5 @@
 <?hh
+<<file:__EnableUnstableFeatures('object_type')>>
 
 function errHandler($errno, $errmsg, $file, $line) :mixed{
   if (HH\Lib\Str\contains($errmsg, "@")) {

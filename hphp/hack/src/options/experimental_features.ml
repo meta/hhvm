@@ -83,6 +83,7 @@ type feature_name =
   | ShapeSplatTypeParameters
   | ShapeSplatExpression
   | NamedParametersMethCaller
+  | ObjectType
 [@@deriving eq, ord, show]
 
 let feature_name_map =
@@ -142,6 +143,7 @@ let feature_name_map =
       ("shape_splat_type_parameters", ShapeSplatTypeParameters);
       ("shape_splat_expression", ShapeSplatExpression);
       ("named_parameters_meth_caller", NamedParametersMethCaller);
+      ("object_type", ObjectType);
     ]
 
 let feature_name_from_string s = S_map.find_opt s feature_name_map
