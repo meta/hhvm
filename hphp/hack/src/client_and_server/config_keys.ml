@@ -62,8 +62,6 @@ module Hhconfig = struct
 
   let package_support_multifile_tests = key "package_support_multifile_tests"
 
-  let reserve_object_type_name = key "reserve_object_type_name"
-
   let treat_non_annotated_memoize_as_kbic =
     key "treat_non_annotated_memoize_as_kbic"
 

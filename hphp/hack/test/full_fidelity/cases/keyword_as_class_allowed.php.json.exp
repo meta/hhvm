@@ -770,17 +770,17 @@
           "kind": "token",
           "token": {
             "kind": "name",
-            "text": "Object",
+            "text": "super",
             "offset": 160,
             "leading_width": 0,
-            "width": 6,
+            "width": 5,
             "trailing_width": 1,
             "leading": [],
             "trailing": [
               {
                 "kind": "whitespace",
                 "text": " ",
-                "offset": 166,
+                "offset": 165,
                 "width": 1
               }
             ],
@@ -794,30 +794,30 @@
             "token": {
               "kind": "{",
               "text": "{",
+              "offset": 166,
+              "leading_width": 0,
+              "width": 1,
+              "trailing_width": 0,
+              "leading": [],
+              "trailing": [],
+              "line_number": 12
+            }
+          },
+          "classish_body_right_brace": {
+            "kind": "token",
+            "token": {
+              "kind": "}",
+              "text": "}",
               "offset": 167,
               "leading_width": 0,
               "width": 1,
-              "trailing_width": 0,
-              "leading": [],
-              "trailing": [],
-              "line_number": 12
-            }
-          },
-          "classish_body_right_brace": {
-            "kind": "token",
-            "token": {
-              "kind": "}",
-              "text": "}",
-              "offset": 168,
-              "leading_width": 0,
-              "width": 1,
               "trailing_width": 1,
               "leading": [],
               "trailing": [
                 {
                   "kind": "end_of_line",
                   "text": "\n",
-                  "offset": 169,
+                  "offset": 168,
                   "width": 1
                 }
               ],
@@ -833,7 +833,7 @@
           "token": {
             "kind": "class",
             "text": "class",
-            "offset": 170,
+            "offset": 169,
             "leading_width": 0,
             "width": 5,
             "trailing_width": 1,
@@ -842,177 +842,11 @@
               {
                 "kind": "whitespace",
                 "text": " ",
-                "offset": 175,
+                "offset": 174,
                 "width": 1
               }
             ],
             "line_number": 13
-          }
-        },
-        "classish_name": {
-          "kind": "token",
-          "token": {
-            "kind": "name",
-            "text": "object",
-            "offset": 176,
-            "leading_width": 0,
-            "width": 6,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "whitespace",
-                "text": " ",
-                "offset": 182,
-                "width": 1
-              }
-            ],
-            "line_number": 13
-          }
-        },
-        "classish_body": {
-          "kind": "classish_body",
-          "classish_body_left_brace": {
-            "kind": "token",
-            "token": {
-              "kind": "{",
-              "text": "{",
-              "offset": 183,
-              "leading_width": 0,
-              "width": 1,
-              "trailing_width": 0,
-              "leading": [],
-              "trailing": [],
-              "line_number": 13
-            }
-          },
-          "classish_body_right_brace": {
-            "kind": "token",
-            "token": {
-              "kind": "}",
-              "text": "}",
-              "offset": 184,
-              "leading_width": 0,
-              "width": 1,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "end_of_line",
-                  "text": "\n",
-                  "offset": 185,
-                  "width": 1
-                }
-              ],
-              "line_number": 13
-            }
-          }
-        }
-      },
-      {
-        "kind": "classish_declaration",
-        "classish_keyword": {
-          "kind": "token",
-          "token": {
-            "kind": "class",
-            "text": "class",
-            "offset": 186,
-            "leading_width": 0,
-            "width": 5,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "whitespace",
-                "text": " ",
-                "offset": 191,
-                "width": 1
-              }
-            ],
-            "line_number": 14
-          }
-        },
-        "classish_name": {
-          "kind": "token",
-          "token": {
-            "kind": "name",
-            "text": "super",
-            "offset": 192,
-            "leading_width": 0,
-            "width": 5,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "whitespace",
-                "text": " ",
-                "offset": 197,
-                "width": 1
-              }
-            ],
-            "line_number": 14
-          }
-        },
-        "classish_body": {
-          "kind": "classish_body",
-          "classish_body_left_brace": {
-            "kind": "token",
-            "token": {
-              "kind": "{",
-              "text": "{",
-              "offset": 198,
-              "leading_width": 0,
-              "width": 1,
-              "trailing_width": 0,
-              "leading": [],
-              "trailing": [],
-              "line_number": 14
-            }
-          },
-          "classish_body_right_brace": {
-            "kind": "token",
-            "token": {
-              "kind": "}",
-              "text": "}",
-              "offset": 199,
-              "leading_width": 0,
-              "width": 1,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "end_of_line",
-                  "text": "\n",
-                  "offset": 200,
-                  "width": 1
-                }
-              ],
-              "line_number": 14
-            }
-          }
-        }
-      },
-      {
-        "kind": "classish_declaration",
-        "classish_keyword": {
-          "kind": "token",
-          "token": {
-            "kind": "class",
-            "text": "class",
-            "offset": 201,
-            "leading_width": 0,
-            "width": 5,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "whitespace",
-                "text": " ",
-                "offset": 206,
-                "width": 1
-              }
-            ],
-            "line_number": 15
           }
         },
         "classish_name": {
@@ -1020,7 +854,7 @@
           "token": {
             "kind": "name",
             "text": "type",
-            "offset": 207,
+            "offset": 175,
             "leading_width": 0,
             "width": 4,
             "trailing_width": 1,
@@ -1029,11 +863,11 @@
               {
                 "kind": "whitespace",
                 "text": " ",
-                "offset": 211,
+                "offset": 179,
                 "width": 1
               }
             ],
-            "line_number": 15
+            "line_number": 13
           }
         },
         "classish_body": {
@@ -1043,13 +877,13 @@
             "token": {
               "kind": "{",
               "text": "{",
-              "offset": 212,
+              "offset": 180,
               "leading_width": 0,
               "width": 1,
               "trailing_width": 0,
               "leading": [],
               "trailing": [],
-              "line_number": 15
+              "line_number": 13
             }
           },
           "classish_body_right_brace": {
@@ -1057,7 +891,7 @@
             "token": {
               "kind": "}",
               "text": "}",
-              "offset": 213,
+              "offset": 181,
               "leading_width": 0,
               "width": 1,
               "trailing_width": 1,
@@ -1066,11 +900,11 @@
                 {
                   "kind": "end_of_line",
                   "text": "\n",
-                  "offset": 214,
+                  "offset": 182,
                   "width": 1
                 }
               ],
-              "line_number": 15
+              "line_number": 13
             }
           }
         }
@@ -1082,7 +916,7 @@
           "token": {
             "kind": "class",
             "text": "class",
-            "offset": 215,
+            "offset": 183,
             "leading_width": 0,
             "width": 5,
             "trailing_width": 1,
@@ -1091,11 +925,11 @@
               {
                 "kind": "whitespace",
                 "text": " ",
-                "offset": 220,
+                "offset": 188,
                 "width": 1
               }
             ],
-            "line_number": 16
+            "line_number": 14
           }
         },
         "classish_name": {
@@ -1103,7 +937,7 @@
           "token": {
             "kind": "name",
             "text": "where",
-            "offset": 221,
+            "offset": 189,
             "leading_width": 0,
             "width": 5,
             "trailing_width": 1,
@@ -1112,11 +946,11 @@
               {
                 "kind": "whitespace",
                 "text": " ",
-                "offset": 226,
+                "offset": 194,
                 "width": 1
               }
             ],
-            "line_number": 16
+            "line_number": 14
           }
         },
         "classish_body": {
@@ -1126,13 +960,13 @@
             "token": {
               "kind": "{",
               "text": "{",
-              "offset": 227,
+              "offset": 195,
               "leading_width": 0,
               "width": 1,
               "trailing_width": 0,
               "leading": [],
               "trailing": [],
-              "line_number": 16
+              "line_number": 14
             }
           },
           "classish_body_right_brace": {
@@ -1140,7 +974,7 @@
             "token": {
               "kind": "}",
               "text": "}",
-              "offset": 228,
+              "offset": 196,
               "leading_width": 0,
               "width": 1,
               "trailing_width": 1,
@@ -1149,11 +983,11 @@
                 {
                   "kind": "end_of_line",
                   "text": "\n",
-                  "offset": 229,
+                  "offset": 197,
                   "width": 1
                 }
               ],
-              "line_number": 16
+              "line_number": 14
             }
           }
         }
@@ -1167,7 +1001,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 230,
+              "offset": 198,
               "leading_width": 1,
               "width": 3,
               "trailing_width": 1,
@@ -1175,7 +1009,7 @@
                 {
                   "kind": "end_of_line",
                   "text": "\n",
-                  "offset": 230,
+                  "offset": 198,
                   "width": 1
                 }
               ],
@@ -1183,7 +1017,193 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 234,
+                  "offset": 202,
+                  "width": 1
+                }
+              ],
+              "line_number": 16
+            }
+          },
+          "object_creation_object": {
+            "kind": "constructor_call",
+            "constructor_call_type": {
+              "kind": "token",
+              "token": {
+                "kind": "name",
+                "text": "attribute",
+                "offset": 203,
+                "leading_width": 0,
+                "width": 9,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 16
+              }
+            },
+            "constructor_call_left_paren": {
+              "kind": "token",
+              "token": {
+                "kind": "(",
+                "text": "(",
+                "offset": 212,
+                "leading_width": 0,
+                "width": 1,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 16
+              }
+            },
+            "constructor_call_right_paren": {
+              "kind": "token",
+              "token": {
+                "kind": ")",
+                "text": ")",
+                "offset": 213,
+                "leading_width": 0,
+                "width": 1,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 16
+              }
+            }
+          }
+        },
+        "expression_statement_semicolon": {
+          "kind": "token",
+          "token": {
+            "kind": ";",
+            "text": ";",
+            "offset": 214,
+            "leading_width": 0,
+            "width": 1,
+            "trailing_width": 1,
+            "leading": [],
+            "trailing": [
+              {
+                "kind": "end_of_line",
+                "text": "\n",
+                "offset": 215,
+                "width": 1
+              }
+            ],
+            "line_number": 16
+          }
+        }
+      },
+      {
+        "kind": "expression_statement",
+        "expression_statement_expression": {
+          "kind": "object_creation_expression",
+          "object_creation_new_keyword": {
+            "kind": "token",
+            "token": {
+              "kind": "new",
+              "text": "new",
+              "offset": 216,
+              "leading_width": 0,
+              "width": 3,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "whitespace",
+                  "text": " ",
+                  "offset": 219,
+                  "width": 1
+                }
+              ],
+              "line_number": 17
+            }
+          },
+          "object_creation_object": {
+            "kind": "constructor_call",
+            "constructor_call_type": {
+              "kind": "token",
+              "token": {
+                "kind": "name",
+                "text": "binary",
+                "offset": 220,
+                "leading_width": 0,
+                "width": 6,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 17
+              }
+            },
+            "constructor_call_left_paren": {
+              "kind": "token",
+              "token": {
+                "kind": "(",
+                "text": "(",
+                "offset": 226,
+                "leading_width": 0,
+                "width": 1,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 17
+              }
+            },
+            "constructor_call_right_paren": {
+              "kind": "token",
+              "token": {
+                "kind": ")",
+                "text": ")",
+                "offset": 227,
+                "leading_width": 0,
+                "width": 1,
+                "trailing_width": 0,
+                "leading": [],
+                "trailing": [],
+                "line_number": 17
+              }
+            }
+          }
+        },
+        "expression_statement_semicolon": {
+          "kind": "token",
+          "token": {
+            "kind": ";",
+            "text": ";",
+            "offset": 228,
+            "leading_width": 0,
+            "width": 1,
+            "trailing_width": 1,
+            "leading": [],
+            "trailing": [
+              {
+                "kind": "end_of_line",
+                "text": "\n",
+                "offset": 229,
+                "width": 1
+              }
+            ],
+            "line_number": 17
+          }
+        }
+      },
+      {
+        "kind": "expression_statement",
+        "expression_statement_expression": {
+          "kind": "object_creation_expression",
+          "object_creation_new_keyword": {
+            "kind": "token",
+            "token": {
+              "kind": "new",
+              "text": "new",
+              "offset": 230,
+              "leading_width": 0,
+              "width": 3,
+              "trailing_width": 1,
+              "leading": [],
+              "trailing": [
+                {
+                  "kind": "whitespace",
+                  "text": " ",
+                  "offset": 233,
                   "width": 1
                 }
               ],
@@ -1196,10 +1216,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "attribute",
-                "offset": 235,
+                "text": "category",
+                "offset": 234,
                 "leading_width": 0,
-                "width": 9,
+                "width": 8,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1211,7 +1231,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 244,
+                "offset": 242,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1225,7 +1245,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 245,
+                "offset": 243,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1241,7 +1261,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 246,
+            "offset": 244,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1250,7 +1270,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 247,
+                "offset": 245,
                 "width": 1
               }
             ],
@@ -1267,7 +1287,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 248,
+              "offset": 246,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1276,7 +1296,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 251,
+                  "offset": 249,
                   "width": 1
                 }
               ],
@@ -1289,10 +1309,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "binary",
-                "offset": 252,
+                "text": "children",
+                "offset": 250,
                 "leading_width": 0,
-                "width": 6,
+                "width": 8,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1382,10 +1402,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "category",
+                "text": "enum",
                 "offset": 266,
                 "leading_width": 0,
-                "width": 8,
+                "width": 4,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1397,7 +1417,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 274,
+                "offset": 270,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1411,7 +1431,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 275,
+                "offset": 271,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1427,7 +1447,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 276,
+            "offset": 272,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1436,7 +1456,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 277,
+                "offset": 273,
                 "width": 1
               }
             ],
@@ -1453,7 +1473,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 278,
+              "offset": 274,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1462,7 +1482,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 281,
+                  "offset": 277,
                   "width": 1
                 }
               ],
@@ -1475,10 +1495,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "children",
-                "offset": 282,
+                "text": "fallthrough",
+                "offset": 278,
                 "leading_width": 0,
-                "width": 8,
+                "width": 11,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1490,7 +1510,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 290,
+                "offset": 289,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1504,7 +1524,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 291,
+                "offset": 290,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1520,7 +1540,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 292,
+            "offset": 291,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1529,7 +1549,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 293,
+                "offset": 292,
                 "width": 1
               }
             ],
@@ -1546,7 +1566,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 294,
+              "offset": 293,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1555,7 +1575,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 297,
+                  "offset": 296,
                   "width": 1
                 }
               ],
@@ -1568,10 +1588,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "enum",
-                "offset": 298,
+                "text": "is",
+                "offset": 297,
                 "leading_width": 0,
-                "width": 4,
+                "width": 2,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1583,7 +1603,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 302,
+                "offset": 299,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1597,7 +1617,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 303,
+                "offset": 300,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1613,7 +1633,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 304,
+            "offset": 301,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1622,7 +1642,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 305,
+                "offset": 302,
                 "width": 1
               }
             ],
@@ -1639,7 +1659,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 306,
+              "offset": 303,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1648,7 +1668,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 309,
+                  "offset": 306,
                   "width": 1
                 }
               ],
@@ -1661,10 +1681,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "fallthrough",
-                "offset": 310,
+                "text": "let",
+                "offset": 307,
                 "leading_width": 0,
-                "width": 11,
+                "width": 3,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1676,7 +1696,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 321,
+                "offset": 310,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1690,7 +1710,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 322,
+                "offset": 311,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1706,7 +1726,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 323,
+            "offset": 312,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1715,7 +1735,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 324,
+                "offset": 313,
                 "width": 1
               }
             ],
@@ -1732,7 +1752,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 325,
+              "offset": 314,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1741,7 +1761,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 328,
+                  "offset": 317,
                   "width": 1
                 }
               ],
@@ -1754,10 +1774,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "is",
-                "offset": 329,
+                "text": "newtype",
+                "offset": 318,
                 "leading_width": 0,
-                "width": 2,
+                "width": 7,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1769,7 +1789,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 331,
+                "offset": 325,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1783,7 +1803,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 332,
+                "offset": 326,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1799,7 +1819,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 333,
+            "offset": 327,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1808,7 +1828,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 334,
+                "offset": 328,
                 "width": 1
               }
             ],
@@ -1825,7 +1845,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 335,
+              "offset": 329,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1834,7 +1854,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 338,
+                  "offset": 332,
                   "width": 1
                 }
               ],
@@ -1847,10 +1867,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "let",
-                "offset": 339,
+                "text": "super",
+                "offset": 333,
                 "leading_width": 0,
-                "width": 3,
+                "width": 5,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1862,7 +1882,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 342,
+                "offset": 338,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1876,7 +1896,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 343,
+                "offset": 339,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1892,7 +1912,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 344,
+            "offset": 340,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1901,7 +1921,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 345,
+                "offset": 341,
                 "width": 1
               }
             ],
@@ -1918,7 +1938,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 346,
+              "offset": 342,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -1927,7 +1947,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 349,
+                  "offset": 345,
                   "width": 1
                 }
               ],
@@ -1940,10 +1960,10 @@
               "kind": "token",
               "token": {
                 "kind": "name",
-                "text": "newtype",
-                "offset": 350,
+                "text": "type",
+                "offset": 346,
                 "leading_width": 0,
-                "width": 7,
+                "width": 4,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
@@ -1955,7 +1975,7 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 357,
+                "offset": 350,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1969,7 +1989,7 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 358,
+                "offset": 351,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
@@ -1985,7 +2005,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 359,
+            "offset": 352,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -1994,7 +2014,7 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 360,
+                "offset": 353,
                 "width": 1
               }
             ],
@@ -2011,7 +2031,7 @@
             "token": {
               "kind": "new",
               "text": "new",
-              "offset": 361,
+              "offset": 354,
               "leading_width": 0,
               "width": 3,
               "trailing_width": 1,
@@ -2020,7 +2040,7 @@
                 {
                   "kind": "whitespace",
                   "text": " ",
-                  "offset": 364,
+                  "offset": 357,
                   "width": 1
                 }
               ],
@@ -2030,395 +2050,17 @@
           "object_creation_object": {
             "kind": "constructor_call",
             "constructor_call_type": {
-              "kind": "simple_type_specifier",
-              "simple_type_specifier": {
-                "kind": "token",
-                "token": {
-                  "kind": "name",
-                  "text": "Object",
-                  "offset": 365,
-                  "leading_width": 0,
-                  "width": 6,
-                  "trailing_width": 0,
-                  "leading": [],
-                  "trailing": [],
-                  "line_number": 27
-                }
-              }
-            },
-            "constructor_call_left_paren": {
-              "kind": "token",
-              "token": {
-                "kind": "(",
-                "text": "(",
-                "offset": 371,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 27
-              }
-            },
-            "constructor_call_right_paren": {
-              "kind": "token",
-              "token": {
-                "kind": ")",
-                "text": ")",
-                "offset": 372,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 27
-              }
-            }
-          }
-        },
-        "expression_statement_semicolon": {
-          "kind": "token",
-          "token": {
-            "kind": ";",
-            "text": ";",
-            "offset": 373,
-            "leading_width": 0,
-            "width": 1,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "end_of_line",
-                "text": "\n",
-                "offset": 374,
-                "width": 1
-              }
-            ],
-            "line_number": 27
-          }
-        }
-      },
-      {
-        "kind": "expression_statement",
-        "expression_statement_expression": {
-          "kind": "object_creation_expression",
-          "object_creation_new_keyword": {
-            "kind": "token",
-            "token": {
-              "kind": "new",
-              "text": "new",
-              "offset": 375,
-              "leading_width": 0,
-              "width": 3,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "whitespace",
-                  "text": " ",
-                  "offset": 378,
-                  "width": 1
-                }
-              ],
-              "line_number": 28
-            }
-          },
-          "object_creation_object": {
-            "kind": "constructor_call",
-            "constructor_call_type": {
-              "kind": "simple_type_specifier",
-              "simple_type_specifier": {
-                "kind": "token",
-                "token": {
-                  "kind": "name",
-                  "text": "object",
-                  "offset": 379,
-                  "leading_width": 0,
-                  "width": 6,
-                  "trailing_width": 0,
-                  "leading": [],
-                  "trailing": [],
-                  "line_number": 28
-                }
-              }
-            },
-            "constructor_call_left_paren": {
-              "kind": "token",
-              "token": {
-                "kind": "(",
-                "text": "(",
-                "offset": 385,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 28
-              }
-            },
-            "constructor_call_right_paren": {
-              "kind": "token",
-              "token": {
-                "kind": ")",
-                "text": ")",
-                "offset": 386,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 28
-              }
-            }
-          }
-        },
-        "expression_statement_semicolon": {
-          "kind": "token",
-          "token": {
-            "kind": ";",
-            "text": ";",
-            "offset": 387,
-            "leading_width": 0,
-            "width": 1,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "end_of_line",
-                "text": "\n",
-                "offset": 388,
-                "width": 1
-              }
-            ],
-            "line_number": 28
-          }
-        }
-      },
-      {
-        "kind": "expression_statement",
-        "expression_statement_expression": {
-          "kind": "object_creation_expression",
-          "object_creation_new_keyword": {
-            "kind": "token",
-            "token": {
-              "kind": "new",
-              "text": "new",
-              "offset": 389,
-              "leading_width": 0,
-              "width": 3,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "whitespace",
-                  "text": " ",
-                  "offset": 392,
-                  "width": 1
-                }
-              ],
-              "line_number": 29
-            }
-          },
-          "object_creation_object": {
-            "kind": "constructor_call",
-            "constructor_call_type": {
-              "kind": "token",
-              "token": {
-                "kind": "name",
-                "text": "super",
-                "offset": 393,
-                "leading_width": 0,
-                "width": 5,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 29
-              }
-            },
-            "constructor_call_left_paren": {
-              "kind": "token",
-              "token": {
-                "kind": "(",
-                "text": "(",
-                "offset": 398,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 29
-              }
-            },
-            "constructor_call_right_paren": {
-              "kind": "token",
-              "token": {
-                "kind": ")",
-                "text": ")",
-                "offset": 399,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 29
-              }
-            }
-          }
-        },
-        "expression_statement_semicolon": {
-          "kind": "token",
-          "token": {
-            "kind": ";",
-            "text": ";",
-            "offset": 400,
-            "leading_width": 0,
-            "width": 1,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "end_of_line",
-                "text": "\n",
-                "offset": 401,
-                "width": 1
-              }
-            ],
-            "line_number": 29
-          }
-        }
-      },
-      {
-        "kind": "expression_statement",
-        "expression_statement_expression": {
-          "kind": "object_creation_expression",
-          "object_creation_new_keyword": {
-            "kind": "token",
-            "token": {
-              "kind": "new",
-              "text": "new",
-              "offset": 402,
-              "leading_width": 0,
-              "width": 3,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "whitespace",
-                  "text": " ",
-                  "offset": 405,
-                  "width": 1
-                }
-              ],
-              "line_number": 30
-            }
-          },
-          "object_creation_object": {
-            "kind": "constructor_call",
-            "constructor_call_type": {
-              "kind": "token",
-              "token": {
-                "kind": "name",
-                "text": "type",
-                "offset": 406,
-                "leading_width": 0,
-                "width": 4,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 30
-              }
-            },
-            "constructor_call_left_paren": {
-              "kind": "token",
-              "token": {
-                "kind": "(",
-                "text": "(",
-                "offset": 410,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 30
-              }
-            },
-            "constructor_call_right_paren": {
-              "kind": "token",
-              "token": {
-                "kind": ")",
-                "text": ")",
-                "offset": 411,
-                "leading_width": 0,
-                "width": 1,
-                "trailing_width": 0,
-                "leading": [],
-                "trailing": [],
-                "line_number": 30
-              }
-            }
-          }
-        },
-        "expression_statement_semicolon": {
-          "kind": "token",
-          "token": {
-            "kind": ";",
-            "text": ";",
-            "offset": 412,
-            "leading_width": 0,
-            "width": 1,
-            "trailing_width": 1,
-            "leading": [],
-            "trailing": [
-              {
-                "kind": "end_of_line",
-                "text": "\n",
-                "offset": 413,
-                "width": 1
-              }
-            ],
-            "line_number": 30
-          }
-        }
-      },
-      {
-        "kind": "expression_statement",
-        "expression_statement_expression": {
-          "kind": "object_creation_expression",
-          "object_creation_new_keyword": {
-            "kind": "token",
-            "token": {
-              "kind": "new",
-              "text": "new",
-              "offset": 414,
-              "leading_width": 0,
-              "width": 3,
-              "trailing_width": 1,
-              "leading": [],
-              "trailing": [
-                {
-                  "kind": "whitespace",
-                  "text": " ",
-                  "offset": 417,
-                  "width": 1
-                }
-              ],
-              "line_number": 31
-            }
-          },
-          "object_creation_object": {
-            "kind": "constructor_call",
-            "constructor_call_type": {
               "kind": "token",
               "token": {
                 "kind": "name",
                 "text": "where",
-                "offset": 418,
+                "offset": 358,
                 "leading_width": 0,
                 "width": 5,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
-                "line_number": 31
+                "line_number": 27
               }
             },
             "constructor_call_left_paren": {
@@ -2426,13 +2068,13 @@
               "token": {
                 "kind": "(",
                 "text": "(",
-                "offset": 423,
+                "offset": 363,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
-                "line_number": 31
+                "line_number": 27
               }
             },
             "constructor_call_right_paren": {
@@ -2440,13 +2082,13 @@
               "token": {
                 "kind": ")",
                 "text": ")",
-                "offset": 424,
+                "offset": 364,
                 "leading_width": 0,
                 "width": 1,
                 "trailing_width": 0,
                 "leading": [],
                 "trailing": [],
-                "line_number": 31
+                "line_number": 27
               }
             }
           }
@@ -2456,7 +2098,7 @@
           "token": {
             "kind": ";",
             "text": ";",
-            "offset": 425,
+            "offset": 365,
             "leading_width": 0,
             "width": 1,
             "trailing_width": 1,
@@ -2465,11 +2107,11 @@
               {
                 "kind": "end_of_line",
                 "text": "\n",
-                "offset": 426,
+                "offset": 366,
                 "width": 1
               }
             ],
-            "line_number": 31
+            "line_number": 27
           }
         }
       },
@@ -2480,13 +2122,13 @@
           "token": {
             "kind": "end_of_file",
             "text": "",
-            "offset": 427,
+            "offset": 367,
             "leading_width": 0,
             "width": 0,
             "trailing_width": 0,
             "leading": [],
             "trailing": [],
-            "line_number": 32
+            "line_number": 28
           }
         }
       }

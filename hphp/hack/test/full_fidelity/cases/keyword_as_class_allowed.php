@@ -9,8 +9,6 @@ class fallthrough {}
 class is {}
 class let {}
 class newtype {}
-class Object {}
-class object {}
 class super {}
 class type {}
 class where {}
@@ -24,8 +22,6 @@ new fallthrough();
 new is();
 new let();
 new newtype();
-new Object();
-new object();
 new super();
 new type();
 new where();

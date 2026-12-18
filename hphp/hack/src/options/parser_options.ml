@@ -17,7 +17,6 @@ type t = {
   hhvm_compat_mode: bool;
   hhi_mode: bool;
   codegen: bool;
-  reserve_object_type_name: bool;
   disable_xhp_children_declarations: bool;
   interpret_soft_types_as_like_types: bool;
   is_systemlib: bool;
@@ -53,7 +52,6 @@ let default =
     hhvm_compat_mode = false;
     hhi_mode = false;
     codegen = false;
-    reserve_object_type_name = false;
     disable_xhp_children_declarations = false;
     interpret_soft_types_as_like_types = false;
     is_systemlib = false;
@@ -87,7 +85,6 @@ type ffi_t = {
   abstract_static_props: bool;
   enable_xhp_class_modifier: bool;
   disable_xhp_element_mangling: bool;
-  reserve_object_type_name: bool;
   disable_xhp_children_declarations: bool;
   allow_unstable_features: bool;
   interpret_soft_types_as_like_types: bool;
@@ -108,7 +105,6 @@ let to_rust_ffi_t (po : t) : ffi_t =
     abstract_static_props = po.abstract_static_props;
     enable_xhp_class_modifier = po.enable_xhp_class_modifier;
     disable_xhp_element_mangling = po.disable_xhp_element_mangling;
-    reserve_object_type_name = po.reserve_object_type_name;
     disable_xhp_children_declarations = po.disable_xhp_children_declarations;
     allow_unstable_features = po.allow_unstable_features;
     interpret_soft_types_as_like_types = po.interpret_soft_types_as_like_types;

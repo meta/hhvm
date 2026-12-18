@@ -36,7 +36,7 @@ function test(bool $b, $untyped, mixed $mixed, nonnull $nonnull, A $a): void {
   expect_A($x); // error
 
   if ($b) {
-    $x = new Object();
+    $x = new Widget();
   } else {
     $x = new A();
   }
@@ -98,8 +98,8 @@ function expect_shape_ab(shape('a' => nonnull, 'b' => bool, ...) $x): void {}
 function expect_shape_a(shape('a' => nonnull, ...) $x): void {}
 function expect_bool(bool $x): void {}
 function expect_nonnull(nonnull $x): void {}
-function expect_object(Object $x): void {}
+function expect_object(Widget $x): void {}
 function expect_A(A $a): void {}
 function expect_mixed(mixed $a): void {}
 
-class Object {}
+class Widget {}

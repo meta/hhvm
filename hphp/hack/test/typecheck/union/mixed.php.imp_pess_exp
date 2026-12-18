@@ -5,7 +5,7 @@ File "mixed.php", line 25, characters 3-13:
 File "mixed.php", line 34, characters 3-13:
   mixed
 File "mixed.php", line 43, characters 3-13:
-  (A | Object)
+  (A | Widget)
 File "mixed.php", line 54, characters 3-13:
   (function(string $s1, string $s2): ~(int | string))
 File "mixed.php", line 63, characters 3-13:
@@ -54,7 +54,7 @@ mixed.php:27:12
  29 |   if ($b) {
     :
 100 | function expect_nonnull(nonnull $x): void {}
-101 | function expect_object(Object $x): void {}
+101 | function expect_object(Widget $x): void {}
 102 | function expect_A(A $a): void {}
     |                   ^ [2]
 103 | function expect_mixed(mixed $a): void {}
@@ -80,18 +80,18 @@ mixed.php:36:12
  38 |   if ($b) {
     :
 100 | function expect_nonnull(nonnull $x): void {}
-101 | function expect_object(Object $x): void {}
+101 | function expect_object(Widget $x): void {}
 102 | function expect_A(A $a): void {}
     |                   ^ [2]
 103 | function expect_mixed(mixed $a): void {}
 104 | 
 
 error: Typing[4110] Invalid argument [1]
--> Expected `Object` [2]
+-> Expected `Widget` [2]
 -> But got `A` [3]
 
 mixed.php:44:17
- 39 |     $x = new Object();
+ 39 |     $x = new Widget();
  40 |   } else {
  41 |     $x = new A();
     |              ^ [3]
@@ -104,19 +104,19 @@ mixed.php:44:17
     :
  99 | function expect_bool(bool $x): void {}
 100 | function expect_nonnull(nonnull $x): void {}
-101 | function expect_object(Object $x): void {}
+101 | function expect_object(Widget $x): void {}
     |                        ^^^^^^ [2]
 102 | function expect_A(A $a): void {}
 103 | function expect_mixed(mixed $a): void {}
 
 error: Typing[4110] Invalid argument [1]
 -> Expected `A` [2]
--> But got `Object` [3]
+-> But got `Widget` [3]
 
 mixed.php:45:12
  37 | 
  38 |   if ($b) {
- 39 |     $x = new Object();
+ 39 |     $x = new Widget();
     |              ^^^^^^ [3]
  40 |   } else {
  41 |     $x = new A();
@@ -129,7 +129,7 @@ mixed.php:45:12
  47 |   if ($b) {
     :
 100 | function expect_nonnull(nonnull $x): void {}
-101 | function expect_object(Object $x): void {}
+101 | function expect_object(Widget $x): void {}
 102 | function expect_A(A $a): void {}
     |                   ^ [2]
 103 | function expect_mixed(mixed $a): void {}

@@ -18,7 +18,6 @@ impl Default for ParserOptions {
             hhvm_compat_mode: false,
             hhi_mode: false,
             codegen: false,
-            reserve_object_type_name: false,
             disable_xhp_children_declarations: false,
             interpret_soft_types_as_like_types: false,
             is_systemlib: false,

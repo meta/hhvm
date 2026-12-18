@@ -275,8 +275,6 @@ impl HhConfig {
                 "disable_xhp_element_mangling",
                 default.disable_xhp_element_mangling,
             )?,
-            reserve_object_type_name: hhconfig
-                .get_bool_or("reserve_object_type_name", default.reserve_object_type_name)?,
             disable_xhp_children_declarations: hhconfig.get_bool_or(
                 "disable_xhp_children_declarations",
                 default.disable_xhp_children_declarations,

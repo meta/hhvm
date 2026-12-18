@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<e96324c2697b5ba97e6da771c5e3d524>>
+// @generated SignedSource<<74ecdd9222b2985a87cd0bf47c6ba0ff>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -54,7 +54,6 @@ pub struct ParserOptions {
     pub hhi_mode: bool,
     /// Are we emitting bytecode?
     pub codegen: bool,
-    pub reserve_object_type_name: bool,
     /// Disable `children (foo|bar+|pcdata)` declarations as they can be implemented without special syntax
     pub disable_xhp_children_declarations: bool,
     /// <<__Soft>> T -> ~T
@@ -133,7 +132,6 @@ pub struct FfiT {
     pub abstract_static_props: bool,
     pub enable_xhp_class_modifier: bool,
     pub disable_xhp_element_mangling: bool,
-    pub reserve_object_type_name: bool,
     pub disable_xhp_children_declarations: bool,
     pub allow_unstable_features: bool,
     pub interpret_soft_types_as_like_types: bool,

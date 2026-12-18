@@ -220,7 +220,7 @@ function dynamic_class_meth_force(class<mixed> $cls, string $meth)[]: mixed;
 function class_to_classname(readonly class_or_classname<mixed> $cn)[]: string;
 
 <<__Native("NoRecording")>>
-function get_class_from_object(readonly object $o)[]: class<mixed>;
+function get_class_from_object(readonly \HH\object $o)[]: class<mixed>;
 
 <<__Native>>
 function get_parent_class_from_class(readonly class<mixed> $c)[]: ?class<mixed>;

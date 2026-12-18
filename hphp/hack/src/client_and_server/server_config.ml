@@ -363,9 +363,6 @@ let load_config (config : Config_file_common.t) (options : Global_options.t) :
         disable_xhp_element_mangling =
           bool_opt Config_keys.Hhconfig.disable_xhp_element_mangling config
           >?? po_opt.disable_xhp_element_mangling;
-        reserve_object_type_name =
-          bool_opt Config_keys.Hhconfig.reserve_object_type_name config
-          >?? po_opt.reserve_object_type_name;
         disable_xhp_children_declarations =
           bool_opt Config_keys.Hhconfig.disable_xhp_children_declarations config
           >?? po_opt.disable_xhp_children_declarations;
