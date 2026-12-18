@@ -236,6 +236,13 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   Query strings are ignored. No prefix matching or URL decoding.
 
 - bool Server.EnableSSL = false, UNKNOWN
+- bool Server.EnablePlainText = true, UNKNOWN
+
+  Whether the page server listens for plaintext HTTP on Server.Port.
+  Disabling it requires an SSL listener, and only affects the Proxygen
+  page server: the admin server and satellite servers keep listening
+  as configured.
+
 - bool Server.SSLStrict = false, UNKNOWN
 
   Fail HTTPS initialization when a configured certificate, key, or CA cannot

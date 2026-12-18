@@ -226,8 +226,8 @@ struct ProxygenServer : Server, folly::AsyncTimeout {
   void timeoutExpired() noexcept override;
 
   bool drained() const {
-    return (m_https ? m_drainCount >= m_workers.size() * 2
-                    : m_drainCount >= m_workers.size());
+    auto const listeners = (m_enablePlainText ? 1 : 0) + (m_https ? 1 : 0);
+    return m_drainCount >= m_workers.size() * listeners;
   }
 
   void startAccepting();
@@ -266,6 +266,7 @@ struct ProxygenServer : Server, folly::AsyncTimeout {
   int m_accept_sock{-1};
   int m_accept_sock_ssl{-1};
   bool m_https{false};
+  bool m_enablePlainText{true};
   uint32_t m_drainCount{0};
   std::atomic<uint32_t> m_enqueuedCount{0};
   ShutdownState m_shutdownState{ShutdownState::SHUTDOWN_NONE};

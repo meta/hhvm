@@ -216,6 +216,7 @@ ProxygenServer::ProxygenServer(
   ) : Server(options.m_address, options.m_port),
       m_accept_sock(options.m_serverFD),
       m_accept_sock_ssl(options.m_sslFD),
+      m_enablePlainText(options.m_enablePlainText),
       m_dispatcher(options.m_maxThreads,
                    options.m_maxQueue,
                    Cfg::Server::ThreadDropCacheTimeoutSeconds,
@@ -307,52 +308,61 @@ void ProxygenServer::start() {
 }
 
 void ProxygenServer::start(bool beginAccepting) {
-  m_httpServerSocket.reset(new AsyncServerSocket(m_workers[0]->getEventBase()));
-  bool needListen = true;
+  if (!m_enablePlainText && !m_httpsConfig->isSSL()) {
+    throw std::runtime_error(
+      "Server.EnablePlainText is false, but no SSL listener is configured");
+  }
   auto failedToListen = [](const std::exception& ex,
                            const folly::SocketAddress& addr) {
     Logger::Error("failed to listen: %s", ex.what());
     throw FailedToListenException(addr.getAddressStr(), addr.getPort());
   };
 
-  /*
-   * Order of setting up m_httpServerSocket (for the main server only, not
-   * including admin server, etc.).
-   * (1) Try to use Cfg::Server::PortFd (the inherited socket should
-   * have already been bound to a proper port, but isn't listening yet).
-   * (2) If (1) fails, and try to take over the socket of an old server.
-   * (3) If both (1) and (2) fail, try to bind to Cfg::Server::Port.
-   */
-  bool socketSetupSucceeded = false;
-  if (m_accept_sock >= 0) {
-    try {
-      m_httpServerSocket->useExistingSocket(
-        folly::NetworkSocket::fromFd(m_accept_sock));
-      socketSetupSucceeded = true;
-      Logger::Info("inheritfd: successfully inherited fd %d for server",
-                   m_accept_sock);
-    } catch (const std::exception&) {
-      Logger::Warning("inheritfd: failed to inherit fd %d for server",
-                      m_accept_sock);
-    }
-  }
-  if (!socketSetupSucceeded) {
-    // make it possible to quickly reuse the port when needed.
-    auto const allowReuse = Cfg::Server::StopOld;
-    m_httpServerSocket->setReusePortEnabled(allowReuse);
-    try {
-      m_httpServerSocket->bind(m_httpConfig->bindAddress);
-    } catch (const std::exception& ex) {
-      failedToListen(ex, m_httpConfig->bindAddress);
-    }
-  }
+  if (m_enablePlainText) {
+    m_httpServerSocket.reset(new AsyncServerSocket(m_workers[0]->getEventBase()));
 
-  for (int i = 0; i < m_workers.size(); i++) {
-    auto acceptor = createAcceptor(m_httpConfig, m_workers[i].get());
-    acceptor->init(m_httpServerSocket.get(), m_workers[i]->getEventBase());
-    m_httpAcceptors[i] = std::move(acceptor);
-  }
+    /*
+     * Order of setting up m_httpServerSocket (for the main server only, not
+     * including admin server, etc.).
+     * (1) Try to use Cfg::Server::PortFd (the inherited socket should
+     * have already been bound to a proper port, but isn't listening yet).
+     * (2) If (1) fails, and try to take over the socket of an old server.
+     * (3) If both (1) and (2) fail, try to bind to Cfg::Server::Port.
+     */
+    bool socketSetupSucceeded = false;
+    if (m_accept_sock >= 0) {
+      try {
+        m_httpServerSocket->useExistingSocket(
+          folly::NetworkSocket::fromFd(m_accept_sock));
+        socketSetupSucceeded = true;
+        Logger::Info("inheritfd: successfully inherited fd %d for server",
+                     m_accept_sock);
+      } catch (const std::exception&) {
+        Logger::Warning("inheritfd: failed to inherit fd %d for server",
+                        m_accept_sock);
+      }
+    }
+    if (!socketSetupSucceeded) {
+      // make it possible to quickly reuse the port when needed.
+      auto const allowReuse = Cfg::Server::StopOld;
+      m_httpServerSocket->setReusePortEnabled(allowReuse);
+      try {
+        m_httpServerSocket->bind(m_httpConfig->bindAddress);
+      } catch (const std::exception& ex) {
+        failedToListen(ex, m_httpConfig->bindAddress);
+      }
+    }
 
+    for (int i = 0; i < m_workers.size(); i++) {
+      auto acceptor = createAcceptor(m_httpConfig, m_workers[i].get());
+      acceptor->init(m_httpServerSocket.get(), m_workers[i]->getEventBase());
+      m_httpAcceptors[i] = std::move(acceptor);
+    }
+  } else if (m_accept_sock >= 0) {
+    // An inherited socket stays bound even if nobody listens on it.
+    close(m_accept_sock);
+    m_accept_sock = -1;
+  }
   if (m_httpsConfig->isSSL()) {
     if (!Cfg::Server::SSLCertificateDir.empty()) {
       m_filePoller = std::make_unique<wangle::FilePoller>(
@@ -420,7 +430,7 @@ void ProxygenServer::start(bool beginAccepting) {
     });
   }
 
-  if (needListen) {
+  if (m_httpServerSocket) {
     try {
       m_httpServerSocket->listen(m_httpConfig->acceptBacklog);
     } catch (const std::system_error& ex) {
@@ -448,7 +458,9 @@ void ProxygenServer::start(bool beginAccepting) {
 }
 
 void ProxygenServer::startAccepting() {
-  m_httpServerSocket->startAccepting();
+  if (m_httpServerSocket) {
+    m_httpServerSocket->startAccepting();
+  }
   if (m_httpsServerSocket) {
     m_httpsServerSocket->startAccepting();
   }

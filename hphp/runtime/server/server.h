@@ -344,6 +344,7 @@ struct ServerOptions {
   int m_serverFD{-1};
   int m_sslFD{-1};
   bool m_useFileSocket{false};
+  bool m_enablePlainText{true};
   int m_hugeThreads{0};
   unsigned m_hugeStackKb{0};
   unsigned m_extraKb{0};

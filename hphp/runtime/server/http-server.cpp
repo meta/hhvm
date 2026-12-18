@@ -171,6 +171,13 @@ HttpServer::HttpServer() {
   // baseline is what leaves them room to do it.
   const int maxQueueCount =
     static_cast<int>(serverThreadTuneMaxThreadCount(Cfg::Server::ThreadCount));
+  if (!Cfg::Server::EnablePlainText &&
+      (Cfg::Server::Type == "proxygen" ||
+       Cfg::Server::Type == "proxygen-fb") &&
+      !(Cfg::Server::EnableSSL && Cfg::Server::SSLPort)) {
+    startupFailure(
+      "Server.EnablePlainText is false, but no SSL listener is configured");
+  }
   auto serverFactory = ServerFactoryRegistry::getInstance()->getFactory
       (Cfg::Server::Type);
   const std::string address = Cfg::Server::FileSocket.empty()
@@ -179,6 +186,7 @@ HttpServer::HttpServer() {
     Cfg::Server::ThreadCount, startingThreadCount,
     maxQueueCount);
   options.m_useFileSocket = !Cfg::Server::FileSocket.empty();
+  options.m_enablePlainText = Cfg::Server::EnablePlainText;
   options.m_serverFD = Cfg::Server::PortFd;
   options.m_sslFD = Cfg::Server::SSLPortFd;
   options.m_hugeThreads = Cfg::Server::HugeThreadCount;
