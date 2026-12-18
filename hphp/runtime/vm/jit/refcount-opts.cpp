@@ -2222,8 +2222,15 @@ void analyze_mem_effects(Env& env,
       reduce_support(env, state, x.stores, may_decref, add_node);
       reduce_support(env, state, x.inout, may_decref, add_node);
       // For the moves set, we have no way to track where the pointers may be
-      // moved to, so we need to account for it, via unsupported_refs.
-      reduce_support(env, state, x.moves, false, add_node);
+      // moved to, so we need to account for it, via unsupported_refs. If a
+      // moved location supports a set whose credit is already all unsupported,
+      // that credit may mirror another set's supported reference (a phi copy
+      // or an assumed IncRef reference). Once the reference is in untracked
+      // memory, a later kill_unsupported_refs would reduce only this set, so
+      // unsupport everything, as create_store_support does.
+      if (!reduce_support(env, state, x.moves, false, add_node)) {
+        unsupport_all(env, state);
+      }
     },
 
     [&] (const ReturnEffects&)     {
@@ -2569,6 +2576,10 @@ void rc_analyze_inst(Env& env,
           } else if (effective_lower_bound(aset) > aset.unsupported_refs) {
             aset.unsupported_refs++;
             state.has_unsupported_refs = true;
+          } else {
+            // The moved reference may be another set's supported credit; see
+            // the moves handling in analyze_mem_effects().
+            unsupport_all(env, state);
           }
           return;
         }
