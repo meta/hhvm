@@ -172,9 +172,9 @@ JournalPosition decodePosition(const dynamic& value) {
 }
 
 dynamic encodePosition(const JournalPosition& position) {
-  if (!position.mountGeneration().has_value() ||
-      !position.sequenceNumber().has_value() ||
-      !position.snapshotHash().has_value()) {
+  if (!apache::thrift::is_non_optional_field_set_manually_or_by_serializer(position.mountGeneration()) ||
+      !apache::thrift::is_non_optional_field_set_manually_or_by_serializer(position.sequenceNumber()) ||
+      !apache::thrift::is_non_optional_field_set_manually_or_by_serializer(position.snapshotHash())) {
     throw apache::thrift::protocol::TProtocolException(
         "EdenFS returned an incomplete journal position");
   }
@@ -353,7 +353,7 @@ folly::coro::Task<folly::dynamic> edenChangesSince(std::string socketPath,
 }
 
 folly::dynamic encodeEdenChangesSinceV2Result(const ChangesSinceV2Result& result) {
-  if (!result.toPosition().has_value()) {
+  if (!apache::thrift::is_non_optional_field_set_manually_or_by_serializer(result.toPosition())) {
     throw apache::thrift::protocol::TProtocolException(
         "EdenFS changesSinceV2 returned no position");
   }
@@ -372,7 +372,7 @@ folly::dynamic encodeEdenWatcherError(const folly::exception_wrapper& error) {
   if (error.with_exception([&](const EdenError& eden) {
         result["category"] = "eden";
         result["message"] = *eden.message();
-        if (eden.errorType().has_value()) result["errorType"] = static_cast<int>(*eden.errorType());
+        if (apache::thrift::is_non_optional_field_set_manually_or_by_serializer(eden.errorType())) result["errorType"] = static_cast<int>(*eden.errorType());
         if (eden.errorCode()) result["errorCode"] = *eden.errorCode();
       })) {
     return result;
