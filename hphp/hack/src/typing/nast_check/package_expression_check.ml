@@ -159,80 +159,56 @@ let require_package_strict_inclusion env attr =
     )
   | _ -> ()
 
-(** Returns [true] if it reported an error. *)
-let package_expression_strict_inclusion env (pkg_pos, pkg_name) =
-  let required_pkg = lookup_package env pkg_name in
-  error_if_not_checkable
-    ~pos:pkg_pos
-    ~pkg_name
-    ~construct:Nast_check_error.Package_expression
-    required_pkg
-  ||
-  match (required_pkg, env.Nast_check_env.package) with
-  | (Some required_package, Some current_pkg_membership) ->
-    let ( current_pkg,
-          current_pkg_name,
-          current_pkg_pos,
-          current_package_assignment_kind ) =
-      get_current_package_info env current_pkg_membership
-    in
-    (match current_pkg with
+(** Why code that belongs to [current] may not check whether [checked] is
+    deployed: [checked] doesn't allow it, or doesn't strictly include [current],
+    so [current] already decides the check. *)
+type expression_error =
+  | Checks_not_allowed
+  | Not_strictly_including
+
+let expression_error ~current checked =
+  if not checked.Package.allow_deployed_packages_checking then
+    Some Checks_not_allowed
+  else
+    match current with
     | Some current_package
-      when not (strictly_includes ~required_package ~current_package) ->
-      Diagnostics.add_diagnostic
-        Nast_check_error.(
-          to_user_diagnostic
-          @@ Package_expression_strict_inclusion
-               {
-                 pkg_pos;
-                 pkg = pkg_name;
-                 def_pos =
-                   Pos_or_decl.of_raw_pos
-                     (Package.get_package_pos required_package);
-                 current = current_pkg_name;
-                 current_pos = current_pkg_pos;
-                 current_package_assignment_kind;
-               });
-      true
-    | _ -> false)
-  | _ -> false
+      when not (strictly_includes ~required_package:checked ~current_package) ->
+      Some Not_strictly_including
+    | _ -> None
 
-(* A deployment that contains [required] contains every package [required]
-   includes. A soft include guarantees nothing. *)
-let guarantees ~required checked =
-  match Package.relationship required checked with
-  | Package.Equal
-  | Package.Includes ->
-    true
-  | Package.Soft_includes
-  | Package.Unrelated ->
-    false
-
-(* A [__RequirePackage] function only runs where its package is deployed, so
-   checking any package that one guarantees is always true. *)
-let package_expression_vacuous_by_require_package env (pkg_pos, pkg_name) =
-  match env.Nast_check_env.required_package with
+let package_expression_strict_inclusion env (pkg_pos, pkg_name) =
+  match lookup_package env pkg_name with
   | None -> ()
-  | Some _
-    when Typechecker_options.package_allow_vacuous_checks
-           (Provider_context.get_tcopt env.Nast_check_env.ctx) ->
-    ()
-  | Some (required_pos, required_name) ->
-    (match (lookup_package env required_name, lookup_package env pkg_name) with
-    | (Some required, Some checked) when guarantees ~required checked ->
-      Diagnostics.add_diagnostic
-        Nast_check_error.(
-          to_user_diagnostic
-          @@ Package_expression_vacuous_by_require_package
-               {
-                 pkg_pos;
-                 pkg = pkg_name;
-                 required = required_name;
-                 required_pos;
-                 def_pos =
-                   Pos_or_decl.of_raw_pos (Package.get_package_pos required);
-               })
-    | _ -> ())
+  | Some checked ->
+    let membership =
+      Option.map (get_current_package_info env) env.Nast_check_env.package
+    in
+    let current = Option.bind membership (fun (current, _, _, _) -> current) in
+    (match expression_error ~current checked with
+    | None -> ()
+    | Some Checks_not_allowed ->
+      unsupported_construct
+        ~pos:pkg_pos
+        ~pkg_name
+        ~construct:Nast_check_error.Package_expression
+        checked
+    | Some Not_strictly_including ->
+      Option.iter
+        (fun (_, current, current_pos, current_package_assignment_kind) ->
+          Diagnostics.add_diagnostic
+            Nast_check_error.(
+              to_user_diagnostic
+              @@ Package_expression_strict_inclusion
+                   {
+                     pkg_pos;
+                     pkg = pkg_name;
+                     def_pos =
+                       Pos_or_decl.of_raw_pos (Package.get_package_pos checked);
+                     current;
+                     current_pos;
+                     current_package_assignment_kind;
+                   }))
+        membership)
 
 (* The __PackageOverride file attribute relocates every symbol in the file into
    [target]. An override is only meaningful when the file's path-derived package
@@ -338,9 +314,7 @@ let handler =
 
     method! at_expr env (_, _, e) =
       match e with
-      | Package id ->
-        if not (package_expression_strict_inclusion env id) then
-          package_expression_vacuous_by_require_package env id
+      | Package id -> package_expression_strict_inclusion env id
       | _ -> ()
 
     (* Driven once per definition by [Nast_visitor]'s [on_file_attribute] (see

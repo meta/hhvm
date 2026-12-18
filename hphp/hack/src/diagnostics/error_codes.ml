@@ -842,6 +842,7 @@ module Typing = struct
     | PrivateMemberVariance [@value 4537]
     | MemoizeErasedGenericReturn [@value 4538]
     | AttributeClassNamedParameter [@value 4539]
+    | PackageExpressionAlreadyGuaranteed [@value 4540]
   (* Add new Typing codes here! Comment out when deprecating. *)
   [@@deriving enum, show { with_path = false }]
 

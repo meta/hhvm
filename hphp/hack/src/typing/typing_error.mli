@@ -426,6 +426,12 @@ module Primary : sig
           target_id: string;
           target_symbol_spec: target_symbol_spec;
         }
+      | Package_expression_already_guaranteed of {
+          pos: Pos.t;
+          pkg: string;
+          guarantee_pos: Pos.t;
+          from_includes: bool;
+        }
     [@@deriving show]
   end
 

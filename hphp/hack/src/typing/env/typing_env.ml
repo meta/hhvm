@@ -694,6 +694,11 @@ module M = struct
         true
     end
 
+  let get_loaded_package env package =
+    match LEnvC.get_cont_option C.Next env.lenv.per_cont_env with
+    | None -> None
+    | Some next_cont -> S_map.find_opt package next_cont.LEnvC.loaded_packages
+
   let get_loaded_packages_list env =
     let open Typing_local_packages in
     let per_cont_env = env.lenv.per_cont_env in

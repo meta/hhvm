@@ -2573,6 +2573,38 @@ type type_split_info = {
       (** A proposition that is to be assumed in the false branch *)
 }
 
+(* [package X] is always true where [__RequirePackage], an earlier
+   [if (package ...)] or an earlier [invariant(package ...)] already guarantees
+   [X], directly or through a package that includes it. The nast check already
+   rejects the checks that the file's own package makes invalid, so skip those. *)
+let check_package_expression_vacuous env (pkg_pos, pkg_name) =
+  match Env.get_package_by_name env pkg_name with
+  | None -> ()
+  | Some _
+    when Typechecker_options.package_allow_vacuous_checks (Env.get_tcopt env) ->
+    ()
+  | Some checked
+    when Option.is_some
+           (Package_expression_check.expression_error
+              ~current:(Env.get_current_package env)
+              checked) ->
+    ()
+  | Some _ ->
+    (match Env.get_loaded_package env pkg_name with
+    | Some
+        {
+          Typing_local_packages.status =
+            Typing_local_packages.Exists_in_deployment;
+          pos = guarantee_pos;
+          from_includes;
+        } ->
+      Typing_error_utils.add_typing_error
+        ~env
+        (Typing_error.package
+           (Typing_error.Primary.Package.Package_expression_already_guaranteed
+              { pos = pkg_pos; pkg = pkg_name; guarantee_pos; from_includes }))
+    | _ -> ())
+
 module rec Expr : sig
   (** Controls which access checks are performed when typing expressions
       inside attribute contexts.
@@ -5263,6 +5295,7 @@ end = struct
       in
       make_result env p (Aast.EnumClassLabel (Some enum_name, name)) ty
     | Package ((p, _) as id) ->
+      check_package_expression_vacuous env id;
       make_result env p (Aast.Package id) (MakeType.bool (Reason.witness p))
     | Nameof (_, pcid, CI sid) when Env.is_typedef env (snd sid) ->
       typename_expr env pcid sid outer (fun env ty ->

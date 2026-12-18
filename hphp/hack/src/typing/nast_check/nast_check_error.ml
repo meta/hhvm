@@ -226,13 +226,6 @@ type t =
       current_pos: Pos.t;
       current_package_assignment_kind: string;
     }
-  | Package_expression_vacuous_by_require_package of {
-      pkg_pos: Pos.t;
-      pkg: string;
-      required: string;
-      required_pos: Pos.t;
-      def_pos: Pos_or_decl.t;
-    }
   | Observation_not_allowed_for_package of {
       pos: Pos.t;
       pkg: string;
@@ -971,30 +964,6 @@ let package_strict_inclusion
           current );
     ]
 
-let package_expression_vacuous_by_require_package
-    ~pkg_pos ~pkg ~required ~required_pos ~def_pos =
-  let why =
-    if String.equal pkg required then
-      Printf.sprintf
-        "The checked package `%s` is the required package, so this check is always true"
-        pkg
-    else
-      Printf.sprintf
-        "The required package `%s` includes the checked package `%s`, so this check is always true"
-        required
-        pkg
-  in
-  User_diagnostic.make_err
-    Error_code.(to_enum PackageExpressionStrictInclusion)
-    (pkg_pos, "Invalid package expression")
-    [
-      ( Pos_or_decl.of_raw_pos required_pos,
-        Printf.sprintf
-          "This function requires package `%s` by this `__RequirePackage` attribute"
-          required );
-      (def_pos, why);
-    ]
-
 let observation_not_allowed_for_package ~pos ~pkg ~def_pos ~construct =
   let construct =
     match construct with
@@ -1198,14 +1167,6 @@ let to_user_diagnostic t =
         ~current_pos
         ~current_package_assignment_kind
         ~ctx:Ctx_package_expression
-    | Package_expression_vacuous_by_require_package
-        { pkg_pos; pkg; required; required_pos; def_pos } ->
-      package_expression_vacuous_by_require_package
-        ~pkg_pos
-        ~pkg
-        ~required
-        ~required_pos
-        ~def_pos
     | Observation_not_allowed_for_package { pos; pkg; def_pos; construct } ->
       observation_not_allowed_for_package ~pos ~pkg ~def_pos ~construct
     | Override_not_allowed_for_package { pos; pkg; def_pos; attr } ->

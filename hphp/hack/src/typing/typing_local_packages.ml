@@ -149,9 +149,12 @@ let add ~package_info pos pkg status lp =
         }
         lp
     else
-      (* If all are exists or not found, map includes ∪ pkg to Exists *)
+      (* If all are exists or not found, map includes ∪ pkg to Exists. An
+         existing entry can only be Exists_in_deployment here; keep it so that
+         errors point at the first place that guaranteed the package. *)
       let lp =
         S_map.add
+          ~combine:(fun old_value _new_value -> old_value)
           pkg
           { pos; status = Exists_in_deployment; from_includes = false }
           lp

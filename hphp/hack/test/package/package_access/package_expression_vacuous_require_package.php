@@ -7,13 +7,40 @@
 function requires_pkg2(): void {
   // Error: pkg2 is the required package
   if (package pkg2) {}
+}
 
+<<__RequirePackage('pkg2')>>
+function requires_pkg2_negated(): void {
   // Error: negating it doesn't make it any less vacuous
   if (!package pkg2) {}
+}
 
+<<__RequirePackage('pkg2')>>
+function requires_pkg2_lambda(): void {
   // Error: a lambda runs under its enclosing function's __RequirePackage
   $f = () ==> package pkg2;
+}
 
+<<__RequirePackage('pkg2')>>
+function requires_pkg2_recheck(): void {
+  // Error, pointing at the attribute
+  if (package pkg2) {
+    // Error, still pointing at the attribute rather than the enclosing if
+    if (package pkg2) {}
+  }
+}
+
+<<__RequirePackage('pkg2')>>
+function requires_pkg2_after_redundant_if(): void {
+  // Error: pkg2 is the required package
+  if (package pkg2) {}
+  // Not reported: the typing environment forgets pkg2 after the if above,
+  // because its false branch is unsatisfiable
+  if (package pkg2) {}
+}
+
+<<__RequirePackage('pkg2')>>
+function requires_pkg2_ok(): void {
   // OK: pkg3 strictly includes pkg2, so it may or may not be deployed
   if (package pkg3) {}
 

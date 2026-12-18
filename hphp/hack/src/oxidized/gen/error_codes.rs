@@ -3,7 +3,7 @@
 // This source code is licensed under the MIT license found in the
 // LICENSE file in the "hack" directory of this source tree.
 //
-// @generated SignedSource<<958f6cd21f8cd3abcded32374b8684e0>>
+// @generated SignedSource<<5475bb050202d7eb71806b48518d8d3f>>
 //
 // To regenerate this file, run:
 //   buck run @fbcode//mode/dev-nosan-lg fbcode//hphp/hack/src:oxidized_regen
@@ -607,6 +607,7 @@ pub enum Typing {
     PrivateMemberVariance = 4537,
     MemoizeErasedGenericReturn = 4538,
     AttributeClassNamedParameter = 4539,
+    PackageExpressionAlreadyGuaranteed = 4540,
 }
 impl TrivialDrop for Typing {}
 arena_deserializer::impl_deserialize_in_arena!(Typing);

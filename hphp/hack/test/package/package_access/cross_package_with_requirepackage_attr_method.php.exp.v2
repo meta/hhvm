@@ -1,6 +1,20 @@
-error: NastCheck[3109] Invalid package expression [1]
--> This function requires package `pkg3` by this `__RequirePackage` attribute [2]
--> The required package `pkg3` includes the checked package `pkg2`, so this check is always true [3]
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+cross_package_with_requirepackage_attr_method.php--a.php:16:19
+11 | 
+12 |   public function mzot(): void {
+13 |     if (package pkg3) {
+   |                 ^^^^ [2]
+14 |       pkg3_call();
+15 |       pkg2_call(); // ok, because pkg3 includes pkg2
+16 |       if (package pkg2) {
+   |                   ^^^^ [1]
+17 |         pkg2_call(); // ok as above, the if package is redundant
+18 |       }
+
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
 
 cross_package_with_requirepackage_attr_method.php--a.php:28:15
 22 | }
@@ -15,12 +29,19 @@ cross_package_with_requirepackage_attr_method.php--a.php:28:15
 29 |     pkg2_call(); // ok as above, the if package is redundant
 30 |   }
 
-PACKAGES.toml:21:11
-19 | allow_deployed_packages_checking = true
-20 | 
-21 | [packages.pkg3]
-   |           ^^^^ [3]
-22 | include_paths=["//pkg3/"]
-23 | includes = ["pkg2", "pkg2_soft", "pkg1"]
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
 
-1 error found
+cross_package_with_requirepackage_attr_method.php--a.php:39:17
+34 | 
+35 | function zot(): void {
+36 |   if (package pkg3) {
+   |               ^^^^ [2]
+37 |     pkg3_call();
+38 |     pkg2_call(); // ok, because pkg3 includes pkg2
+39 |     if (package pkg2) {
+   |                 ^^^^ [1]
+40 |       pkg2_call(); // ok as above, the if package is redundant
+41 |     }
+
+3 errors found

@@ -644,6 +644,11 @@ val assert_packages_loaded_from_attr :
 (** True if package can be assumed to be loaded *)
 val is_package_loaded : env -> string -> bool
 
+(** What the current environment assumes about a package's deployment, if
+    anything *)
+val get_loaded_package :
+  env -> string -> Typing_local_packages.loaded_package_info option
+
 (** Get list of all packages assumed to be loaded in the current environment,
     along with the position where they were loaded (RequirePackage or if package) *)
 val get_loaded_packages_list : env -> Package.pos_id list

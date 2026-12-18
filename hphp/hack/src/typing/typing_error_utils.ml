@@ -1657,6 +1657,27 @@ end = struct
         ~reasons
         ()
 
+    let package_expression_already_guaranteed
+        (pos : Pos.t)
+        (pkg : string)
+        (guarantee_pos : Pos.t)
+        (from_includes : bool) =
+      let why =
+        if from_includes then
+          Printf.sprintf
+            "A package that includes the checked package `%s` is already guaranteed here, so this check is always true"
+            pkg
+        else
+          Printf.sprintf
+            "The checked package `%s` is already guaranteed here, so this check is always true"
+            pkg
+      in
+      create
+        ~code:Error_code.PackageExpressionAlreadyGuaranteed
+        ~claim:(lazy (pos, "Invalid package expression"))
+        ~reasons:(lazy [(Pos_or_decl.of_raw_pos guarantee_pos, why)])
+        ()
+
     let cross_pkg_access_with_requirepackage
         (pos : Pos.t)
         (decl_pos : Pos_or_decl.t)
@@ -1863,6 +1884,13 @@ end = struct
           target_filename
           target_id
           target_symbol_spec
+      | Package_expression_already_guaranteed
+          { pos; pkg; guarantee_pos; from_includes } ->
+        package_expression_already_guaranteed
+          pos
+          pkg
+          guarantee_pos
+          from_includes
   end
 
   module Eval_xhp = struct

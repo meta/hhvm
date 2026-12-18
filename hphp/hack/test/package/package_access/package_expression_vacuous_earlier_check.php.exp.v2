@@ -1,0 +1,181 @@
+error: NastCheck[3109] Invalid package expression [1]
+-> This code belongs to package `pkg1` by this entry in the package config [2]
+-> The checked package `pkg1` must strictly include (i.e. cannot equal) `pkg1` [2]
+
+package_expression_vacuous_earlier_check.php--a.php:102:17
+100 |   if (package pkg2) {
+101 |     // Reported once, for the file's own package
+102 |     if (package pkg1) {}
+    |                 ^^^^ [1]
+103 |   }
+104 | }
+
+PACKAGES.toml:3:11
+  1 | [packages]
+  2 | 
+  3 | [packages.pkg1]
+    |           ^^^^ [2]
+  4 | include_paths=["//"]
+  5 | allow_deployed_packages_checking = true
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:8:17
+ 4 | 
+ 5 | function nested_if(): void {
+ 6 |   if (package pkg2) {
+   |               ^^^^ [2]
+ 7 |     // Error: the enclosing if established pkg2
+ 8 |     if (package pkg2) {}
+   |                 ^^^^ [1]
+ 9 |   }
+10 | }
+
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:15:17
+11 | 
+12 | function nested_if_includes(): void {
+13 |   if (package pkg3) {
+   |               ^^^^ [2]
+14 |     // Error: the enclosing if established pkg3, which includes pkg2
+15 |     if (package pkg2) {}
+   |                 ^^^^ [1]
+16 | 
+17 |     // OK: pkg7 strictly includes pkg3
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:41:15
+35 | 
+36 | function early_return(): void {
+37 |   if (!package pkg2) {
+   |                ^^^^ [2]
+38 |     return;
+39 |   }
+40 |   // Error: the early return established pkg2
+41 |   if (package pkg2) {}
+   |               ^^^^ [1]
+42 | }
+43 | 
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:47:18
+43 | 
+44 | function negated(): void {
+45 |   if (package pkg2) {
+   |               ^^^^ [2]
+46 |     // Error: negating it doesn't make it any less vacuous
+47 |     if (!package pkg2) {}
+   |                  ^^^^ [1]
+48 |   }
+49 | }
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg3` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:54:15
+50 | 
+51 | function invariant_then_check(): void {
+52 |   invariant(package pkg3, 'needs pkg3');
+   |                     ^^^^ [2]
+53 |   // Error: the invariant established pkg3
+54 |   if (package pkg3) {}
+   |               ^^^^ [1]
+55 | 
+56 |   // Error: pkg3 includes pkg2
+
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:57:21
+50 | 
+51 | function invariant_then_check(): void {
+52 |   invariant(package pkg3, 'needs pkg3');
+   |                     ^^^^ [2]
+53 |   // Error: the invariant established pkg3
+54 |   if (package pkg3) {}
+55 | 
+56 |   // Error: pkg3 includes pkg2
+57 |   invariant(package pkg2, 'always true');
+   |                     ^^^^ [1]
+58 | }
+59 | 
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:62:31
+60 | function conjunction(): void {
+61 |   // Error: the left operand established pkg2
+62 |   if (package pkg2 && package pkg2) {}
+   |               ^^^^ [2]
+   |                               ^^^^ [1]
+63 | 
+64 |   // OK: the right operand only runs when pkg2 is missing
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:72:19
+67 | 
+68 | function loop(): void {
+69 |   if (package pkg2) {
+   |               ^^^^ [2]
+70 |     while (true) {
+71 |       // Error: nothing in the loop undoes the enclosing check
+72 |       if (package pkg2) {}
+   |                   ^^^^ [1]
+73 |     }
+74 |   }
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:80:25
+76 | 
+77 | function lambda(): void {
+78 |   if (package pkg2) {
+   |               ^^^^ [2]
+79 |     // Error: a lambda made here runs in the same deployment
+80 |     $f = () ==> package pkg2;
+   |                         ^^^^ [1]
+81 |   }
+82 | }
+
+error: Typing[4540] Invalid package expression [1]
+-> The checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:95:17
+89 | }
+90 | 
+91 | <<__RequirePackage('pkg2')>>
+   |   ^^^^^^^^^^^^^^^^ [2]
+92 | function require_package_then_check(): void {
+93 |   if (package pkg3) {
+94 |     // Reported once, for the __RequirePackage
+95 |     if (package pkg2) {}
+   |                 ^^^^ [1]
+96 |   }
+97 | }
+
+error: Typing[4540] Invalid package expression [1]
+-> A package that includes the checked package `pkg2` is already guaranteed here, so this check is always true [2]
+
+package_expression_vacuous_earlier_check.php--a.php:109:17
+105 | 
+106 | function redundant_if_then_check(): void {
+107 |   if (package pkg3) {
+    |               ^^^^ [2]
+108 |     // Error: the enclosing if established pkg3, which includes pkg2
+109 |     if (package pkg2) {}
+    |                 ^^^^ [1]
+110 |     // Not reported: the if above is always true, so its false branch is
+111 |     // unsatisfiable, and merging it drops pkg2 and pkg3 from the flow state
+
+12 errors found

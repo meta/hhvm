@@ -28,9 +28,6 @@ type env = {
   array_append_allowed: bool;
   module_: Ast_defs.id option;
   package: Aast_defs.package_membership option;
-  required_package: (Pos.t * string) option;
-      (** The enclosing function or method's [__RequirePackage] attribute
-          position and package. *)
 }
 
 let get_tcopt env = Provider_context.get_tcopt env.ctx
@@ -41,16 +38,6 @@ let get_custom_error_config env =
 
 let fun_env env f = { env with function_kind = Some f.f_fun_kind }
 
-let required_package_of_attrs attrs =
-  match
-    Naming_attributes.find
-      Naming_special_names.UserAttributes.uaRequirePackage
-      attrs
-  with
-  | Some { ua_name = (pos, _); ua_params = (_, _, String pkg) :: _ } ->
-    Some (pos, pkg)
-  | _ -> None
-
 let fun_def_env env fd =
   {
     (fun_env env fd.fd_fun) with
@@ -58,16 +45,10 @@ let fun_def_env env fd =
     file_mode = fd.fd_mode;
     module_ = fd.fd_module;
     package = fd.fd_package;
-    required_package = required_package_of_attrs fd.fd_fun.f_user_attributes;
   }
 
 let method_env env m =
-  {
-    env with
-    function_name = Some m.m_name;
-    function_kind = Some m.m_fun_kind;
-    required_package = required_package_of_attrs m.m_user_attributes;
-  }
+  { env with function_name = Some m.m_name; function_kind = Some m.m_fun_kind }
 
 let class_env env c =
   {
@@ -96,7 +77,6 @@ let get_empty_env ctx =
     array_append_allowed = false;
     module_ = None;
     package = None;
-    required_package = None;
   }
 
 let def_env ctx x =
