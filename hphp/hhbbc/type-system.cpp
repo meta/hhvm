@@ -4496,6 +4496,7 @@ Optional<Type> type_of_type_structure(const IIndex& index,
       case TypeStructure::Kind::T_mixed:
       case TypeStructure::Kind::T_dynamic:
       case TypeStructure::Kind::T_nonnull:
+      case TypeStructure::Kind::T_object:
       case TypeStructure::Kind::T_class:
       case TypeStructure::Kind::T_interface:
       case TypeStructure::Kind::T_unresolved:

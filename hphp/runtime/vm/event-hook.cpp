@@ -234,6 +234,7 @@ Array getReifiedClasses(const ActRec* ar) {
     case K::T_dynamic:
     case K::T_class_ptr:
     case K::T_class_or_classname:
+    case K::T_object:
       clist.append(init_null());
       break;
 

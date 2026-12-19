@@ -62,6 +62,7 @@ using Kind = HPHP::TypeStructure::Kind;
   X(noreturn, TypeStructure)                \
   X(mixed, TypeStructure)                   \
   X(nonnull, TypeStructure)                 \
+  X(object, TypeStructure)                  \
   X(null, TypeStructure)                    \
   X(nothing, TypeStructure)                 \
   X(dynamic, TypeStructure)

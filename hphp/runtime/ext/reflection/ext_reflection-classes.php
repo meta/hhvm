@@ -1219,6 +1219,7 @@ namespace HH {
     OF_RECURSIVE_UNION = 32;
     OF_CLASS_PTR = 33;
     OF_CLASS_OR_CLASSNAME = 34;
+    OF_OBJECT = 35;
     OF_UNRESOLVED = 101; // for type aliases only
     OF_XHP = 103;
   }

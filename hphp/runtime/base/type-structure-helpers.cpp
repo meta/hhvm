@@ -302,6 +302,7 @@ bool typeStructureIsType(
     case TypeStructure::Kind::T_mixed:
     case TypeStructure::Kind::T_dynamic:
     case TypeStructure::Kind::T_nonnull:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_dict:
     case TypeStructure::Kind::T_vec:
     case TypeStructure::Kind::T_keyset:
@@ -919,6 +920,7 @@ bool checkTypeStructureMatchesTVImpl(
 
     case TypeStructure::Kind::T_nothing:
     case TypeStructure::Kind::T_noreturn:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_unresolved:
     case TypeStructure::Kind::T_typeaccess:
       return false;
@@ -1117,6 +1119,8 @@ bool errorOnIsAsExpressionInvalidTypes(const Array& ts, bool dryrun,
     case TypeStructure::Kind::T_class_or_classname:
       // same as class<T>, will not support this in is/as
       return err("a class_or_classname type");
+    case TypeStructure::Kind::T_object:
+      return err("the object type");
     case TypeStructure::Kind::T_recursiveUnion:
       return err("a recursive case type");
   }
@@ -1201,6 +1205,7 @@ bool typeStructureCouldBeNonStatic(const ArrayData* ts) {
     case TypeStructure::Kind::T_typevar:
     case TypeStructure::Kind::T_enum:
     case TypeStructure::Kind::T_nonnull:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_xhp:
       return false;
   }

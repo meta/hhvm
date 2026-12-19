@@ -204,6 +204,7 @@ const std::string
   s_mixed("mixed"),
   s_dynamic("dynamic"),
   s_nonnull("nonnull"),
+  s_object("object"),
   s_darray(kAnnotTypeDarrayStr),
   s_varray(kAnnotTypeVarrayStr),
   s_varray_or_darray(kAnnotTypeVarrayOrDarrayStr),
@@ -524,6 +525,9 @@ std::string fullName(const Array& arr, TypeStructure::TSDisplayType type) {
       break;
     case TypeStructure::Kind::T_nonnull:
       addTypeAndMaybeNamespace(name, type, s_nonnull);
+      break;
+    case TypeStructure::Kind::T_object:
+      addTypeAndMaybeNamespace(name, type, s_object);
       break;
     case TypeStructure::Kind::T_tuple:
       tupleTypeName(arr, name, type);
@@ -1643,6 +1647,10 @@ Array resolveTSImpl(TSEnv& env, const TSCtx& ctx, const Array& arr) {
       newarr.set(s_union_types, Variant(resolveUnion(env, ctx, arr)));
       break;
 
+    case TypeStructure::Kind::T_object:
+      env.invalidType = true;
+      return arr.toDict();
+
     case TypeStructure::Kind::T_class_ptr:
     case TypeStructure::Kind::T_class_or_classname:
       // TODO(T199611023) Resolve generics here when we're ready to allow this
@@ -1922,6 +1930,7 @@ bool coerceToTypeStructure(Array& arr) {
     case TypeStructure::Kind::T_mixed:
     case TypeStructure::Kind::T_dynamic:
     case TypeStructure::Kind::T_nonnull:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_recursiveUnion:
     // TODO(T199611023) This must change when we enforce the inner class type
     case TypeStructure::Kind::T_class_ptr:

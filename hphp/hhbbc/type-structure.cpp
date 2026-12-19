@@ -65,6 +65,7 @@ bool kind_is_resolved(TS::Kind kind) {
     case TS::Kind::T_mixed:
     case TS::Kind::T_dynamic:
     case TS::Kind::T_nonnull:
+    case TS::Kind::T_object:
     case TS::Kind::T_resource:
     case TS::Kind::T_class:
     case TS::Kind::T_interface:
@@ -1155,6 +1156,7 @@ Resolution resolve_impl(ResolveCtx& ctx, TS::Kind kind, SArray ts) {
     case TS::Kind::T_mixed:
     case TS::Kind::T_dynamic:
     case TS::Kind::T_nonnull:
+    case TS::Kind::T_object:
     case TS::Kind::T_resource:
     case TS::Kind::T_class:
     case TS::Kind::T_interface:
@@ -1315,6 +1317,7 @@ SString type_structure_name(SArray ts) {
     case TS::Kind::T_mixed:
     case TS::Kind::T_dynamic:
     case TS::Kind::T_nonnull:
+    case TS::Kind::T_object:
     case TS::Kind::T_resource:
     case TS::Kind::T_xhp:
     case TS::Kind::T_recursiveUnion:
@@ -1456,6 +1459,7 @@ void type_structure_references(SArray ts, SStringSet& names) {
     case TS::Kind::T_mixed:
     case TS::Kind::T_dynamic:
     case TS::Kind::T_nonnull:
+    case TS::Kind::T_object:
       break;
   }
 }

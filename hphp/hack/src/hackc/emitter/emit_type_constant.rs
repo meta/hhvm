@@ -60,6 +60,7 @@ fn ts_kind(tparams: &[&str], p: &str) -> TypeStructureKind {
             "hh\\keyset" => TypeStructureKind::T_keyset,
             "hh\\vec_or_dict" => TypeStructureKind::T_vec_or_dict,
             "hh\\nonnull" => TypeStructureKind::T_nonnull,
+            "hh\\object" => TypeStructureKind::T_object,
             "hh\\darray" => TypeStructureKind::T_darray,
             "hh\\varray" => TypeStructureKind::T_varray,
             "hh\\varray_or_darray" => TypeStructureKind::T_varray_or_darray,
@@ -92,6 +93,7 @@ fn is_prim_or_resolved_classname(kind: TypeStructureKind) -> bool {
             | TypeStructureKind::T_arraykey
             | TypeStructureKind::T_mixed
             | TypeStructureKind::T_nonnull
+            | TypeStructureKind::T_object
             | TypeStructureKind::T_null
             | TypeStructureKind::T_nothing
             | TypeStructureKind::T_dynamic
