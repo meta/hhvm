@@ -193,6 +193,10 @@ Cargo, either from your OS's package manager or https://rustup.rs/.
 It uses git to download folly, fbthrift and the other Meta libraries that
 Watchman uses from GitHub, and compiles them, so the first build takes a while.
 
+CMake fetches missing Meta libraries as of the Watchman commit time.
+Source archives use the shipped pins where available. Pass
+`-DFB_FETCH_AS_OF=OFF` to use those pins in a checkout too.
+
 ### Linux
 
 These are the packages for Ubuntu and Debian:

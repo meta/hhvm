@@ -259,6 +259,7 @@ find_package(Threads REQUIRED)
 find_package(OpenSSL)
 
 include(FBFetchFromManifest)
+fb_fetch_as_of_head()
 
 # We indirectly depend on libevent.  An installed folly can link it as
 # simply "event.lib", which fails linking, so probe for the library and
