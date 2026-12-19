@@ -28,5 +28,5 @@ oxidized = { path = "../oxidized" }
 rayon = "1.12.0"
 relative_path = { path = "../utils/rust/relative_path" }
 si_addendum = { path = "../utils/cargo/si_addendum" }
-slog = { version = "2.8.2", features = ["max_level_trace", "nested-values"] }
+slog = { version = "2.8.3", features = ["max_level_trace", "nested-values"] }
 tempfile = "3.27.0"
