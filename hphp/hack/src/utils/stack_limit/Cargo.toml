@@ -11,5 +11,5 @@ license = "MIT"
 path = "lib.rs"
 
 [dependencies]
-psm = "0.1.29"
+psm = "0.1.32"
 stacker = "0.1.25"
