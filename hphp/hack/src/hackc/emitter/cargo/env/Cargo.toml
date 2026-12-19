@@ -16,7 +16,7 @@ bitflags = { version = "2.13.2", features = ["serde", "std"], default-features =
 global_state = { path = "../global_state" }
 hhbc = { path = "../../../hhbc/cargo/hhbc" }
 hhbc_string_utils = { path = "../../../utils/cargo/hhbc_string_utils" }
-indexmap = { version = "2.14.2", features = ["arbitrary", "rayon", "serde"] }
+indexmap = { version = "2.15.0", features = ["arbitrary", "rayon", "serde"] }
 instruction_sequence = { path = "../instruction_sequence" }
 naming_special_names_rust = { path = "../../../../naming" }
 options = { path = "../../../compile/cargo/options" }

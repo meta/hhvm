@@ -16,7 +16,7 @@ bstr = { version = "1.14.0", features = ["serde", "std", "unicode"] }
 bumpalo = { version = "3.20.4", features = ["allocator_api", "collections"] }
 eq_modulo_pos = { path = "../../../../utils/eq_modulo_pos" }
 hh24_types = { path = "../../../../utils/hh24_types" }
-indexmap = { version = "2.14.2", features = ["arbitrary", "rayon", "serde"] }
+indexmap = { version = "2.15.0", features = ["arbitrary", "rayon", "serde"] }
 intern = { version = "0.1.0", path = "../../../../utils/intern" }
 ocamlrep = { version = "0.1.0", git = "https://github.com/facebook/ocamlrep/", branch = "main" }
 oxidized = { path = "../../../../oxidized" }
