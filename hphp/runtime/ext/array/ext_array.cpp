@@ -936,6 +936,36 @@ TypedValue HHVM_FUNCTION(array_slice,
     return tvReturn(val(cell_input).pobj->toArray());
   }
 
+  // Packed inputs (vec, Vector and ImmVector) backed by a vanilla vec store
+  // their elements contiguously with position == index, so the slice can be
+  // copied directly by index. Walking an ArrayIter from the start to reach
+  // `offset` would make this O(offset) instead of O(len); Vec\slice()
+  // documents O(len) and is implemented in terms of array_slice().
+  if (input_is_packed) {
+    auto const ad = [&]() -> const ArrayData* {
+      if (tvIsVec(cell_input)) return val(cell_input).parr;
+      if (cell_input.m_type == KindOfObject) {
+        return collections::asArray(val(cell_input).pobj);
+      }
+      return nullptr;
+    }();
+    if (ad != nullptr && ad->isVanillaVec()) {
+      assertx(offset + len <= static_cast<int64_t>(ad->size()));
+      if (offset == 0 || !preserve_keys) {
+        VecInit ret(len);
+        for (auto i = offset; i < offset + len; ++i) {
+          ret.append(ad->nvGetVal(i));
+        }
+        return tvReturn(ret.toVariant());
+      }
+      Array ret = Array::attach(VanillaDict::MakeReserveDict(len));
+      for (auto i = offset; i < offset + len; ++i) {
+        ret.set(i, ad->nvGetVal(i));
+      }
+      return tvReturn(std::move(ret));
+    }
+  }
+
   int pos = 0;
   ArrayIter iter(cell_input);
   for (; pos < offset && iter; ++pos, ++iter) {}
