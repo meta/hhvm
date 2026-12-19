@@ -43,6 +43,7 @@ let types =
     "KeyedTraversable";
     "keyset";
     "Map";
+    "object";
     "ObjprofObjectStats";
     "ObjprofPathsStats";
     "ObjprofStringStats";

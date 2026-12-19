@@ -661,7 +661,7 @@ string(82) "Argument 1 passed to takes_keyset() must be an instance of HH\keyset
 ================ takes_resource ============================
 string(83) "Argument 1 passed to takes_resource() must be an instance of resource, HH\vec given"
 ================ takes_obj ============================
-string(76) "Argument 1 passed to takes_obj() must be an instance of object, HH\vec given"
+string(79) "Argument 1 passed to takes_obj() must be an instance of HH\object, HH\vec given"
 ================ takes_foo ============================
 string(73) "Argument 1 passed to takes_foo() must be an instance of Foo, HH\vec given"
 ================ takes_vector ============================
@@ -689,7 +689,7 @@ string(85) "Value returned from function returns_keyset() must be of type HH\key
 ================ returns_resource ============================
 string(86) "Value returned from function returns_resource() must be of type resource, HH\vec given"
 ================ returns_obj ============================
-string(79) "Value returned from function returns_obj() must be of type object, HH\vec given"
+string(82) "Value returned from function returns_obj() must be of type HH\object, HH\vec given"
 ================ returns_foo ============================
 string(76) "Value returned from function returns_foo() must be of type Foo, HH\vec given"
 ================ returns_vector ============================
@@ -717,7 +717,7 @@ string(83) "Argument 1 passed to takes_keyset() must be an instance of HH\keyset
 ================ takes_resource ============================
 string(84) "Argument 1 passed to takes_resource() must be an instance of resource, HH\dict given"
 ================ takes_obj ============================
-string(77) "Argument 1 passed to takes_obj() must be an instance of object, HH\dict given"
+string(80) "Argument 1 passed to takes_obj() must be an instance of HH\object, HH\dict given"
 ================ takes_foo ============================
 string(74) "Argument 1 passed to takes_foo() must be an instance of Foo, HH\dict given"
 ================ takes_vector ============================
@@ -745,7 +745,7 @@ string(86) "Value returned from function returns_keyset() must be of type HH\key
 ================ returns_resource ============================
 string(87) "Value returned from function returns_resource() must be of type resource, HH\dict given"
 ================ returns_obj ============================
-string(80) "Value returned from function returns_obj() must be of type object, HH\dict given"
+string(83) "Value returned from function returns_obj() must be of type HH\object, HH\dict given"
 ================ returns_foo ============================
 string(77) "Value returned from function returns_foo() must be of type Foo, HH\dict given"
 ================ returns_vector ============================

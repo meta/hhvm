@@ -12,6 +12,9 @@ Inside f2
 object(D1) (0) {
 }
 --------------- test type hint object ---------------------
+Inside f3
+object(C1) (0) {
+}
 --------------- test type hint interface-name ---------------------
 Inside f4
 object(C2) (0) {

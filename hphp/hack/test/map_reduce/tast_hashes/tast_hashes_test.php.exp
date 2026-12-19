@@ -2,8 +2,8 @@
   "tast_hashes": {
     "tast_hashes_test.php": {
       "tast_hashes": {
-        "class_tast_hashes": { "\\A": 499090279, "\\B": 189219977 },
-        "gconst_tast_hashes": { "\\B": 203054604 }
+        "class_tast_hashes": { "\\A": 926844859, "\\B": 746351929 },
+        "gconst_tast_hashes": { "\\B": 598534074 }
       },
       "error_hashes": []
     }

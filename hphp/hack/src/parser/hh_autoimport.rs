@@ -45,6 +45,7 @@ pub static TYPES: &[&str] = &[
     "KeyedTraversable",
     "keyset",
     "Map",
+    "object",
     "ObjprofObjectStats",
     "ObjprofPathsStats",
     "ObjprofStringStats",

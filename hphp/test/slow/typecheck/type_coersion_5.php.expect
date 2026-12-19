@@ -123,24 +123,24 @@ Object
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, bool given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, bool given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, bool given
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, int given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, int given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, int given
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, float given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, float given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, float given
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, string given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, string given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, string given
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, HH\vec given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, HH\vec given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, HH\vec given
 Builtin:
 WARNING: Argument 1 passed to get_object_vars() must be an instance of HH\object, null given
 User:
-WARNING: Argument 1 to __invoke() must be of type @object, null given
+WARNING: Argument 1 to __invoke() must be of type @HH\object, null given
