@@ -279,6 +279,10 @@ void FetchOperationImpl::logQueryCompletion(
     getOp().notifyFailure(result);
   }
 
+  // This frees the `Operation::wait()` call. It must come before the callback,
+  // because the callback can release the connection and we can't notify after
+  // that. A caller woken here can run before the callback does, so it must not
+  // read anything the callback writes without its own synchronization.
   connection.notify();
   getOp().notifyOperationCompleted(result);
 }
