@@ -16,4 +16,4 @@ maplit = "1.0"
 
 [build-dependencies]
 anyhow = "1.0.105"
-cc = "1.11.1"
+cc = "1.15.0"
