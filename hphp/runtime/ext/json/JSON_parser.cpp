@@ -28,6 +28,7 @@ SOFTWARE.
 
 #include "hphp/runtime/ext/json/JSON_parser.h"
 
+#include <folly/CPortability.h>
 #include <folly/FBVector.h>
 
 #include "hphp/runtime/base/builtin-functions.h"
@@ -384,7 +385,8 @@ struct SimpleParser {
                        TypedValue* buf, Variant& out,
                        JSONContainerType container_type, bool is_tsimplejson) {
     assertx(inp[length] == 0);  // Parser relies on sentinel to avoid checks.
-    SimpleParser parser(buf, container_type, is_tsimplejson);
+    FOLLY_UNINITIALIZED SimpleParser parser(
+      buf, container_type, is_tsimplejson);
     ParseResult result = parser.parseValue(inp);
     const char* p = result.p;
     if (!result.ok || (p = skipSpace(p), p != inp + length)) {
