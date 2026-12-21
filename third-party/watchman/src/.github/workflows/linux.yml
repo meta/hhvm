@@ -116,6 +116,16 @@ jobs:
         name: linux-${{ matrix.arch }}-packages
         path: _packages
 
+    # Reuse the full build's Folly objects, but make a new request for
+    # fbthrift fail even though its source is already in _build/_deps.
+    - name: Build without EdenFS or structured logging
+      if: matrix.arch == 'x64' && inputs.release == ''
+      run: |
+        cmake -B _build -DENABLE_EDEN_SUPPORT=OFF -UENABLE_STRUCTURED_LOGGING \
+          -DFETCHCONTENT_SOURCE_DIR_FBTHRIFT="$PWD/no-fbthrift"
+        cmake --build _build -j "$(nproc)" --target watchman structured_logger_exit.t
+        ctest --test-dir _build --output-on-failure --no-tests=error -R '^StructuredLoggerExit\.'
+
     - name: Show sccache stats
       if: always()
       run: sccache --show-stats
