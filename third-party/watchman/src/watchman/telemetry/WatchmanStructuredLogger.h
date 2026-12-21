@@ -7,6 +7,19 @@
 
 #pragma once
 
+#ifdef WATCHMAN_NO_STRUCTURED_LOGGING
+#include <folly/Indestructible.h>
+#include "eden/common/telemetry/NullStructuredLogger.h"
+
+namespace watchman {
+
+inline facebook::eden::NullStructuredLogger* getLogger() {
+  static folly::Indestructible<facebook::eden::NullStructuredLogger> logger;
+  return logger.get();
+}
+
+} // namespace watchman
+#else
 #include <memory>
 
 #include "eden/common/telemetry/ScribeLogger.h"
@@ -51,3 +64,4 @@ std::shared_ptr<StructuredLogger> makeWatchmanXplatStructuredLogger(
 #endif
 
 } // namespace watchman
+#endif // WATCHMAN_NO_STRUCTURED_LOGGING

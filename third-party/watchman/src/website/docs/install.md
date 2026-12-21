@@ -190,12 +190,19 @@ You need the [Watchman repository](https://github.com/meta/watchman/) or a
 The build needs CMake, Ninja, a C++20 compiler, Python 3 with setuptools, and
 Cargo, either from your OS's package manager or https://rustup.rs/.
 
-It uses git to download folly, fbthrift and the other Meta libraries that
-Watchman uses from GitHub, and compiles them, so the first build takes a while.
-
-CMake fetches missing Meta libraries as of the Watchman commit time.
+CMake uses git to fetch missing Meta libraries from GitHub as of the Watchman
+commit time. Compiling them can take a while on the first build.
 Source archives use the shipped pins where available. Pass
 `-DFB_FETCH_AS_OF=OFF` to use those pins in a checkout too.
+
+If you don't watch EdenFS mounts, pass `-DENABLE_EDEN_SUPPORT=OFF` to skip
+fbthrift, fb303, Fizz and Wangle. In a fresh build directory,
+`ENABLE_STRUCTURED_LOGGING` defaults to `ENABLE_EDEN_SUPPORT`. Set both
+options to `OFF` when reusing a build directory.
+
+To keep sending events to `scribe-cat` without EdenFS, add
+`-DENABLE_STRUCTURED_LOGGING=ON`. This requires fbthrift. Ordinary Watchman
+logs work with either setting.
 
 ### Linux
 

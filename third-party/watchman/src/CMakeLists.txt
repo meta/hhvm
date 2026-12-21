@@ -53,6 +53,9 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 option(ENABLE_EDEN_SUPPORT "If enabled, add support for the Eden \
   virtual filesystem.  That requires fbthrift."
   ON)
+option(ENABLE_STRUCTURED_LOGGING
+  "Log structured events via scribe-cat (requires fbthrift)"
+  ${ENABLE_EDEN_SUPPORT})
 
 # A nonsensical version that doesn't correspond to any manually
 # released version.
@@ -298,15 +301,22 @@ find_package(
 )
 find_package(fmt CONFIG REQUIRED)
 
-# Watchman's telemetry uses fb303, and edencommon's links fb303 and fbthrift,
-# so these are needed even without eden support.
-fb_find_or_fetch(fizz)
-fb_find_or_fetch(wangle)
-fb_find_or_fetch(FBThrift)
-include_directories(${THRIFT_INCLUDE_DIR})
-fb_find_or_fetch(fb303)
-include_directories(${FB303_INCLUDE_DIR})
+if (ENABLE_EDEN_SUPPORT OR ENABLE_STRUCTURED_LOGGING)
+  fb_find_or_fetch(fizz)
+  fb_find_or_fetch(wangle)
+  fb_find_or_fetch(FBThrift)
+  include_directories(${THRIFT_INCLUDE_DIR})
+  fb_find_or_fetch(fb303)
+  include_directories(${FB303_INCLUDE_DIR})
+endif()
+
+set(EDENCOMMON_BUILD_TELEMETRY ${ENABLE_STRUCTURED_LOGGING})
 fb_find_or_fetch(edencommon)
+if (ENABLE_STRUCTURED_LOGGING AND NOT TARGET edencommon::edencommon_telemetry)
+  message(FATAL_ERROR
+    "Install edencommon with EDENCOMMON_BUILD_TELEMETRY=ON or configure "
+    "Watchman with -DENABLE_STRUCTURED_LOGGING=OFF.")
+endif()
 
 if (ENABLE_EDEN_SUPPORT)
   find_package(cpptoml CONFIG QUIET)
@@ -429,11 +439,20 @@ target_link_libraries(third_party_deps INTERFACE
   glog::glog
   gflags
   ${Boost_LIBRARIES}
-  fb303::fb303
   fmt::fmt
   edencommon::edencommon_utils
-  edencommon::edencommon_telemetry
 )
+if (ENABLE_STRUCTURED_LOGGING)
+  target_link_libraries(third_party_deps INTERFACE
+    fb303::fb303
+    edencommon::edencommon_telemetry
+  )
+else()
+  target_link_libraries(third_party_deps INTERFACE edencommon::edencommon_logging)
+  target_compile_definitions(third_party_deps INTERFACE
+    WATCHMAN_NO_STRUCTURED_LOGGING
+  )
+endif()
 target_include_directories(third_party_deps INTERFACE
   ${FOLLY_INCLUDE_DIR}
   ${GLOG_INCLUDE_DIR}
@@ -665,8 +684,6 @@ watchman/scm/Git.cpp
 watchman/scm/Mercurial.cpp
 watchman/scm/SCM.cpp
 watchman/telemetry/LogEvent.cpp
-watchman/telemetry/WatchmanStats.cpp
-watchman/telemetry/WatchmanStructuredLogger.cpp
 watchman/thirdparty/getopt/GetOpt.cpp
 watchman/watcher/Watcher.cpp
 watchman/watcher/WatcherRegistry.cpp
@@ -681,6 +698,13 @@ watchman/watcher/win32.cpp
 if (ENABLE_EDEN_SUPPORT)
   # We currently only support talking to eden on posix systems
   list(APPEND watchman_sources watchman/watcher/eden.cpp)
+endif()
+
+if (ENABLE_STRUCTURED_LOGGING)
+  list(APPEND watchman_sources
+    watchman/telemetry/WatchmanStats.cpp
+    watchman/telemetry/WatchmanStructuredLogger.cpp
+  )
 endif()
 
 add_executable(watchman ${watchman_sources})
@@ -775,6 +799,7 @@ t_test(pendingcollection watchman/test/PendingCollectionTest.cpp)
 t_test(result watchman/test/ResultTest.cpp)
 t_test(ringbuffer watchman/test/RingBufferTest.cpp)
 t_test(string watchman/test/StringTest.cpp)
-# Linking this test needs the targets graph to be cleaned up.
-#t_test(structured_logger_exit watchman/test/StructuredLoggerExitTest.cpp)
+if (NOT ENABLE_STRUCTURED_LOGGING)
+  t_test(structured_logger_exit watchman/test/StructuredLoggerExitTest.cpp)
+endif()
 t_test(wildmatch watchman/test/WildmatchTest.cpp)
