@@ -248,9 +248,6 @@ constexpr bool operator>(PtrLocation a, PtrLocation b) {
   IRT(InitCell,            INIT_CELL_UNION)                             \
   IRT(Cell,                kUninit|kInitCell)
 
-/*
- * Adding a new runtime type needs updating numRuntime variable.
- */
 #define IRT_RUNTIME                                                     \
   IRT(NamedType,   bits_t::bit<kRuntime>())                             \
   IRT(NamedFunc,   bits_t::bit<kRuntime+1>())                           \
@@ -318,7 +315,9 @@ constexpr bool operator>(PtrLocation a, PtrLocation b) {
 struct Type {
 private:
   static constexpr size_t kRuntime = 27;
-  static constexpr size_t kNumRuntime = 10;
+#define IRT(name, ...) + 1
+  static constexpr size_t kNumRuntime = 0 IRT_RUNTIME;
+#undef IRT
   static constexpr size_t kNumPtr = 2;
 
 public:
@@ -341,6 +340,10 @@ public:
   static constexpr bits_t kPtr = bits_t::bit<kRuntime+kNumRuntime>();
   static constexpr bits_t kLval = bits_t::bit<kRuntime+kNumRuntime+1>();
   static constexpr bits_t kMem = kPtr | kLval;
+
+#define IRT(name, ...) static_assert((k##name & kMem) == kBottom);
+  IRT_RUNTIME
+#undef IRT
 
   static constexpr bits_t kArrSpecBits  = kArrLike;
   static constexpr bits_t kClsSpecBits  = kObj | kCls;
