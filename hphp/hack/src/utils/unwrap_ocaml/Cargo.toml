@@ -13,4 +13,4 @@ test = false
 doctest = false
 
 [dependencies]
-libc = "0.2.191"
+libc = "0.2.192"
