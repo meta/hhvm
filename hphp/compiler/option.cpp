@@ -63,6 +63,7 @@ int Option::ParserDirGroupSizeLimit = kDefaultParserDirGroupSizeLimit;
 bool Option::ForceEnableSymbolRefs = false;
 bool Option::UseExternWorkerForFullAnalysis = false;
 bool Option::UseLocalHHBBC = false;
+bool Option::ParseInProcess = false;
 
 std::string Option::ExternWorkerUseCase;
 std::string Option::ExternWorkerPlatform;
@@ -155,6 +156,7 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
   Config::Bind(UseLocalHHBBC, ini, config,
                "UseLocalHHBBC", false);
   if (UseExternWorkerForFullAnalysis) UseLocalHHBBC = false;
+  Config::Bind(ParseInProcess, ini, config, "ParseInProcess", false);
 
   Config::Bind(ParserGroupSize, ini, config,
                "ParserGroupSize", kDefaultParserGroupSize);

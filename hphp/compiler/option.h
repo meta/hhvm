@@ -95,6 +95,9 @@ struct Option {
   static bool UseExternWorkerForFullAnalysis;
   static bool UseLocalHHBBC;
 
+  // Opt in to parsing in this process instead of running extern-worker jobs.
+  static bool ParseInProcess;
+
   /* Config passed to extern_worker::Client */
   static std::string ExternWorkerUseCase;
   static std::string ExternWorkerPlatform;

@@ -24,6 +24,7 @@
 #include <string_view>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <latch>
 #include <utility>
 #include <vector>
 
@@ -393,15 +394,14 @@ Package::ParseMetaVec s_parseMetas;
 size_t s_fileMetasIdx{0};
 
 // Construct parse metadata for the given unit-emitter
-UnitEmitterSerdeWrapper output(
+Package::ParseResult output(
   std::unique_ptr<UnitEmitter> ue,
   const StringData* filepath
 ) {
   Package::ParseMeta meta;
   if (!ue) {
     meta.m_filepath = filepath;
-    s_parseMetas.emplace_back(std::move(meta));
-    return UnitEmitterSerdeWrapper{};
+    return {nullptr, std::move(meta)};
   }
 
   meta.m_symbol_refs = std::move(ue->m_symbol_refs);
@@ -433,8 +433,7 @@ UnitEmitterSerdeWrapper output(
     meta.m_definitions.m_modules.emplace_back(m.name);
   }
 
-  s_parseMetas.emplace_back(std::move(meta));
-  return std::move(ue);
+  return {std::move(ue), std::move(meta)};
 }
 
 // HHVM shutdown code shared by different Job types.
@@ -515,9 +514,9 @@ std::unique_ptr<Package::DeclNames> declNames(
   }
 }
 
-UnitEmitterSerdeWrapper compileFile(const Package::FileMeta& meta,
-                                    const std::string& content,
-                                    const RepoOptionsFlags& repoOptions) {
+Package::ParseResult compileFile(const Package::FileMeta& meta,
+                                 const std::string& content,
+                                 const RepoOptionsFlags& repoOptions) {
   auto const& fileName = meta.m_filename;
   auto const attributes = UnitEmitterAttributes::forRepoRelativePath(
     fileName, repoOptions
@@ -574,8 +573,7 @@ UnitEmitterSerdeWrapper compileFile(const Package::FileMeta& meta,
       Package::ParseMeta parseMeta;
       parseMeta.m_abort = exn.what();
       parseMeta.m_filepath = makeStaticString(fileName);
-      s_parseMetas.emplace_back(std::move(parseMeta));
-      return UnitEmitterSerdeWrapper{};
+      return {nullptr, std::move(parseMeta)};
     }
 
     if (ue) {
@@ -604,22 +602,13 @@ UnitEmitterSerdeWrapper compileFile(const Package::FileMeta& meta,
 
 }
 
-UnitEmitterSerdeWrapper
-Package::parseRun(const std::string& content,
-                  const RepoOptionsFlags& repoOptions) {
-  if (s_fileMetasIdx >= s_fileMetas.size()) {
-    throw Error{
-      fmt::format("Encountered {} inputs, but only {} file metas",
-                     s_fileMetasIdx+1, s_fileMetas.size())
-    };
-  }
-  auto const& meta = s_fileMetas[s_fileMetasIdx++];
-  auto wrapper = compileFile(meta, content, repoOptions);
-  assertx(s_parseMetas.size() == s_fileMetasIdx);
-
-  auto& parseMeta = s_parseMetas.back();
+Package::ParseResult Package::parseFile(const FileMeta& meta,
+                                       const std::string& content,
+                                       const RepoOptionsFlags& repoOptions) {
+  auto result = compileFile(meta, content, repoOptions);
+  auto& parseMeta = result.m_meta;
   auto const failed =
-    !wrapper.m_ue || wrapper.m_ue->m_fatalUnit || wrapper.m_ue->m_ICE;
+    !result.m_ue || result.m_ue->m_fatalUnit || result.m_ue->m_ICE;
   if (meta.m_targetPath) {
     // When/if this symlink is parsed, its UnitEmitter will be a generated
     // stub function that calls the entrypoint of the target file (if any).
@@ -633,7 +622,21 @@ Package::parseRun(const std::string& content,
       meta.m_filename, content, repoOptions, parseMeta.m_indexError
     );
   }
-  return wrapper;
+  return result;
+}
+
+UnitEmitterSerdeWrapper
+Package::parseRun(const std::string& content,
+                  const RepoOptionsFlags& repoOptions) {
+  if (s_fileMetasIdx >= s_fileMetas.size()) {
+    throw Error{
+      fmt::format("Encountered {} inputs, but only {} file metas",
+                     s_fileMetasIdx+1, s_fileMetas.size())
+    };
+  }
+  auto result = parseFile(s_fileMetas[s_fileMetasIdx++], content, repoOptions);
+  s_parseMetas.emplace_back(std::move(result.m_meta));
+  return std::move(result.m_ue);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -975,6 +978,39 @@ coro::Task<bool> Package::parse(const ParseCallback& callback) {
   co_return !m_failed.load();
 }
 
+bool Package::parseLocally(const LocalParseCallback& callback) {
+  assertx(callback);
+
+  auto const numThreads = m_executor.numThreads();
+  Logger::FInfo("parsing using {} threads in-process", numThreads);
+
+  // Find the initial set of groups.
+  auto groups = coro::blockingWait(
+    co_withExecutor(m_executor.sticky(), groupAll(m_directories, true, false))
+  );
+
+  // Parse all input files and autoload-eligible files. Each worker takes
+  // the next group until there are none left, so the groups are started
+  // in order. The workers run on the executor rather than on threads of
+  // their own because its threads are already set up the way compiling
+  // needs (hphp_thread_init() and a session).
+  Timer timer{Timer::WallTime, "parsing files"};
+  std::atomic<size_t> next{0};
+  auto const numWorkers = std::min(numThreads, groups.size());
+  std::latch done{ptrdiff_t(numWorkers)};
+  for (size_t i = 0; i < numWorkers; ++i) {
+    m_executor.add([&] {
+      SCOPE_EXIT { done.count_down(); };
+      for (auto j = next++; j < groups.size(); j = next++) {
+        parseGroupLocally(std::move(groups[j]), callback);
+      }
+    });
+  }
+  done.wait();
+  m_inputMicros = std::chrono::microseconds{timer.getMicroSeconds()};
+  return !m_failed.load();
+}
+
 namespace {
 
 std::string createFullPath(const std::filesystem::path& fileName,
@@ -1181,6 +1217,59 @@ coro::Task<void> Package::parseGroup(
   }
 
   co_return;
+}
+
+// Parse a group in this process and hand off the results.
+void Package::parseGroupLocally(Group group,
+                                const LocalParseCallback& callback) {
+  try {
+    LocalFiles files;
+    files.reserve(group.m_files.size());
+    for (auto& fileName : group.m_files) {
+      assertx(!fileName.empty());
+
+      std::string fullPath;
+      Optional<std::string> targetPath;
+      if (!statFile(fileName, m_root, fullPath, targetPath)) {
+        Logger::FError("Fatal: Unable to stat/parse {}", fileName.native());
+        m_failed.store(true);
+        continue;
+      }
+      auto const& repoOptions = RepoOptions::forFile(fullPath.data()).flags();
+
+      auto& file = files.emplace_back(LocalFile{
+        FileMeta{std::move(fileName), std::move(targetPath)},
+        std::move(fullPath),
+        &repoOptions,
+      });
+      if (!m_extraStaticFiles.contains(file.m_meta.m_filename)) {
+        m_discoveredStaticFiles.emplace(
+          file.m_meta.m_filename,
+          Option::CachePHPFile ? file.m_fullPath : ""
+        );
+      }
+    }
+    if (files.empty()) return;
+
+    auto const numFiles = files.size();
+    callback(std::move(files));
+    m_total += numFiles;
+  } catch (const Exception& e) {
+    Logger::FError(
+      "Fatal: An unexpected exception was thrown while parsing: {}",
+      e.getMessage()
+    );
+    m_failed.store(true);
+  } catch (const std::exception& e) {
+    Logger::FError(
+      "Fatal: An unexpected exception was thrown while parsing: {}",
+      e.what()
+    );
+    m_failed.store(true);
+  } catch (...) {
+    Logger::Error("Fatal: An unexpected exception was thrown while parsing");
+    m_failed.store(true);
+  }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

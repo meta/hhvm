@@ -71,6 +71,7 @@
 #include <fstream>
 #include <future>
 
+#include <folly/FileUtil.h>
 #include <folly/portability/SysStat.h>
 #include <fmt/core.h>
 
@@ -1130,6 +1131,21 @@ std::unique_ptr<UnitIndex> computeIndex(
 ///////////////////////////////////////////////////////////////////////////////
 
 bool process(CompilerOptions &po) {
+  if (Option::ParseInProcess) {
+    if (!Option::ExternWorkerUseCase.empty()) {
+      Logger::Error("ParseInProcess requires ExternWorker.UseCase to be empty");
+      return false;
+    }
+    if (!Cfg::Eval::UseHHBBC) {
+      Logger::Error("ParseInProcess requires an HHBBC build");
+      return false;
+    }
+    if (!Option::UseLocalHHBBC) {
+      Logger::Error("ParseInProcess requires UseLocalHHBBC=true");
+      return false;
+    }
+  }
+
 #ifndef _MSC_VER
   LightProcess::Initialize(Cfg::Server::LightProcessFilePrefix,
                            Cfg::Server::LightProcessCount,
@@ -1592,6 +1608,55 @@ bool process(CompilerOptions &po) {
     }
   };
 
+  // Parse a group of files in this process. This does what
+  // ParseForHHBBCJob does, then stores the values so HHBBC can use
+  // them as it would the job's outputs.
+  auto const parseLocalUnit = [&] (Package::LocalFiles files) {
+    assertx(Cfg::Eval::UseHHBBC);
+
+    std::vector<std::unique_ptr<ParsedFile>> parsed;
+    // The keys for each file in parsed.
+    std::vector<std::vector<WPI::Key>> keys;
+    std::vector<WPI::Value> values;
+    parsed.reserve(files.size());
+    keys.reserve(files.size());
+    for (auto& file : files) {
+      std::string content;
+      if (!folly::readFile(file.m_fullPath.c_str(), content)) {
+        throw Error{
+          fmt::format("Unable to read {}: {}", file.m_fullPath,
+                      folly::errnoStr(errno))
+        };
+      }
+      auto result =
+        Package::parseFile(file.m_meta, content, *file.m_repoOptions);
+      if (!result.m_meta.m_filepath) continue;
+      parsed.emplace_back(
+        std::make_unique<ParsedFile>(std::move(result.m_meta))
+      );
+      auto& fileKeys = keys.emplace_back();
+      if (!result.m_ue) continue;
+      for (auto& [key, value] : WPI::make(std::move(result.m_ue))) {
+        fileKeys.emplace_back(std::move(key));
+        values.emplace_back(std::move(value));
+      }
+    }
+
+    auto refs = coro::blockingWait(client->storeMulti(std::move(values)));
+    size_t refIdx = 0;
+    for (size_t i = 0, n = parsed.size(); i < n; ++i) {
+      auto& pf = parsed[i];
+      pf->hhbbcInputs.reserve(keys[i].size());
+      for (auto& key : keys[i]) {
+        always_assert(refIdx < refs.size());
+        pf->hhbbcInputs.emplace_back(std::move(key), std::move(refs[refIdx++]));
+      }
+      auto filename = pf->parseMeta.m_filepath->toCppString();
+      parsedFiles->emplace(std::move(filename), std::move(pf));
+    }
+    always_assert(refIdx == refs.size());
+  };
+
   // Emit a group of files that were parsed remotely
   // The EmitPass specifies which phase of EmitAll has invoked the callback:
   // - IncludeDirFiles is the initial pass in which files in the include dirs are scanned
@@ -1763,9 +1828,15 @@ bool process(CompilerOptions &po) {
       parsePackage->addDirectory(dir);
     }
 
-    if (!coro::blockingWait(parsePackage->parse(parseRemoteUnit))) {
-      return false;
-    }
+    auto const parseLocally = Option::ParseInProcess;
+    // Local parse callbacks block on storeMulti() on the parser executor.
+    // A remote store could need that same executor to resume, deadlocking
+    // if all parser threads are blocked waiting for their stores.
+    assertx(!parseLocally || client->usingSubprocess());
+    auto const parsed = parseLocally
+      ? parsePackage->parseLocally(parseLocalUnit)
+      : coro::blockingWait(parsePackage->parse(parseRemoteUnit));
+    if (!parsed) return false;
 
     logPhaseStats("parse", *parsePackage, *client, sample,
                   parseTimer.getMicroSeconds());

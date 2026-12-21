@@ -317,6 +317,23 @@ struct Package {
 
   folly::coro::Task<bool> parse(const ParseCallback&);
 
+  // A file to be parsed in this process rather than by an extern-worker
+  // job.
+  struct LocalFile {
+    FileMeta m_meta;
+    std::string m_fullPath;
+    // Owned by the RepoOptions cache.
+    const RepoOptionsFlags* m_repoOptions;
+  };
+  using LocalFiles = std::vector<LocalFile>;
+  using LocalParseCallback = std::function<void(LocalFiles)>;
+
+  // Like parse(), but parses in this process: the executor's threads take
+  // the groups in turn and hand each group's files to the callback (which
+  // compiles them with parseFile()). The callback runs on the executor's
+  // threads, so it mustn't wait for other work on the executor.
+  bool parseLocally(const LocalParseCallback&);
+
   // Whether path is in any of the directories dirs. All are relative to
   // the package root, as given to and found by the Package.
   template <typename Dirs>
@@ -333,6 +350,16 @@ struct Package {
   static ParseMetaVec parseFini();
   static UnitEmitterSerdeWrapper parseRun(const std::string&,
                                           const RepoOptionsFlags&);
+
+  struct ParseResult {
+    std::unique_ptr<UnitEmitter> m_ue;
+    ParseMeta m_meta;
+  };
+  // Compile a file. This does the work of parseRun() without the
+  // extern-worker job state, so it can be called from any thread which
+  // can compile.
+  static ParseResult parseFile(const FileMeta&, const std::string& content,
+                               const RepoOptionsFlags&);
 
   using LocalCallback = std::function<folly::coro::Task<void>(UEVec)>;
   using ParseMetaItemsToSkipSet = hphp_fast_set<size_t>;
@@ -411,6 +438,7 @@ private:
   folly::coro::Task<void> parseAll(const ParseCallback&);
   folly::coro::Task<void> parseGroups(Groups, const ParseCallback&);
   folly::coro::Task<void> parseGroup(Group, const ParseCallback&);
+  void parseGroupLocally(Group, const LocalParseCallback&);
 
   void logBuildInfo(std::vector<SymbolRefEdge>&, std::vector<FileInBuildInfo>&,
                     const Package::EmitInfo&, bool, bool);
