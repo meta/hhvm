@@ -54,6 +54,7 @@ let basic_setup_rev_5_and_200_and_start_informant_watchman
         use_dummy = false;
         watchman_debug_logging = false;
         use_eden = false;
+        allow_watchman_fallback = true;
         ignore_hh_version = false;
         initial_saved_state_is_precomputed;
         allow_restart_from_precomputed_saved_state;
@@ -82,6 +83,7 @@ let basic_setup_rev_5_and_200_and_start_informant_eden
         use_dummy = false;
         watchman_debug_logging = false;
         use_eden = true;
+        allow_watchman_fallback = false;
         ignore_hh_version = false;
         initial_saved_state_is_precomputed;
         allow_restart_from_precomputed_saved_state;

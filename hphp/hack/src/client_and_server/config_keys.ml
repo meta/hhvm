@@ -573,6 +573,9 @@ module Hhconf = struct
 
   let idle_gc_slice = hhconf_key "idle_gc_slice"
 
+  let informant_allow_watchman_fallback =
+    hhconf_key "informant_allow_watchman_fallback"
+
   let informant_min_distance_restart =
     hhconf_key "informant_min_distance_restart"
 

@@ -225,6 +225,33 @@ class EdenfsWatcherInitDiagnosisTests(TestCase[EdenfsWatcherInitDiagnosisTestDri
     def get_test_driver(cls) -> EdenfsWatcherInitDiagnosisTestDriver:
         return EdenfsWatcherInitDiagnosisTestDriver()
 
+    def start_eden_informant(self, *, disable_fallback: bool = False) -> str:
+        driver = self.test_driver
+        with Path(driver.repo_dir, "hh.conf").open("a") as config:
+            config.write(
+                "use_dummy_informant = false\n"
+                "watchman_subscribe_v2 = true\n"
+                "edenfs_informant_enabled = true\n"
+            )
+            if disable_fallback:
+                config.write("informant_allow_watchman_fallback = false\n")
+        driver.start_hh_server()
+        return driver.get_all_logs(driver.repo_dir).current_monitor_log
+
+    def test_informant_watchman_fallback_by_default(self) -> None:
+        """An ordinary directory makes Eden init fail, so the informant tries Watchman."""
+        monitor_log = self.start_eden_informant()
+        self.assertIn("falling back to Watchman", monitor_log)
+
+    def test_informant_watchman_fallback_disabled(self) -> None:
+        """The informant resigns on Eden init failure when fallback is disabled."""
+        monitor_log = self.start_eden_informant(disable_fallback=True)
+        self.assertIn("Edenfs_watcher failed to init", monitor_log)
+        self.assertIn(
+            "InformantNotifier failed to init - Informant resigning", monitor_log
+        )
+        self.assertNotIn("falling back to Watchman", monitor_log)
+
     def test_non_eden_sapling_repo_is_non_eden(self) -> None:
         """A valid Sapling checkout without .eden gets the non-Eden classification."""
         driver = self.test_driver

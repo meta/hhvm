@@ -511,6 +511,8 @@ module Hhconf : sig
 
   val idle_gc_slice : string
 
+  val informant_allow_watchman_fallback : string
+
   val informant_min_distance_restart : string
 
   val interrupt_on_client : string

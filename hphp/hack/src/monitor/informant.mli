@@ -39,6 +39,7 @@ type options = {
   watchman_debug_logging: bool;
       (** If true, the informant uses Edenfs_watcher instead of Watchman. *)
   use_eden: bool;
+  allow_watchman_fallback: bool;
       (** Informant should ignore the hh_version when doing version checks. *)
   ignore_hh_version: bool;
       (** Whether the first server is started with a precomputed saved-state. *)

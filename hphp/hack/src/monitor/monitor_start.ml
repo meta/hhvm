@@ -133,6 +133,7 @@ let monitor_daemon_main
         watchman_debug_logging =
           Server_args.watchman_debug_logging options || debug_logging;
         use_eden = local_config.Server_local_config.edenfs_informant_enabled;
+        allow_watchman_fallback = local_config.informant_allow_watchman_fallback;
         min_distance_restart =
           local_config.Server_local_config.informant_min_distance_restart;
         ignore_hh_version = Server_args.ignore_hh_version options;

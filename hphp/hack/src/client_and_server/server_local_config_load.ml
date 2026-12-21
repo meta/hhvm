@@ -60,6 +60,7 @@ let default =
     max_workers = None;
     use_dummy_informant = true;
     edenfs_informant_enabled = false;
+    informant_allow_watchman_fallback = true;
     informant_min_distance_restart = 100;
     use_full_fidelity_parser = true;
     interrupt_on_file_changes = false;
@@ -514,6 +515,12 @@ let load_
       "edenfs_informant_enabled"
       ~default:default.edenfs_informant_enabled
       ~current_version
+      config
+  in
+  let informant_allow_watchman_fallback =
+    bool_
+      Config_keys.Hhconf.informant_allow_watchman_fallback
+      ~default:default.informant_allow_watchman_fallback
       config
   in
   let informant_min_distance_restart =
@@ -1301,6 +1308,7 @@ let load_
     max_workers;
     use_dummy_informant;
     edenfs_informant_enabled;
+    informant_allow_watchman_fallback;
     informant_min_distance_restart;
     use_full_fidelity_parser;
     interrupt_on_file_changes;

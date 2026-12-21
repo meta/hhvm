@@ -252,6 +252,8 @@ type t = {
   use_dummy_informant: bool;  (** See Informant. *)
   edenfs_informant_enabled: bool;
       (** If true, the Informant uses Edenfs_watcher instead of Watchman *)
+  informant_allow_watchman_fallback: bool;
+      (** Try Watchman if the informant's Eden watcher fails to initialize. *)
   informant_min_distance_restart: int;
   use_full_fidelity_parser: bool;
   interrupt_on_file_changes: bool;

@@ -180,10 +180,11 @@ let init_eden root =
       (Edenfs_watcher.show_edenfs_watcher_error e);
     None
 
-let init ~use_eden ~watchman_debug_logging root =
+let init ~use_eden ~allow_watchman_fallback ~watchman_debug_logging root =
   if use_eden then (
     match init_eden root with
     | Some t -> Some t
+    | None when not allow_watchman_fallback -> None
     | None ->
       let msg =
         "InformantNotifier failed to initialize Edenfs_watcher, falling back to Watchman"

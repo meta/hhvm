@@ -30,6 +30,7 @@ type options = {
   min_distance_restart: int;
   watchman_debug_logging: bool;
   use_eden: bool;
+  allow_watchman_fallback: bool;
   ignore_hh_version: bool;
   initial_saved_state_is_precomputed: bool;
   allow_restart_from_precomputed_saved_state: bool;
@@ -559,6 +560,7 @@ let init
       min_distance_restart;
       watchman_debug_logging;
       use_eden;
+      allow_watchman_fallback;
       ignore_hh_version = _;
       initial_saved_state_is_precomputed;
       allow_restart_from_precomputed_saved_state;
@@ -572,7 +574,11 @@ let init
     Resigned
   else
     let notifier =
-      Informant_notifier.init ~use_eden ~watchman_debug_logging root
+      Informant_notifier.init
+        ~use_eden
+        ~allow_watchman_fallback
+        ~watchman_debug_logging
+        root
     in
     match notifier with
     | None ->

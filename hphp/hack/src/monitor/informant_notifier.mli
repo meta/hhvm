@@ -33,4 +33,9 @@ val get_change :
     the next call of `get_change` returns `None` *)
 val has_more_messages : t -> bool
 
-val init : use_eden:bool -> watchman_debug_logging:bool -> Path.t -> t option
+val init :
+  use_eden:bool ->
+  allow_watchman_fallback:bool ->
+  watchman_debug_logging:bool ->
+  Path.t ->
+  t option
