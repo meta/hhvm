@@ -510,6 +510,7 @@ void compile_repo() {
   // Package Info must be read prior to load_repo as loading the repo
   // destroys the repo file
   auto const packageInfo = RepoFile::packageInfo();
+  options.packageInfo = packageInfo;
   sample.setInt("hhbbc_input_repo_bytes", fileSize(input_repo));
 
   auto [inputs, config] = load_repo(*executor, *client, sample);

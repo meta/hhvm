@@ -177,7 +177,6 @@ std::unique_ptr<Unit> makeTestUnit() {
     kUnitPath,
     SHA1{"3333333333333333333333333333333333333333"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -191,7 +190,6 @@ std::unique_ptr<Unit> makeBytecodeTestUnit() {
     kBytecodeUnitPath,
     SHA1{"4444444444444444444444444444444444444444"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -205,7 +203,6 @@ std::unique_ptr<Unit> makeMemoTestUnit() {
     "hphp/runtime/test/cont-prof-reader-memo-test.php",
     SHA1{"5555555555555555555555555555555555555555"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -807,7 +804,7 @@ TEST(ContProfReader, ValidatesCatchHandlerStackDepth) {
 )HHAS";
   auto const emitter = assemble_string(
     hhas, "hphp/runtime/test/cont-prof-reader-catch.php", SHA1{uint64_t{10}},
-    nullptr, RepoOptions::defaults().packageInfo(),
+    nullptr,
     UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, emitter);
@@ -860,7 +857,7 @@ TEST(ContProfReader, ValidatesAsyncResumeStackDepthAndEdges) {
 )HHAS";
   auto const emitter = assemble_string(
     hhas, "hphp/runtime/test/cont-prof-reader-async.php", SHA1{uint64_t{9}},
-    nullptr, RepoOptions::defaults().packageInfo(),
+    nullptr,
     UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, emitter);
@@ -941,7 +938,7 @@ TEST(ContProfReader, RejectsAsyncResumesForOtherFunctionKinds) {
 )HHAS";
   auto const emitter = assemble_string(
     hhas, "hphp/runtime/test/cont-prof-reader-resume-kinds.php", SHA1{uint64_t{10}},
-    nullptr, RepoOptions::defaults().packageInfo(),
+    nullptr,
     UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, emitter);

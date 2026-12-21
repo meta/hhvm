@@ -81,7 +81,6 @@ TEST(Index, MaterializeIndexInput_OutOfOrderBytecode_RestoresProgram) {
     "materialize.php",
     SHA1{},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults()
   )};
   ASSERT_FALSE(ue->m_fatalUnit);
@@ -308,7 +307,6 @@ TEST(Index, LocalFlattenPreservesLeafMissingMethods) {
     "missing-methods.php",
     SHA1{},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults()
   )};
   ASSERT_FALSE(ue->m_fatalUnit);

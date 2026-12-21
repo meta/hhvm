@@ -62,9 +62,7 @@ void checkAsyncOptimizationLease() {
     Cfg::Jit::RetranslateAllSeconds = oldRTASeconds;
   };
 
-  UnitEmitter ue{
-    SHA1{305}, SHA1{306}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{305}, SHA1{306}};
   ue.m_filepath = makeStaticString("mcgen-async.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("async_optimize_lease"));
   fe->init(1, 1, AttrNone, nullptr, false);
@@ -164,9 +162,7 @@ void checkAsyncRegionAtTCLimit() {
   Cfg::Eval::EnableAsyncJIT = true;
   Cfg::Eval::AsyncJitWorkerThreads = 1;
 
-  UnitEmitter ue{
-    SHA1{307}, SHA1{308}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{307}, SHA1{308}};
   ue.m_filepath = makeStaticString("mcgen-async-tc-limit.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("async_region_tc_limit"));
   fe->init(1, 1, AttrNone, nullptr, false);
@@ -251,9 +247,7 @@ void checkAsyncRegionEmissionOverflow() {
   Cfg::Eval::AsyncJitWorkerThreads = 1;
   Cfg::Eval::ThreadTCMainBufferSize = 1024;
 
-  UnitEmitter ue{
-    SHA1{309}, SHA1{310}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{309}, SHA1{310}};
   ue.m_filepath = makeStaticString("mcgen-async-emission-overflow.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("async_emission_overflow"));
   fe->init(1, 1, AttrNone, nullptr, false);

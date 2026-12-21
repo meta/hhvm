@@ -167,7 +167,6 @@ std::unique_ptr<Unit, DestroyTestUnit> makeCalleeUnit() {
     "hphp/runtime/test/cont-prof-consume-callee.php",
     SHA1{"6666666666666666666666666666666666666666"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -199,7 +198,6 @@ struct ContProfConsumeTest : testing::Test {
       path.c_str(),
       SHA1{"3333333333333333333333333333333333333333"},
       nullptr,
-      RepoOptions::defaults().packageInfo(),
       UnitEmitterAttributes::defaults(),
       false
     );
@@ -1131,7 +1129,6 @@ void optimizeBeforePersistentConstantUnitLoads(
     callerPath.c_str(),
     SHA1{"8888888888888888888888888888888888888888"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -1149,7 +1146,6 @@ void optimizeBeforePersistentConstantUnitLoads(
     calleePath.c_str(),
     SHA1{"7777777777777777777777777777777777777777"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -1161,7 +1157,6 @@ void optimizeBeforePersistentConstantUnitLoads(
     constantPath.c_str(),
     SHA1{"9999999999999999999999999999999999999999"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -1400,7 +1395,7 @@ TEST(ContProfConsume, ReplayedBuiltinProfileEnablesCFGInlining) {
 )HHAS";
     auto const emitter = assemble_string(
       hhas, "hphp/runtime/test/cont-prof-builtin-caller.php", SHA1{uint64_t{8}},
-      nullptr, RepoOptions::defaults().packageInfo(),
+      nullptr,
       UnitEmitterAttributes::defaults(), false
     );
     ASSERT_NE(nullptr, emitter);
@@ -1513,7 +1508,6 @@ void prepareStartupUnits(int numWorkers) {
     auto emitter = assemble_string(
       hhas.c_str(), (systemlib ? path : root + path).c_str(),
       SHA1{uint64_t{emitters.size() + 1}}, extension,
-      RepoOptions::defaults().packageInfo(),
       UnitEmitterAttributes::defaults(), false
     );
     ASSERT_NE(nullptr, emitter);
@@ -1535,7 +1529,6 @@ void prepareStartupUnits(int numWorkers) {
   auto const constantName = makeStaticString("CONT_PROF_PRELOAD_9EB703AA");
   auto constantEmitter = assemble_string(
     "", (root + "constant.php").c_str(), SHA1{uint64_t{3}}, nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, constantEmitter);
@@ -1870,7 +1863,6 @@ void runNativeRetranslateAll(
   auto const path = root + "functions.php";
   auto const emitter = assemble_string(
     hhas.c_str(), path.c_str(), SHA1{uint64_t{6}}, nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, emitter);
@@ -2081,8 +2073,7 @@ void optimizeStartupFunctions(int numWorkers,
   }
   auto const emitter = assemble_string(
     hhas.c_str(), (root + "functions.php").c_str(), SHA1{uint64_t{5}},
-    nullptr, RepoOptions::defaults().packageInfo(),
-    UnitEmitterAttributes::defaults(), false
+    nullptr, UnitEmitterAttributes::defaults(), false
   );
   ASSERT_NE(nullptr, emitter);
   ASSERT_FALSE(emitter->m_fatalUnit);

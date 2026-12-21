@@ -76,7 +76,7 @@ void checkProfilingCounterLifetime() {
     ".function N profile_counter_lifetime_4c9e() {\n"
     "  Int 17\n  RetC None\n}\n",
     "profile-counter-lifetime.php", SHA1{uint64_t{47}}, nullptr,
-    RepoOptions::defaults().packageInfo(), UnitEmitterAttributes::defaults(),
+    UnitEmitterAttributes::defaults(),
     false
   );
   ASSERT_NE(nullptr, emitter);

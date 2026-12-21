@@ -52,7 +52,6 @@ std::unique_ptr<UnitEmitter> assemble_string(
   const char* filename,
   const SHA1&,
   const Extension*,
-  const PackageInfo&,
   UnitEmitterAttributes,
   bool swallowErrors = true
 );

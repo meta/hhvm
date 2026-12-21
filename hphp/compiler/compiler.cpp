@@ -1374,6 +1374,8 @@ bool process(CompilerOptions &po) {
   Optional<WPI> hhbbcInputs;
   Optional<CoroAsyncValue<Ref<HHBBC::Config>>> hhbbcConfig;
   if (Cfg::Eval::UseHHBBC) {
+    // The same PackageInfo as the repo gets.
+    HHBBC::options.packageInfo = packageInfo;
     hhbbcInputs.emplace();
     // We want to do this as early as possible
     hhbbcConfig.emplace(

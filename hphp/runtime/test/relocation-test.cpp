@@ -3602,7 +3602,7 @@ void checkBoundCallProfiling(bool far, bool shorten) {
   RetC None
 })",
     "bind-call-profile.php", SHA1{uint64_t{1}}, nullptr,
-    RepoOptions::defaults().packageInfo(), UnitEmitterAttributes::defaults(),
+    UnitEmitterAttributes::defaults(),
     false
   );
   ASSERT_NE(emitter, nullptr);

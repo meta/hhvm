@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "hphp/runtime/base/isame-log.h"
+#include "hphp/runtime/base/package.h"
 #include "hphp/util/hash.h"
 #include "hphp/util/hash-map.h"
 #include "hphp/util/hash-set.h"
@@ -153,6 +154,12 @@ struct Options {
   bool useLocalHHBBC = false;
 
   /*
+   * The packages and deployments of the program being optimized (its
+   * PACKAGES.toml), which the runtime uses for every unit in the repo.
+   */
+  PackageInfo packageInfo;
+
+  /*
    * Extern-worker config
    */
   std::string ExternWorkerUseCase;
@@ -189,6 +196,7 @@ struct Options {
       (ContextSensitiveInterp)
       (SourceRootForFileBC)
       (CoreDump)
+      (packageInfo)
       ;
   }
 };

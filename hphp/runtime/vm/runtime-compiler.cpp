@@ -105,7 +105,6 @@ std::unique_ptr<UnitEmitter> parse(LazyUnitContentsLoader& loader,
       filename,
       loader.sha1(),
       extension,
-      RepoOptions::forFile(filename).packageInfo(),
       loader.unitEmitterAttributes()
     );
   }

@@ -149,11 +149,10 @@ CompilerResult unitEmitterFromHackCUnitHandleErrors(const hackc::hhbc::Unit& uni
 	                                                  const SHA1& bcSha1,
                                                     const Extension* extension,
                                                     bool& internal_error,
-                                                    CompileAbortMode mode,
-                                                    const PackageInfo& packageInfo) {
+                                                    CompileAbortMode mode) {
   try {
     return unitEmitterFromHackCUnit(unit, filename, sha1, bcSha1,
-                                    extension, false, packageInfo);
+                                    extension, false);
   } catch (const FatalErrorException&) {
     throw;
   } catch (const TranslationFatal& ex) {
@@ -219,8 +218,7 @@ CompilerResult hackc_compile(
     const hackc::hhbc::Unit* unit = hackCUnitRaw(unit_wrapped);
 
     auto hackCResult = unitEmitterFromHackCUnitHandleErrors(
-      *unit, filename, sha1, bcSha1, extension,
-      internal_error, mode, options.packageInfo()
+      *unit, filename, sha1, bcSha1, extension, internal_error, mode
     );
     return hackCResult;
   } catch (const std::exception& ex) {

@@ -113,20 +113,16 @@ std::string UnitEmitterAttributes::mangle() const {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-UnitEmitter::UnitEmitter(const SHA1& sha1,
-                         const SHA1& bcSha1,
-                         const PackageInfo& packageInfo)
-  : m_packageInfo(packageInfo)
-  , m_sha1(sha1)
+UnitEmitter::UnitEmitter(const SHA1& sha1, const SHA1& bcSha1)
+  : m_sha1(sha1)
   , m_bcSha1(bcSha1)
   , m_nextFuncSn(0)
 {}
 
 std::unique_ptr<UnitEmitter> UnitEmitter::makeForSerde(
     const SHA1& sha1,
-    const SHA1& bcSha1,
-    const PackageInfo& packageInfo) {
-  return std::make_unique<UnitEmitter>(sha1, bcSha1, packageInfo);
+    const SHA1& bcSha1) {
+  return std::make_unique<UnitEmitter>(sha1, bcSha1);
 }
 
 UnitEmitter::~UnitEmitter() {
@@ -575,10 +571,6 @@ void UnitEmitter::finish() {
 ///////////////////////////////////////////////////////////////////////////////
 // Package Info.
 
-const PackageInfo& UnitEmitter::getPackageInfo() const {
-  return m_packageInfo;
-}
-
 const StaticString
   s_PackageOverride("__PackageOverride");
 
@@ -878,7 +870,6 @@ void UnitEmitter::serde(SerDe& sd, bool lazy) {
       sd(m_metaData)
         (m_fileAttributes)
         (m_moduleName)
-        (m_packageInfo)
         (m_raiseStrictPackageDynamicClassLoadError)
         (m_strictPackage)
         (m_symbol_refs)
@@ -1132,11 +1123,7 @@ template void UnitEmitter::serde<>(BlobEncoder&, bool);
 std::unique_ptr<UnitEmitter>
 createFatalUnit(const StringData* filename, const SHA1& sha1, FatalOp op,
                 std::string err, Location::Range loc) {
-  auto ue = std::make_unique<UnitEmitter>(
-    sha1,
-    SHA1{},
-    RepoOptions::defaults().packageInfo()
-  );
+  auto ue = std::make_unique<UnitEmitter>(sha1, SHA1{});
   ue->m_filepath = filename;
 
   ue->m_fatalUnit = true;

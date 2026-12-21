@@ -168,8 +168,7 @@ std::unique_ptr<UnitEmitter> SBCCReader::lookup(
       m_data->offsets.get(SBCCChunk::UE_BLOBS) + bounds->offset,
       bounds->size);
 
-    static const auto& pkgInfo = RepoOptions::defaults().packageInfo();
-    auto ue = UnitEmitter::makeForSerde(sha1, SHA1{}, pkgInfo);
+    auto ue = UnitEmitter::makeForSerde(sha1, SHA1{});
     ue->m_filepath = makeStaticString(filename);
     ue->serde(blob.decoder, false);
     ue->finish();

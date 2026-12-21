@@ -38,9 +38,7 @@ bool containsOpcode(const Block* block, Opcode op) {
 }
 
 void checkColdBranches(bool async) {
-  UnitEmitter ue{
-    SHA1{303}, SHA1{304}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{303}, SHA1{304}};
   ue.m_filepath = makeStaticString("irgen-profile.php");
   auto const fe = ue.newFuncEmitter(makeStaticString("irgen_profile"));
   fe->init(1, 1, AttrNone, nullptr, false);

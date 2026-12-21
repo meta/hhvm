@@ -45,9 +45,7 @@ void returnNull(FuncEmitter& fe, Attr attrs) {
 
 // A function `f` and a class `C` with a method `m`.
 std::unique_ptr<UnitEmitter> makeUnit(UnitEmitterAttributes attributes) {
-  auto unit = std::make_unique<UnitEmitter>(
-    SHA1{1}, SHA1{2}, RepoOptions::defaults().packageInfo()
-  );
+  auto unit = std::make_unique<UnitEmitter>(SHA1{1}, SHA1{2});
   unit->m_filepath = makeStaticString("C.php");
   returnNull(*unit->newFuncEmitter(makeStaticString("f")), AttrNone);
   auto const pce = unit->newPreClassEmitter("C");

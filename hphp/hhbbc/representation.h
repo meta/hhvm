@@ -779,7 +779,6 @@ struct Unit {
   LSString moduleName{nullptr};
   LSString strictPackage{nullptr};
   LSString extName{nullptr};
-  PackageInfo packageInfo;
   bool raiseStrictPackageDynamicClassLoadError{false};
   bool softDeployed{false};
 

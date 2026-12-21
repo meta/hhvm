@@ -142,9 +142,7 @@ TEST(ProfDataSerialize, InitializerIdentity) {
   auto const oldHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
   SCOPE_EXIT { Cfg::Eval::UseHHBBC = oldHHBBC; };
 
-  UnitEmitter ue{
-    SHA1{101}, SHA1{102}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{101}, SHA1{102}};
   ue.m_filepath = makeStaticString("profile-initializer-identity.php");
   auto const addClass = [&](const char* name, Attr attrs) {
     auto const pce = ue.newPreClassEmitter(name);
@@ -217,9 +215,7 @@ TEST(ProfDataSerialize, ClosureScopeIdentity) {
   auto const oldHHBBC = std::exchange(Cfg::Eval::UseHHBBC, false);
   SCOPE_EXIT { Cfg::Eval::UseHHBBC = oldHHBBC; };
 
-  UnitEmitter ue{
-    SHA1{103}, SHA1{104}, RepoOptions::defaults().packageInfo()
-  };
+  UnitEmitter ue{SHA1{103}, SHA1{104}};
   ue.m_filepath = makeStaticString("profile-closure-scope.php");
   auto const invokeName = makeStaticString("__invoke");
   auto const closure = ue.newPreClassEmitter("Closure$ProfileScopeIdentity");

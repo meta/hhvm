@@ -73,7 +73,6 @@ TestUnit makeTestUnit() {
     kAbsoluteUnitPath,
     SHA1{"1111111111111111111111111111111111111111"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );

@@ -79,7 +79,6 @@ struct FunctionProfileTest : testing::Test {
       "hphp/runtime/test/func-order-test.php",
       SHA1{"a4c519e7a4c519e7a4c519e7a4c519e7a4c519e7"},
       nullptr,
-      RepoOptions::defaults().packageInfo(),
       UnitEmitterAttributes::defaults(),
       false
     );

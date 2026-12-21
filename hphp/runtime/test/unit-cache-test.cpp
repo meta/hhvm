@@ -73,13 +73,6 @@ std::unique_ptr<UnitEmitter> compileHook(
   EXPECT_NE(ue, nullptr);
   if (ue) {
     EXPECT_FALSE(ue->m_ICE);
-    auto const& paths =
-      ue->getPackageInfo().packageAndImplicitFamilyPathsInLookupOrder();
-    EXPECT_EQ(paths.size(), 1);
-    if (paths.size() == 1) {
-      EXPECT_EQ(paths.front().m_path, "src/");
-      EXPECT_EQ(paths.front().m_package, "before");
-    }
     ++s_compile.compiled;
   }
   return ue;

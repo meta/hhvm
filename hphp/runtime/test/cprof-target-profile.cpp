@@ -318,7 +318,6 @@ TargetProfileTestUnit makeCallTargetTestUnit(size_t index, bool changed = false)
     path.c_str(),
     SHA1{"5555555555555555555555555555555555555555"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -580,7 +579,6 @@ TargetProfileTestUnit makeMethTestUnit(bool changed = false) {
     kMethUnitPath,
     SHA1{"7777777777777777777777777777777777777777"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );
@@ -819,7 +817,6 @@ TargetProfileTestUnit makeMethHierarchyUnit(
     path,
     SHA1{"8888888888888888888888888888888888888888"},
     nullptr,
-    RepoOptions::defaults().packageInfo(),
     UnitEmitterAttributes::defaults(),
     false
   );

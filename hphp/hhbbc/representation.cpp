@@ -283,7 +283,6 @@ template <typename SerDe> void Unit::serde(SerDe& sd) {
     (moduleName)
     (strictPackage)
     (extName)
-    (packageInfo)
     (raiseStrictPackageDynamicClassLoadError)
     (softDeployed)
     ;

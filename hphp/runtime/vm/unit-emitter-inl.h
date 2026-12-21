@@ -105,9 +105,7 @@ void UnitEmitterSerdeWrapper::serde(SerDe& sd) {
       const StringData* filepath;
       sd(sha1);
       sd(filepath);
-      auto ue = UnitEmitter::makeForSerde(
-        sha1, SHA1{}, RepoOptions::defaults().packageInfo()
-      );
+      auto ue = UnitEmitter::makeForSerde(sha1, SHA1{});
       ue->m_extension = nullptr;
       ue->m_filepath = makeStaticString(filepath);
       ue->serde(sd, false);

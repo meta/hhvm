@@ -67,13 +67,10 @@ struct UnitEmitter {
   /////////////////////////////////////////////////////////////////////////////
   // Initialization and execution.
 
-  explicit UnitEmitter(const SHA1& sha1,
-                       const SHA1& bcSha1,
-                       const PackageInfo&);
+  explicit UnitEmitter(const SHA1& sha1, const SHA1& bcSha1);
   static std::unique_ptr<UnitEmitter> makeForSerde(
     const SHA1& sha1,
-    const SHA1& bcSha1,
-    const PackageInfo&
+    const SHA1& bcSha1
   );
   UnitEmitter(UnitEmitter&&) = delete;
   ~UnitEmitter();
@@ -259,8 +256,6 @@ struct UnitEmitter {
   /////////////////////////////////////////////////////////////////////////////
   // Package info.
 
-  const PackageInfo& getPackageInfo() const;
-
   const StringData* getPackageOverride() const;
 
 private:
@@ -295,7 +290,6 @@ public:
   PackedStringPtr m_moduleName{s_DEFAULT.get()};
   PackedStringPtr m_strictPackage{nullptr};
   std::string m_fatalMsg;
-  PackageInfo m_packageInfo;
 
 private:
   SHA1 m_sha1;

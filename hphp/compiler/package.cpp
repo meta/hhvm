@@ -376,7 +376,6 @@ createSymlinkWrapper(const std::string& fileName,
     fileName.c_str(),
     SHA1{string_sha1(content)},
     nullptr,
-    origUE->m_packageInfo,
     attributes,
     false
   );
@@ -525,7 +524,6 @@ Package::ParseResult compileFile(const Package::FileMeta& meta,
         fileName.c_str(),
         SHA1{string_sha1(content)},
         nullptr,
-        repoOptions.packageInfo(),
         attributes
       );
       if (meta.m_targetPath) {

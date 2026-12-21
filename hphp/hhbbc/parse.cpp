@@ -1191,7 +1191,6 @@ ParsedUnit parse_unit(const UnitEmitter& ue) {
   ret.unit->fileAttributes = ue.m_fileAttributes;
   ret.unit->moduleName     = ue.m_moduleName;
   ret.unit->strictPackage  = ue.m_strictPackage;
-  ret.unit->packageInfo    = ue.m_packageInfo;
   ret.unit->raiseStrictPackageDynamicClassLoadError =
     ue.m_raiseStrictPackageDynamicClassLoadError;
   ret.unit->softDeployed   = ue.m_softDeployedRepoOnly;
