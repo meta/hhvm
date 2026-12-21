@@ -172,37 +172,33 @@ void applyBuildOverrides(IniSetting::Map& ini,
   }
 }
 
-// Parse queryStr as a JSON-encoded watchman query expression, adding the the
-// directories specified in the query to package. Only supports 'expression'
-// queries and the 'dirname' term.
-bool addAutoloadQueryToPackage(Package& package, const std::string& queryStr) {
+// The directories to parse so that their files can be pulled into the
+// build on demand: the repo build search dirs, or else the directories in
+// Autoload.Query, a JSON-encoded watchman query expression (only
+// 'expression' queries and the 'dirname' term are supported). Empty if
+// neither is set, std::nullopt if the query can't be parsed.
+Optional<std::vector<std::string>> onDemandDirs(const std::string& inputDir) {
+  auto const& repoFlags = RepoOptions::forFile(inputDir.c_str()).flags();
+  auto dirs = repoFlags.autoloadRepoBuildSearchDirs();
+  auto const queryStr = repoFlags.autoloadQuery();
+  if (!dirs.empty() || queryStr.empty()) return dirs;
   try {
     auto query = folly::parseJson(queryStr);
     if (!query.isObject()) {
       Logger::FError("Autoload.Query is not a JSON Object");
-      return false;
+      return std::nullopt;
     }
     auto expr = query["expression"];
     for (auto& term : expr) {
       if (term.isArray() && term[0] == "dirname") {
-        Logger::FInfo("adding autoload dir {}", term[1].asString());
-        package.addDirectory(term[1].asString());
+        dirs.emplace_back(term[1].asString());
       }
     }
-    return true;
+    return dirs;
   } catch (const folly::json::parse_error& e) {
     Logger::FError("Error JSON-parsing Autoload.Query = \"{}\": {}",
                    queryStr, e.what());
-    return false;
-  }
-}
-
-void addListToPackage(Package& package, const std::vector<std::string>& dirs,
-                     const CompilerOptions& po) {
-  namespace fs = std::filesystem;
-  for (auto const& dir : dirs) {
-    Logger::FInfo("adding autoload dir {}", dir);
-    package.addDirectory(dir);
+    return std::nullopt;
   }
 }
 
@@ -955,68 +951,6 @@ void logPhaseStats(const std::string& phase, const Package& package,
   stats.logSample(phase, sample);
 }
 
-// Compute a UnitIndex by parsing decls for all autoload-eligible files.
-// If no Autoload.Query is specified by RepoOptions, this just indexes
-// the input files.
-std::unique_ptr<UnitIndex> computeIndex(
-    const CompilerOptions& po,
-    StructuredLogEntry& sample,
-    TicketExecutor& executor,
-    extern_worker::Client& client
-) {
-  auto index = std::make_unique<UnitIndex>();
-  auto const indexUnit = [&] (std::string&& rpath, Package::IndexMeta&& meta) {
-    auto const path = std::make_shared<const std::string>(std::move(rpath));
-    auto insert = [&](auto const& names, auto& map, const char* kind) {
-      for (auto name : names) {
-        auto const ret = map.emplace(name, path);
-        if (!ret.second) {
-          Logger::FWarning("Duplicate {} {} in {} and {}",
-              kind, name->data(), *ret.first->second, *path
-          );
-        }
-      }
-    };
-    insert(meta.types, index->types, "type");
-    insert(meta.funcs, index->funcs, "function");
-    insert(meta.constants, index->constants, "constant");
-    insert(meta.modules, index->modules, "module");
-  };
-
-  Package indexPackage{po.inputDir, executor, client, po.coredump};
-  Timer indexTimer(Timer::WallTime, "indexing");
-
-  if (isIncrementalBuild(po)) {
-    if (!addInputsToPackage(indexPackage, po)) return nullptr;
-  } else {
-    auto const& repoFlags = RepoOptions::forFile(po.inputDir.c_str()).flags();
-    auto const& dirs = repoFlags.autoloadRepoBuildSearchDirs();
-    auto const queryStr = repoFlags.autoloadQuery();
-    if (!dirs.empty()) {
-      addListToPackage(indexPackage, dirs, po);
-    } else if (!queryStr.empty()) {
-      // Index the files specified by Autoload.Query
-      if (!addAutoloadQueryToPackage(indexPackage, queryStr)) return nullptr;
-    } else {
-      // index just the input files
-      if (!addInputsToPackage(indexPackage, po)) return nullptr;
-    }
-  }
-  if (!coro::blockingWait(indexPackage.index(indexUnit))) return nullptr;
-
-  logPhaseStats("index", indexPackage, client, sample,
-                indexTimer.getMicroSeconds());
-  Logger::FInfo("index size: types={} funcs={} constants={} modules={}",
-      index->types.size(),
-      index->funcs.size(),
-      index->constants.size(),
-      index->modules.size()
-  );
-  client.resetStats();
-
-  return index;
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 // Parses a file and produces an UnitEmitter. Used when we're not
@@ -1097,6 +1031,101 @@ using ParsedFiles = folly_concurrent_hash_map_simd<
   std::string,
   std::unique_ptr<ParsedFile>
 >;
+
+namespace {
+
+// Record that path defines name. If several files define it, keep the
+// one with the smallest path, so the choice doesn't depend on the order
+// in which files are indexed.
+template <typename Map>
+void indexSymbol(Map& map, const StringData* name, const UnitIndex::Path& path,
+                 const char* kind) {
+  auto [it, inserted] = map.emplace(name, path);
+  if (inserted) return;
+  Logger::FWarning("Duplicate {} {} in {} and {}",
+                   kind, name->data(), *it->second, *path);
+  // Entries are never removed, so if another thread replaced the entry
+  // first, re-read it and try again.
+  auto existing = it->second;
+  while (*existing > *path && !map.assign_if_equal(name, existing, path)) {
+    existing = map.find(name)->second;
+  }
+}
+
+// Map the symbols defined by the parsed files to the files defining them,
+// to find the files to parse on demand. If indexDirs is non-empty, only
+// the files in those directories are indexed, otherwise every parsed file
+// is.
+std::unique_ptr<UnitIndex> computeIndex(
+    const ParsedFiles& parsedFiles,
+    const std::vector<std::string>& indexDirs,
+    TicketExecutor& executor,
+    StructuredLogEntry& sample
+) {
+  Timer timer{Timer::WallTime, "indexing"};
+  std::vector<const ParsedFile*> files;
+  files.reserve(parsedFiles.size());
+  size_t totalFiles = 0;
+  for (auto const& [path, pf] : parsedFiles) {
+    if (!indexDirs.empty() && !Package::inAnyDirectory(path, indexDirs)) {
+      continue;
+    }
+    ++totalFiles;
+    auto const& error = pf->parseMeta.m_indexError;
+    if (!error.empty()) {
+      // Could not parse decls in this file. Compiler may fail, or produce
+      // a unit that fatals when run.
+      Logger::FWarning("Warning: decl-parser error in {}: {}", path, error);
+      continue;
+    }
+    files.emplace_back(pf.get());
+  }
+
+  auto index = std::make_unique<UnitIndex>();
+  auto const indexFiles = [&] (size_t begin, size_t end) -> coro::Task<void> {
+    for (auto i = begin; i < end; ++i) {
+      auto const& meta = files[i]->parseMeta;
+      auto const path =
+        std::make_shared<const std::string>(meta.m_filepath->toCppString());
+      auto const symbols = meta.indexedSymbols();
+      for (auto const n : symbols.types) {
+        indexSymbol(index->types, n, path, "type");
+      }
+      for (auto const n : symbols.funcs) {
+        indexSymbol(index->funcs, n, path, "function");
+      }
+      for (auto const n : symbols.constants) {
+        indexSymbol(index->constants, n, path, "constant");
+      }
+      for (auto const n : symbols.modules) {
+        indexSymbol(index->modules, n, path, "module");
+      }
+    }
+    co_return;
+  };
+
+  constexpr size_t kChunkSize = 10000;
+  std::vector<coro::TaskWithExecutor<void>> tasks;
+  for (size_t i = 0; i < files.size(); i += kChunkSize) {
+    tasks.emplace_back(co_withExecutor(
+      executor.sticky(),
+      indexFiles(i, std::min(i + kChunkSize, files.size()))
+    ));
+  }
+  coro::blockingWait(coro::collectAllRange(std::move(tasks)));
+
+  Logger::FInfo("index size: types={} funcs={} constants={} modules={}",
+      index->types.size(),
+      index->funcs.size(),
+      index->constants.size(),
+      index->modules.size()
+  );
+  sample.setInt("index_total_files", totalFiles);
+  sample.setInt("index_micros", timer.getMicroSeconds());
+  return index;
+}
+
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -1298,8 +1327,16 @@ bool process(CompilerOptions &po) {
   sample.setStr("extern_worker_impl", client->implName());
   sample.setStr("extern_worker_session", client->session());
 
-  auto index = computeIndex(po, sample, *executor, *client);
-  if (!index) return false;
+  // Directories whose files are indexed for parse-on-demand. In
+  // incremental builds, or if the repo doesn't configure any, every input
+  // file is indexed.
+  std::vector<std::string> indexDirs;
+  if (!isIncrementalBuild(po)) {
+    auto dirs = onDemandDirs(po.inputDir);
+    if (!dirs) return false;
+    indexDirs = std::move(*dirs);
+  }
+  std::unique_ptr<UnitIndex> index;
 
   // Always used, but we can clear it early to save memory.
   Optional<SymbolSets> unique;
@@ -1718,18 +1755,12 @@ bool process(CompilerOptions &po) {
     );
     Timer parseTimer(Timer::WallTime, "parsing");
 
-    // Parse the input files specified on the command line
+    // Parse the input files specified on the command line, and the files
+    // which may be pulled into the build on demand.
     if (!addInputsToPackage(*parsePackage, po)) return false;
-    if (!isIncrementalBuild(po)) {
-      auto const& repoFlags = RepoOptions::forFile(po.inputDir.c_str()).flags();
-      auto const& dirs = repoFlags.autoloadRepoBuildSearchDirs();
-      auto const queryStr = repoFlags.autoloadQuery();
-      if (!dirs.empty()) {
-        addListToPackage(*parsePackage, dirs, po);
-      } else if (!queryStr.empty()) {
-        // Parse all the files specified by Autoload.Query
-        if (!addAutoloadQueryToPackage(*parsePackage, queryStr)) return false;
-      }
+    for (auto const& dir : indexDirs) {
+      Logger::FInfo("adding autoload dir {}", dir);
+      parsePackage->addDirectory(dir);
     }
 
     if (!coro::blockingWait(parsePackage->parse(parseRemoteUnit))) {
@@ -1740,6 +1771,8 @@ bool process(CompilerOptions &po) {
                   parseTimer.getMicroSeconds());
     client->resetStats();
   }
+
+  index = computeIndex(*parsedFiles, indexDirs, *executor, sample);
 
   auto package = std::make_unique<Package>(
     po.inputDir,

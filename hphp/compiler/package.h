@@ -16,10 +16,12 @@
 
 #pragma once
 
+#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <set>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -228,18 +230,6 @@ struct Package {
     }
   };
 
-  // Index information collected during parsing, used to construct
-  // an autoload index for parse-on-demand.
-  struct IndexMeta: DeclNames {
-    // If not empty, indexing resulted in an ICE or had parse errors.
-    std::string error;
-
-    template<typename SerDe> void serde(SerDe& sd) {
-      DeclNames::serde(sd);
-      sd(error);
-    }
-  };
-
   // Metadata obtained during parsing. Includes SymbolRefs used to
   // drive on-demand parsing as well as toplevel decl names (from UEs)
   // for use later by HHBBC's whole-program Index.
@@ -283,6 +273,22 @@ struct Package {
     // Name of the module that this unit belongs to
     const StringData* m_module_use{nullptr};
 
+    // If not empty, why the file's symbols don't go in the UnitIndex.
+    // Symlinks (whose units only wrap their target's entrypoint) and hhas
+    // files aren't indexed, nor are files which neither the compiler nor
+    // the decl parser could parse.
+    std::string m_indexError;
+
+    // If the file failed to compile, the symbols the decl parser found in
+    // it. The unit defines nothing, but references to these symbols
+    // should still pull the file into the build. Few files fail, so this
+    // is a pointer rather than an Optional, which would make every
+    // ParseMeta 96 bytes bigger.
+    std::unique_ptr<DeclNames> m_declNames;
+
+    // The symbols to add to the UnitIndex for this file.
+    DeclNames indexedSymbols() const;
+
     template <typename SerDe> void serde(SerDe& sd) {
       sd(m_symbol_refs)
         (m_abort)
@@ -290,14 +296,11 @@ struct Package {
         (m_filepath)
         (m_packageOverride)
         (m_module_use)
+        (m_indexError)
+        (m_declNames)
         ;
     }
   };
-
-  using IndexCallback = std::function<void(std::string, IndexMeta)>;
-  using IndexMetaVec = std::vector<IndexMeta>;
-
-  folly::coro::Task<bool> index(const IndexCallback&);
 
   using UEVec = std::vector<std::unique_ptr<UnitEmitter>>;
   using FileMetaVec = std::vector<FileMeta>;
@@ -314,10 +317,19 @@ struct Package {
 
   folly::coro::Task<bool> parse(const ParseCallback&);
 
+  // Whether path is in any of the directories dirs. All are relative to
+  // the package root, as given to and found by the Package.
+  template <typename Dirs>
+  static bool inAnyDirectory(std::string_view path, const Dirs& dirs) {
+    return std::any_of(
+      dirs.begin(), dirs.end(),
+      [&] (const auto& dir) { return inDirectory(path, dir); }
+    );
+  }
+
   // These are meant to be called from extern-worker Jobs to perform
   // the actual parsing.
   static void parseInit(const Config&, FileMetaVec);
-  static IndexMetaVec indexFini();
   static ParseMetaVec parseFini();
   static UnitEmitterSerdeWrapper parseRun(const std::string&,
                                           const RepoOptionsFlags&);
@@ -340,6 +352,7 @@ struct Package {
                                bool);
 
 private:
+  static bool inDirectory(std::string_view path, std::string_view dir);
 
   struct FileAndSize {
     std::filesystem::path m_path;
@@ -383,10 +396,6 @@ private:
     std::vector<FileMeta>& metas,
     std::vector<folly::coro::Task<extern_worker::Ref<RepoOptionsFlags>>>& options
   );
-
-  folly::coro::Task<void> indexAll(const IndexCallback&);
-  folly::coro::Task<void> indexGroups(const IndexCallback&, Groups);
-  folly::coro::Task<void> indexGroup(const IndexCallback&, Group);
 
   folly::coro::Task<void> parseAll(const ParseCallback&);
   folly::coro::Task<void> parseGroups(Groups, const ParseCallback&);
@@ -460,8 +469,8 @@ struct UnitIndex final {
 };
 
 // Given the result of running `hackc::parse_symbols()`, create a
-// `Package::IndexMeta` containing the toplevel symbol names.
-Package::IndexMeta summary_of_symbols(const hackc::FileSymbols&);
+// `Package::DeclNames` containing the toplevel symbol names.
+Package::DeclNames summary_of_symbols(const hackc::FileSymbols&);
 
 ///////////////////////////////////////////////////////////////////////////////
 }

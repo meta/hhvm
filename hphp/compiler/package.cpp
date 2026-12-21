@@ -41,6 +41,7 @@
 #include "hphp/runtime/base/program-functions.h"
 #include "hphp/runtime/base/static-string-table.h"
 #include "hphp/runtime/vm/as.h"
+#include "hphp/runtime/vm/constant.h"
 #include "hphp/runtime/vm/func-emitter.h"
 #include "hphp/runtime/vm/preclass-emitter.h"
 #include "hphp/runtime/vm/type-alias-emitter.h"
@@ -388,7 +389,6 @@ createSymlinkWrapper(const std::string& fileName,
 
 Package::FileMetaVec s_fileMetas;
 Package::ParseMetaVec s_parseMetas;
-Package::IndexMetaVec s_indexMetas;
 
 size_t s_fileMetasIdx{0};
 
@@ -486,23 +486,45 @@ Package::ParseMetaVec Package::parseFini() {
   return std::move(s_parseMetas);
 }
 
-UnitEmitterSerdeWrapper
-Package::parseRun(const std::string& content,
-                  const RepoOptionsFlags& repoOptions) {
-  if (s_fileMetasIdx >= s_fileMetas.size()) {
-    throw Error{
-      fmt::format("Encountered {} inputs, but only {} file metas",
-                     s_fileMetasIdx+1, s_fileMetas.size())
-    };
+namespace {
+
+bool isHhas(const std::string& fileName) {
+  return Cfg::Eval::AllowHhas &&
+    folly::StringPiece(fileName).endsWith(".hhas");
+}
+
+// The names of the symbols the decl parser finds in a file, or null if
+// it can't parse it.
+std::unique_ptr<Package::DeclNames> declNames(
+    const std::string& fileName,
+    const std::string& content,
+    const RepoOptionsFlags& repoOptions,
+    std::string& error) {
+  hackc::DeclParserConfig decl_config;
+  repoOptions.initDeclConfig(decl_config);
+  try {
+    auto const symbols = hackc::parse_symbols(
+      decl_config,
+      fileName,
+      {(const uint8_t*)content.data(), content.size()}
+    );
+    return std::make_unique<Package::DeclNames>(summary_of_symbols(symbols));
+  } catch (const rust::Error& e) {
+    error = fmt::format("decl parser error: {}", e.what());
+    return nullptr;
   }
-  auto const& meta = s_fileMetas[s_fileMetasIdx++];
+}
+
+UnitEmitterSerdeWrapper compileFile(const Package::FileMeta& meta,
+                                    const std::string& content,
+                                    const RepoOptionsFlags& repoOptions) {
   auto const& fileName = meta.m_filename;
   auto const attributes = UnitEmitterAttributes::forRepoRelativePath(
     fileName, repoOptions
   );
 
   try {
-    if (Cfg::Eval::AllowHhas && folly::StringPiece(fileName).endsWith(".hhas")) {
+    if (isHhas(fileName)) {
       auto ue = assemble_string(
         content,
         fileName.c_str(),
@@ -549,10 +571,10 @@ Package::parseRun(const std::string& content,
         mode
       );
     } catch (const CompilerAbort& exn) {
-      ParseMeta meta;
-      meta.m_abort = exn.what();
-      meta.m_filepath = makeStaticString(fileName);
-      s_parseMetas.emplace_back(std::move(meta));
+      Package::ParseMeta parseMeta;
+      parseMeta.m_abort = exn.what();
+      parseMeta.m_filepath = makeStaticString(fileName);
+      s_parseMetas.emplace_back(std::move(parseMeta));
       return UnitEmitterSerdeWrapper{};
     }
 
@@ -578,6 +600,40 @@ Package::parseRun(const std::string& content,
       fmt::format("While parsing `{}`: {}", fileName, exn.what())
     };
   }
+}
+
+}
+
+UnitEmitterSerdeWrapper
+Package::parseRun(const std::string& content,
+                  const RepoOptionsFlags& repoOptions) {
+  if (s_fileMetasIdx >= s_fileMetas.size()) {
+    throw Error{
+      fmt::format("Encountered {} inputs, but only {} file metas",
+                     s_fileMetasIdx+1, s_fileMetas.size())
+    };
+  }
+  auto const& meta = s_fileMetas[s_fileMetasIdx++];
+  auto wrapper = compileFile(meta, content, repoOptions);
+  assertx(s_parseMetas.size() == s_fileMetasIdx);
+
+  auto& parseMeta = s_parseMetas.back();
+  auto const failed =
+    !wrapper.m_ue || wrapper.m_ue->m_fatalUnit || wrapper.m_ue->m_ICE;
+  if (meta.m_targetPath) {
+    // When/if this symlink is parsed, its UnitEmitter will be a generated
+    // stub function that calls the entrypoint of the target file (if any).
+    // Don't index it since we don't expect any external references to the
+    // generated stub entry point function.
+    parseMeta.m_indexError = "not indexing symlink";
+  } else if (isHhas(meta.m_filename)) {
+    parseMeta.m_indexError = "cannot index hhas";
+  } else if (failed) {
+    parseMeta.m_declNames = declNames(
+      meta.m_filename, content, repoOptions, parseMeta.m_indexError
+    );
+  }
+  return wrapper;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1151,262 +1207,6 @@ void Package::resolveOnDemand(OndemandInfo& out,
 
 ///////////////////////////////////////////////////////////////////////////////
 
-namespace {
-// Extern-worker job for computing the autoload-index from source files.
-struct IndexJob {
-  static std::string name() { return "hphpc-index"; }
-
-  static void init(const Package::Config& config,
-                   Package::FileMetaVec meta) {
-    Package::parseInit(config, std::move(meta));
-  }
-
-  static Package::IndexMetaVec fini() {
-    return Package::indexFini();
-  }
-
-  // The IndexMetas are returned together from fini(). run() must
-  // return something, so it returns an empty list of refs.
-  static Variadic<std::string> run(
-      const std::string& content,
-      const RepoOptionsFlags& repoOptions
-  );
-};
-
-Job<IndexJob> g_indexJob;
-}
-
-Package::IndexMetaVec Package::indexFini() {
-  assertx(s_fileMetasIdx == s_fileMetas.size());
-  assertx(s_indexMetas.size() == s_indexMetas.size());
-  finishJob();
-  return std::move(s_indexMetas);
-}
-
-// Index one source file: parse its decls and record the names of the
-// symbols it defines in an IndexMeta.
-Variadic<std::string> IndexJob::run(
-    const std::string& content,
-    const RepoOptionsFlags& repoOptions
-) {
-  if (s_fileMetasIdx >= s_fileMetas.size()) {
-    throw Error{
-      fmt::format("Encountered {} inputs, but only {} file metas",
-                     s_fileMetasIdx+1, s_fileMetas.size())
-    };
-  }
-  auto const& meta = s_fileMetas[s_fileMetasIdx++];
-  auto const& fileName = meta.m_filename;
-
-  auto const bail = [&](const char* message) {
-    Package::IndexMeta summary;
-    summary.error = message;
-    s_indexMetas.emplace_back(std::move(summary));
-    return Variadic<std::string>{};
-  };
-
-  if (meta.m_targetPath) {
-    // When/if this symlink is parsed, it's UnitEmitter will be a generated
-    // stub function that calls the entrypoint of the target file (if any).
-    // Don't index it since we don't expect any external references to the
-    // generated stub entry point function.
-    return bail("not indexing symlink");
-  }
-
-  if (Cfg::Eval::AllowHhas && folly::StringPiece(fileName).endsWith(".hhas")) {
-    return bail("cannot index hhas");
-  }
-
-  hackc::DeclParserConfig decl_config;
-  repoOptions.initDeclConfig(decl_config);
-  std::string declError;
-  auto const symbols = [&] () -> Optional<hackc::FileSymbols> {
-    try {
-      return hackc::parse_symbols(
-        decl_config,
-        fileName,
-        {(const uint8_t*)content.data(), content.size()}
-      );
-    } catch (const rust::Error& e) {
-      declError = fmt::format("decl parser error: {}", e.what());
-      return std::nullopt;
-    }
-  }();
-  if (!symbols) return bail(declError.c_str());
-
-  s_indexMetas.emplace_back(summary_of_symbols(*symbols));
-  return {};
-}
-
-coro::Task<bool> Package::index(const IndexCallback& callback) {
-  Logger::FInfo(
-    "indexing using {} threads using {}",
-    m_executor.numThreads(),
-    m_client.implName()
-  );
-
-  // TODO: index systemlib. But here is too late; they have already been
-  // parsed into UEs at startup, and not yet claimed.
-  co_await co_withExecutor(m_executor.sticky(), indexAll(callback));
-  co_return !m_failed.load();
-}
-
-coro::Task<void> Package::indexAll(const IndexCallback& callback) {
-  // Compute the groups to index
-  auto groups = co_await groupAll(m_directories, true, false);
-  Logger::FInfo("indexing {} groups", groups.size());
-
-  // Index all files
-  Timer timer{Timer::WallTime, "indexing files"};
-  co_await indexGroups(callback, std::move(groups));
-  co_return;
-}
-
-// Index all of the files in the given groups
-coro::Task<void> Package::indexGroups(const IndexCallback& callback,
-                                      Groups groups) {
-  if (groups.empty()) co_return;
-
-  // Kick off indexing. Each group gets its own sticky ticket (so
-  // earlier groups will get scheduling priority over later ones).
-  std::vector<coro::TaskWithExecutor<void>> tasks;
-  for (auto& group : groups) {
-    tasks.emplace_back(
-      co_withExecutor(m_executor.sticky(), indexGroup(callback, std::move(group)))
-    );
-  }
-  co_await coro::collectAllRange(std::move(tasks));
-  co_return;
-}
-
-// Index a group using extern-worker, invoke callback with each IndexMeta.
-coro::Task<void> Package::indexGroup(const IndexCallback& callback,
-                                     Group group) {
-  using namespace folly::gen;
-
-  // Make sure we're running on the thread we should be
-  co_await coro::co_reschedule_on_current_executor;
-
-  try {
-    // First build the inputs for the job
-    std::vector<std::filesystem::path> paths;
-    std::vector<FileMeta> metas;
-    std::vector<coro::Task<Ref<RepoOptionsFlags>>> options;
-    co_await prepareInputs(std::move(group), paths, metas, options);
-
-    if (paths.empty()) {
-      assertx(metas.empty());
-      assertx(options.empty());
-      co_return;
-    }
-
-    auto const workItems = paths.size();
-    Optional<std::vector<Ref<RepoOptionsFlags>>> storedOptions;
-
-    using ExecT = decltype(g_indexJob)::ExecT;
-    auto const doExec = [&] (
-        auto configRef, auto metasRef, auto fileRefs, auto metadata
-    ) -> coro::Task<ExecT> {
-      auto out = co_await m_client.exec(
-        g_indexJob,
-        std::make_tuple(*configRef, std::move(metasRef)),
-        std::move(fileRefs),
-        std::move(metadata)
-      );
-      co_return out;
-    };
-
-    using IndexInputs = std::tuple<
-      Ref<std::string>,
-      Ref<RepoOptionsFlags>
-    >;
-
-    auto [_, summariesRef] = co_await coro::co_invoke(
-      [&] () -> coro::Task<ExecT> {
-        // Try optimistic mode first. We won't actually store
-        // anything, just generate the Refs. If something isn't
-        // actually present in the workers, the execution will throw
-        // an exception. If everything is present, we've skipped a
-        // lot of work.
-        bool optimistic = m_client.supportsOptimistic();
-        for (;;) {
-          assertx(!metas.empty());
-          Client::ExecMetadata metadata{
-            .optimistic = optimistic,
-            .job_key = fmt::format("index {}", metas[0].m_filename)
-          };
-
-          auto [configRef, metasRef, fileRefs, optionRefs] =
-            co_await storeInputs(
-              optimistic, paths, metas, options, storedOptions, m_client,
-              m_config);
-          // "Tuplize" the input refs according to signature of IndexJob::run()
-          std::vector<IndexInputs> inputs;
-          inputs.reserve(workItems);
-          for (size_t i = 0; i < workItems; ++i) {
-            inputs.emplace_back(
-              std::move(fileRefs[i]),
-              std::move(optionRefs[i])
-            );
-          }
-          try {
-            co_return co_await doExec(
-              configRef, std::move(metasRef),
-              std::move(inputs), std::move(metadata)
-            );
-          } catch (const extern_worker::WorkerError&) {
-            throw;
-          } catch (const extern_worker::Error&) {
-            if (!optimistic) throw;
-            optimistic = false;
-          }
-        }
-      }
-    );
-
-    auto summaries = co_await m_client.load(summariesRef);
-    assertx(metas.size() == workItems);
-    always_assert(summaries.size() == workItems);
-    m_total += workItems;
-
-    // Process the summaries
-    for (size_t i = 0; i < workItems; ++i) {
-      auto& meta = metas[i];
-      auto& summary = summaries[i];
-      if (summary.error.empty()) {
-        callback(std::move(meta.m_filename), std::move(summary));
-      } else {
-        // Could not parse decls in this file. Compiler may fail, or produce
-        // a unit that fatals when run.
-        Logger::FWarning("Warning: decl-parser error in {}: {}",
-            meta.m_filename, summary.error
-        );
-      }
-    }
-    co_return;
-  } catch (const Exception& e) {
-    Logger::FError(
-      "Fatal: An unexpected exception was thrown while indexing: {}",
-      e.getMessage()
-    );
-    m_failed.store(true);
-  } catch (const Error& e) {
-    Logger::FError("Extern worker error while indexing: {}",
-                   e.what());
-    m_failed.store(true);
-  } catch (const std::exception& e) {
-    Logger::FError(
-      "Fatal: An unexpected exception was thrown while indexing: {}",
-      e.what()
-    );
-    m_failed.store(true);
-  } catch (...) {
-    Logger::Error("Fatal: An unexpected exception was thrown while indexing");
-    m_failed.store(true);
-  }
-  co_return;
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 coro::Task<bool> Package::emit(const UnitIndex& index,
@@ -1876,8 +1676,43 @@ coro::Task<Package::EmitInfo> Package::emitGroup(
   co_return EmitInfo{};
 }
 
-Package::IndexMeta HPHP::summary_of_symbols(const hackc::FileSymbols& symbols) {
-  Package::IndexMeta summary;
+Package::DeclNames Package::ParseMeta::indexedSymbols() const {
+  if (!m_indexError.empty()) return {};
+  if (m_declNames) return *m_declNames;
+
+  // Skip compiler-generated symbols: closures and memoize implementations
+  // (whose names contain a `$`, which a user-defined symbol can't), and the
+  // functions initializing constants.
+  auto const generated = [] (const StringData* name) {
+    return name->slice().find('$') != std::string::npos ||
+      Constant::nameFromFuncName(name);
+  };
+  DeclNames names;
+  for (auto const c : m_definitions.m_classes) {
+    if (!generated(c)) names.types.emplace_back(c);
+  }
+  for (auto const e : m_definitions.m_enums) names.types.emplace_back(e);
+  for (auto const t : m_definitions.m_typeAliases) names.types.emplace_back(t);
+  for (auto const f : m_definitions.m_funcs) {
+    if (!generated(f)) names.funcs.emplace_back(f);
+  }
+  names.constants = m_definitions.m_constants;
+  names.modules = m_definitions.m_modules;
+  return names;
+}
+
+bool Package::inDirectory(std::string_view path, std::string_view dir) {
+  if (!dir.empty() && FileUtil::isDirSeparator(dir.front())) {
+    dir.remove_prefix(1);
+  }
+  if (dir.empty()) return true;
+  if (!path.starts_with(dir)) return false;
+  return FileUtil::isDirSeparator(dir.back()) ||
+    (path.size() > dir.size() && FileUtil::isDirSeparator(path[dir.size()]));
+}
+
+Package::DeclNames HPHP::summary_of_symbols(const hackc::FileSymbols& symbols) {
+  Package::DeclNames summary;
   for (auto& e : symbols.types) {
     summary.types.emplace_back(makeStaticString(std::string(e)));
   }
