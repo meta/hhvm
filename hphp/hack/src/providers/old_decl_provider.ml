@@ -26,10 +26,19 @@ let old_decl_to_option (decl : 'a old_decl) : 'a option =
   | Rejected ->
     None
 
+let mismatch_equal_to_current_metric = "mismatched_old_decl_equal_to_current"
+
+let mismatched_old_decl_equal_to_current_count () : int =
+  Measure.get_count mismatch_equal_to_current_metric
+  |> Option.value ~default:0.
+  |> Int.of_float
+
 (* When validation is enabled, we only use a cached old decl if its decl hash
    matches the one we are expecting. *)
 let validate_old_decls
     (ctx : Provider_context.t)
+    ~(during_init : bool)
+    ~(get_current_decl : string -> 'a option)
     (expected_hashes : File_info.Decl_hash.t option S_map.t)
     (decls : 'a Rust_provider_backend.decl_with_hash option S_map.t) :
     'a old_decl S_map.t =
@@ -47,7 +56,14 @@ let validate_old_decls
                hash
                (File_info.Decl_hash_short.of_decl_hash expected_hash) ->
         Available decl
-      | _ -> Rejected
+      | (Some { Rust_provider_backend.decl; _ }, Some _) ->
+        if
+          (not during_init)
+          && Option.exists (get_current_decl name) ~f:(Poly.equal decl)
+        then
+          Measure.sample mismatch_equal_to_current_metric 1.;
+        Rejected
+      | (Some _, None) -> Rejected
     in
     S_map.mapi get_decl decls
   else
@@ -153,7 +169,14 @@ let get_old_classes_batch
         be
         File_info.{ empty_names with n_classes = names }
     in
-    let old_classes = validate_old_decls ctx old_names.n_classes old_classes in
+    let old_classes =
+      validate_old_decls
+        ctx
+        ~during_init
+        ~get_current_decl:(Rust_provider_backend.Decl.get_shallow_class be None)
+        old_names.n_classes
+        old_classes
+    in
     let old_classes =
       fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes
     in
@@ -281,10 +304,17 @@ let get_old_non_classes_batch
       let (_classes, old_funs, old_types, old_consts, old_modules) =
         Rust_provider_backend.Decl.get_old_defs be non_class_defs
       in
-      ( validate_old_decls ctx old_names.n_funs old_funs,
-        validate_old_decls ctx old_names.n_types old_types,
-        validate_old_decls ctx old_names.n_consts old_consts,
-        validate_old_decls ctx old_names.n_modules old_modules )
+      let validate get_current =
+        validate_old_decls
+          ctx
+          ~during_init
+          ~get_current_decl:(get_current be None)
+      in
+      let open Rust_provider_backend.Decl in
+      ( validate get_fun old_names.n_funs old_funs,
+        validate get_typedef old_names.n_types old_types,
+        validate get_gconst old_names.n_consts old_consts,
+        validate get_module old_names.n_modules old_modules )
     | _ ->
       ( S_map.map old_decl_of_option (Decl_heap.Funs.get_old_batch funs),
         S_map.map old_decl_of_option (Decl_heap.Typedefs.get_old_batch types),

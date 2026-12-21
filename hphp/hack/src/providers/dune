@@ -163,7 +163,8 @@
   provider_context
   remote_old_decl_client
   rust_provider_backend_stubs
-  shallow_classes_heap)
+  shallow_classes_heap
+  utils_core)
  (preprocess
   (pps ppx_deriving.std)))
 

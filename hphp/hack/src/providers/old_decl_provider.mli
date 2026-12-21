@@ -8,6 +8,11 @@
 
 open Shallow_decl_defs
 
+(** Number of incremental lookups in the current [Measure] scope where a cached
+    old decl had a known hash mismatch and was structurally equal to the current
+    decl, including positions. Completed worker measurements are merged here. *)
+val mismatched_old_decl_equal_to_current_count : unit -> int
+
 val get_old_classes_batch :
   Provider_context.t ->
   during_init:bool ->

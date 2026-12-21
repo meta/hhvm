@@ -700,6 +700,9 @@ let type_check_core
      the declarations defined in all changed files, and collect the set of
      files which need to be re-typechecked as a consequence of those changes. *)
   let reparsed = files_to_parse in
+  let count_before =
+    Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
+  in
   let { changed; to_recheck; to_recheck_deps; old_decl_missing_count } =
     do_redecl genv env ~reparsed ~defs_per_file ~naming_table ~cgroup_steps
   in
@@ -708,6 +711,19 @@ let type_check_core
     |> Telemetry.int_
          ~key:"old_decl_missing_count"
          ~value:old_decl_missing_count
+  in
+  let telemetry =
+    match Provider_context.get_backend ctx with
+    | Provider_backend.Rust_provider_backend _
+      when Typechecker_options.validate_old_decl_hashes
+             (Provider_context.get_tcopt ctx) ->
+      Telemetry.int_
+        telemetry
+        ~key:"mismatched_old_decl_equal_to_current_count"
+        ~value:
+          (Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
+          - count_before)
+    | _ -> telemetry
   in
 
   let hs = Shared_mem.SMTelemetry.heap_size () in

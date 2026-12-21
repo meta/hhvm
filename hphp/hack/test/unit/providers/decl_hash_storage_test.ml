@@ -277,6 +277,7 @@ let validation_context (backend : Rust_provider_backend.t) : Provider_context.t
     ~deps_mode:(Typing_deps_mode.InMemoryMode None)
 
 let assert_validated_decls
+    ?(during_init = false)
     (ctx : Provider_context.t)
     (names : File_info.names)
     (parsed : Direct_decl_parser.parsed_file_with_hashes)
@@ -286,14 +287,14 @@ let assert_validated_decls
   let classes =
     Old_decl_provider.get_old_classes_batch
       ctx
-      ~during_init:false
+      ~during_init
       ~old_names
       names.n_classes
   in
   let (funs, typedefs, consts, modules) =
     Old_decl_provider.get_old_non_classes_batch
       ctx
-      ~during_init:false
+      ~during_init
       ~old_names
       ~funs:names.n_funs
       ~types:names.n_types
@@ -378,6 +379,69 @@ let test_old_decl_hash_validation () : bool =
   in
   with_backend run
 
+(** A known hash mismatch counts once per cached decl equal to its current
+    value, including positions, during incremental validation. *)
+let test_mismatched_old_decl_equal_to_current_count () : bool =
+  let run { backend; path; parsed; names } =
+    let ctx = validation_context backend in
+    let old_text = contents "int" in
+    (* All five expected decls differ from the cache. For the module, only
+       its position changes when the preceding signatures get longer. *)
+    let expected =
+      Direct_decl_parser.decls_to_fileinfo path (parse path (contents "string"))
+    in
+    let old_names = File_info.Old_names.of_ids expected.ids in
+    let cache text =
+      let (_ : Direct_decl_parser.parsed_file_with_hashes) =
+        Rust_provider_backend.Decl.direct_decl_parse_and_cache backend path text
+      in
+      ()
+    in
+    let count = Old_decl_provider.mismatched_old_decl_equal_to_current_count in
+    let check
+        ?(ctx = ctx)
+        ?(during_init = false)
+        ?(old_names = old_names)
+        ?(present = false)
+        expected_delta
+        message =
+      let before = count () in
+      assert_validated_decls ~during_init ctx names parsed ~old_names ~present;
+      Asserter.Int_asserter.assert_equals
+        expected_delta
+        (count () - before)
+        message
+    in
+    cache old_text;
+    Rust_provider_backend.Decl.oldify_defs backend names;
+    check 0 "no current decl";
+    cache old_text;
+    check 5 "one identical current decl of each kind";
+    let matching = Direct_decl_parser.decls_to_fileinfo path parsed in
+    check
+      ~old_names:(File_info.Old_names.of_ids matching.ids)
+      ~present:true
+      0
+      "matching hashes";
+    check ~during_init:true 0 "initialization";
+    check
+      ~old_names:(File_info.Old_names.of_names names)
+      0
+      "unknown expected hashes";
+    let disabled =
+      Provider_context.map_tcopt
+        ctx
+        ~f:(Global_options.set ~tco_validate_old_decl_hashes:false)
+    in
+    check ~ctx:disabled ~present:true 0 "disabled validation";
+    (* Invalidate the current decl caches before reparsing the shifted file. *)
+    Rust_provider_backend.Decl.remove_defs backend names;
+    cache
+      (String.substr_replace_first old_text ~pattern:"<?hh\n" ~with_:"<?hh\n\n");
+    check 0 "even a position-only difference excludes a decl"
+  in
+  with_backend run
+
 let () =
   let config =
     {
@@ -400,4 +464,6 @@ let () =
       ("lazy insertion", test_lazy_insertion);
       ("local changes", test_local_changes);
       ("old declaration hash validation", test_old_decl_hash_validation);
+      ( "count mismatched old decls equal to current",
+        test_mismatched_old_decl_equal_to_current_count );
     ]
