@@ -1867,7 +1867,7 @@ size_t relocateImpl(Env& env) {
 //////////////////////////////////////////////////////////////////////
 
 void adjustInstruction(RelocationInfo& rel, Instruction* instr,
-                       Instruction* end, bool live) {
+                       Instruction* end) {
   auto const load = LoadLiteral::at(instr, end);
   auto const isAddressImmediate =
     rel.isAddressImmediate(reinterpret_cast<TCA>(instr));
@@ -1878,13 +1878,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
   if (load && load.isFar()) {
     auto const target = reinterpret_cast<TCA>(load.literalAddress(instr));
     if (auto const adjusted = rel.adjustedAddressAfter(target)) {
-      // setTarget() may rewrite both instructions in the pair.
-      // DataBlock::syncDirect() makes the writes visible but does not make the
-      // two-instruction update atomic for concurrently executing code.
-      always_assert_flog(
-        !live,
-        "Can't adjust ADRP/LDR literal load for a live region.\n"
-      );
       auto const setTarget = load.setTarget(Instruction::Cast(adjusted), instr);
       always_assert_flog(
         setTarget,
@@ -1946,9 +1939,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
    *   LDR (literal)
    *   ADRP + LDR
    *   MOV/MOVK
-   *
-   * Note: We can't atomically rewrite multiple instructions, so multi-word
-   *       ADRP/LDR and MOV/MOVK adjustments assert when live.
    */
   if (load && !load.isFar()) {
     adjustLiteralLoadImmediate(
@@ -1968,8 +1958,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
       reinterpret_cast<TCA>(target)
     );
     if (adjusted && rel.isAddressImmediate(reinterpret_cast<TCA>(instr))) {
-      always_assert_flog(!live, "Can't adjust MOV/MOVK for a live region.\n");
-
       // Truncate to 32 bits if the original sequence used a 32-bit register.
       if (regSize == 32) {
         always_assert_flog(
@@ -2007,8 +1995,7 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
 }
 
 void adjustInstructions(RelocationInfo& rel,
-                        Instruction* start, Instruction* end,
-                        bool live) {
+                        Instruction* start, Instruction* end) {
   // Find the literals
   InstrSet literals = findLiterals(start, end);
 
@@ -2019,7 +2006,7 @@ void adjustInstructions(RelocationInfo& rel,
     }
 
     auto const load = LoadLiteral::at(instr, end);
-    adjustInstruction(rel, instr, end, live);
+    adjustInstruction(rel, instr, end);
     if (load && load.isFar()) {
       instr = instr->GetNextInstruction();
     }
@@ -2042,7 +2029,7 @@ void adjustForRelocation(RelocationInfo& rel) {
 /*
  * This will update a single range that might refer to relocated code (such
  * as the cold code corresponding to a tracelet).  The range being adjusted
- * may or may not have been relocated.
+ * may or may not have been relocated, but must not be live.
  */
 void adjustForRelocation(RelocationInfo& rel, TCA srcStart, TCA srcEnd) {
   auto start = Instruction::Cast(rel.adjustedAddressAfter(srcStart));
@@ -2055,7 +2042,7 @@ void adjustForRelocation(RelocationInfo& rel, TCA srcStart, TCA srcEnd) {
     always_assert(end);
   }
 
-  adjustInstructions(rel, start, end, false);
+  adjustInstructions(rel, start, end);
 }
 
 /*
