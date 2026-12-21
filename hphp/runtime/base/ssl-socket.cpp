@@ -367,6 +367,23 @@ bool SSLSocket::handleError(int64_t nr_bytes, bool is_init) {
     /* some other error */
     ecode = ERR_get_error();
     switch (ERR_GET_REASON(ecode)) {
+#ifdef SSL_R_UNEXPECTED_EOF_WHILE_READING
+    // To preserve existing behavior, treat all unclean TLS shutdowns
+    // as clean exits. This is arguably not the correct thing to do
+    // as this opens HHVM to truncation attacks. We rely on
+    // a higher level protocol with correct length indicators (e.g.
+    // HTTP)
+    case SSL_R_UNEXPECTED_EOF_WHILE_READING:
+      if (ERR_GET_LIB(ecode) == ERR_LIB_SSL) {
+        ERR_clear_error();
+        SSL_set_shutdown(m_data->m_handle,
+                         SSL_SENT_SHUTDOWN|SSL_RECEIVED_SHUTDOWN);
+        setEof(true);
+        retry = false;
+        break;
+      }
+      [[fallthrough]];
+#endif
     case SSL_R_NO_SHARED_CIPHER:
       raise_warning("SSL_R_NO_SHARED_CIPHER: no suitable shared cipher "
                     "could be used.  This could be because the server is "
