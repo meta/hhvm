@@ -52,6 +52,7 @@
 #include "hphp/util/exception.h"
 #include "hphp/util/extern-worker.h"
 #include "hphp/util/hash.h"
+#include "hphp/util/jemalloc-util.h"
 #include "hphp/util/logger.h"
 #include "hphp/util/multiglob.h"
 #include "hphp/util/timer.h"
@@ -983,6 +984,15 @@ bool Package::parseLocally(const LocalParseCallback& callback) {
 
   auto const numThreads = m_executor.numThreads();
   Logger::FInfo("parsing using {} threads in-process", numThreads);
+
+  // Every parse thread allocates and frees a lot of short-lived memory
+  // (HackC's ASTs, unit emitters, serialization buffers). The next files
+  // reuse it, so returning it to the OS in between would only interrupt
+  // all the threads for nothing (see SuspendJEMallocPurging).
+  Optional<SuspendJEMallocPurging> suspendPurging;
+  if (Option::SuspendJemallocPurgingDuringParse) {
+    suspendPurging.emplace();
+  }
 
   // Find the initial set of groups.
   auto groups = coro::blockingWait(

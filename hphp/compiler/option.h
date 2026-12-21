@@ -75,6 +75,8 @@ struct Option {
    */
   static int ParserThreadCount;
 
+  static bool SuspendJemallocPurgingDuringParse;
+
   /*
    * The number of files (on average) we'll group together for a
    * worker during parsing. Files in directories (including sub-dirs)

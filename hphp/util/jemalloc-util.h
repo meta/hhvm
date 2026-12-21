@@ -23,6 +23,11 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <vector>
+
+#include <sys/types.h>
+
+#include "hphp/util/optional.h"
 
 namespace HPHP {
 
@@ -93,6 +98,28 @@ int jemalloc_pprof_dump(const std::string& prefix, bool force);
  * not null, sets an error message in *errStr.
  */
 bool purge_all(std::string* errStr = nullptr);
+
+/*
+ * RAII guard to stop jemalloc returning freed memory to the OS until the
+ * guard is destroyed. Returning memory (via madvise) causes a TLB flush for
+ * every CPU running one of our threads, so it can be useful to pause it
+ * during CPU heavy work, provided we know it won't cause memory starvation
+ * issues.
+ */
+struct SuspendJEMallocPurging {
+  SuspendJEMallocPurging();
+  ~SuspendJEMallocPurging();
+  SuspendJEMallocPurging(const SuspendJEMallocPurging&) = delete;
+  SuspendJEMallocPurging& operator=(const SuspendJEMallocPurging&) = delete;
+
+private:
+  Optional<ssize_t> m_dirtyDefault;
+  Optional<ssize_t> m_muzzyDefault;
+  // The decay settings of the arenas which existed when suspending,
+  // indexed by arena.
+  std::vector<Optional<ssize_t>> m_dirty;
+  std::vector<Optional<ssize_t>> m_muzzy;
+};
 
 #ifndef USE_JEMALLOC
 

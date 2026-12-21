@@ -52,6 +52,7 @@ bool Option::GenerateBinaryHHBC = false;
 bool Option::NoOutputHHBC = false;
 
 int Option::ParserThreadCount = 0;
+bool Option::SuspendJemallocPurgingDuringParse = true;
 
 // These default sizes were selected by experimentation
 const int Option::kDefaultParserGroupSize = 500;
@@ -147,6 +148,9 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
   if (ParserThreadCount <= 0) {
     ParserThreadCount = Process::GetCPUCount();
   }
+
+  Config::Bind(SuspendJemallocPurgingDuringParse, ini, config,
+               "SuspendJemallocPurgingDuringParse", true);
 
   Config::Bind(ForceEnableSymbolRefs, ini, config,
                "ForceEnableSymbolRefs", false);

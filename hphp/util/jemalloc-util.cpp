@@ -139,4 +139,59 @@ bool purge_all(std::string* errStr) {
   return false;
 }
 #endif // USE_JEMALLOC
+
+namespace {
+
+unsigned numArenas() {
+  unsigned arenas = 0;
+  if (mallctlRead<unsigned, true>("arenas.narenas", &arenas)) return 0;
+  return arenas;
+}
+
+std::string arenaDecay(unsigned arena, const char* kind) {
+  return "arena." + std::to_string(arena) + "." + kind + "_decay_ms";
+}
+
+// Set the decay to -1 (never purge), returning the old value. This fails
+// for arenas which haven't been initialized, which is fine.
+Optional<ssize_t> suspendDecay(const std::string& name) {
+  ssize_t decay;
+  if (mallctlReadWrite<ssize_t, true>(name.c_str(), &decay, -1)) {
+    return std::nullopt;
+  }
+  return decay;
+}
+
+void restoreDecay(const std::string& name, Optional<ssize_t> decay) {
+  if (decay) mallctlWrite<ssize_t, true>(name.c_str(), *decay);
+}
+
+}
+
+SuspendJEMallocPurging::SuspendJEMallocPurging() {
+  auto const arenas = numArenas();
+  m_dirty.reserve(arenas);
+  m_muzzy.reserve(arenas);
+  for (unsigned i = 0; i < arenas; ++i) {
+    m_dirty.emplace_back(suspendDecay(arenaDecay(i, "dirty")));
+    m_muzzy.emplace_back(suspendDecay(arenaDecay(i, "muzzy")));
+  }
+  m_dirtyDefault = suspendDecay("arenas.dirty_decay_ms");
+  m_muzzyDefault = suspendDecay("arenas.muzzy_decay_ms");
+}
+
+SuspendJEMallocPurging::~SuspendJEMallocPurging() {
+  restoreDecay("arenas.dirty_decay_ms", m_dirtyDefault);
+  restoreDecay("arenas.muzzy_decay_ms", m_muzzyDefault);
+  // Arenas created while suspended took the suspended defaults, so give
+  // them the original defaults.
+  for (unsigned i = 0, n = numArenas(); i < n; ++i) {
+    auto const existed = i < m_dirty.size();
+    restoreDecay(arenaDecay(i, "dirty"),
+                 existed && m_dirty[i] ? m_dirty[i] : m_dirtyDefault);
+    restoreDecay(arenaDecay(i, "muzzy"),
+                 existed && m_muzzy[i] ? m_muzzy[i] : m_muzzyDefault);
+  }
+}
+
 }
