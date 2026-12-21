@@ -965,6 +965,7 @@ Optional<Package::Groups> Package::globInputGroups() {
         Logger::FWarning("Not following symlink to directory {}", full);
         continue;
       }
+      m_edenSymlinks.insert(path);
     }
     if (Option::PackageExcludeFiles.count(path) ||
         Option::IsFileExcluded(path, Option::PackageExcludePatterns)) {
@@ -980,7 +981,9 @@ Optional<Package::Groups> Package::globInputGroups() {
     auto const end = std::min(files.size(), i + Option::ParserGroupSize);
     groups.emplace_back(Group{
       {std::make_move_iterator(files.begin() + i),
-       std::make_move_iterator(files.begin() + end)}
+       std::make_move_iterator(files.begin() + end)},
+      0,
+      /* m_eden */ true
     });
   }
   groupListedFiles(groups);
@@ -1185,6 +1188,10 @@ bool Package::parseLocally(const LocalParseCallback& callback) {
   }
   done.wait();
   m_inputMicros = std::chrono::microseconds{timer.getMicroSeconds()};
+  if (auto const fallbacks = m_edenReadFallbacks.load()) {
+    Logger::FWarning("Read {} files from disk after EdenFS didn't return them",
+                     fallbacks);
+  }
   return !m_failed.load();
 }
 
@@ -1400,6 +1407,7 @@ coro::Task<void> Package::parseGroup(
 void Package::parseGroupLocally(Group group,
                                 const LocalParseCallback& callback) {
   try {
+    auto const edenRead = group.m_eden && Option::ParserEdenRead;
     LocalFiles files;
     files.reserve(group.m_files.size());
     for (auto& fileName : group.m_files) {
@@ -1407,7 +1415,10 @@ void Package::parseGroupLocally(Group group,
 
       std::string fullPath;
       Optional<std::string> targetPath;
-      if (!statFile(fileName, m_root, fullPath, targetPath)) {
+      if (edenRead && !m_edenSymlinks.contains(fileName.native())) {
+        // The glob already told us this is a file.
+        fullPath = createFullPath(fileName, m_root);
+      } else if (!statFile(fileName, m_root, fullPath, targetPath)) {
         Logger::FError("Fatal: Unable to stat/parse {}", fileName.native());
         m_failed.store(true);
         continue;
@@ -1427,6 +1438,7 @@ void Package::parseGroupLocally(Group group,
       }
     }
     if (files.empty()) return;
+    if (edenRead) readFromEden(files);
 
     auto const numFiles = files.size();
     callback(std::move(files));
@@ -1447,6 +1459,39 @@ void Package::parseGroupLocally(Group group,
     Logger::Error("Fatal: An unexpected exception was thrown while parsing");
     m_failed.store(true);
   }
+}
+
+// Read the files (other than symlinks) through EdenFS. Any it doesn't
+// return are left to be read from the filesystem.
+void Package::readFromEden(LocalFiles& files) {
+  std::vector<std::string> paths;
+  std::vector<size_t> indices;
+  for (size_t i = 0, n = files.size(); i < n; ++i) {
+    if (files[i].m_meta.m_targetPath) continue;
+    paths.emplace_back(m_edenPrefix + files[i].m_meta.m_filename);
+    indices.emplace_back(i);
+  }
+  if (paths.empty()) return;
+
+  auto result = m_eden->readFiles(paths);
+  always_assert(result.m_contents.size() == indices.size());
+  size_t missing = 0;
+  for (size_t i = 0, n = indices.size(); i < n; ++i) {
+    if (!result.m_contents[i]) {
+      ++missing;
+      continue;
+    }
+    files[indices[i]].m_content = std::move(*result.m_contents[i]);
+  }
+  if (!missing) return;
+  // Only the first few, since under load EdenFS may shed many requests.
+  constexpr size_t kMaxWarnings = 10;
+  if (m_edenReadWarnings++ < kMaxWarnings) {
+    Logger::FWarning("Unable to read {} of {} files through EdenFS, reading "
+                     "them from disk instead (first error: {})",
+                     missing, paths.size(), result.m_error);
+  }
+  m_edenReadFallbacks += missing;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

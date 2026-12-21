@@ -17,6 +17,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +61,21 @@ struct Mount {
   // which is relative to the mount root, skipping ones starting with
   // '.'.
   virtual std::vector<std::string> listDirectories(const std::string& dir) = 0;
+
+  struct ReadResult {
+    // Each file's working copy contents, or std::nullopt if EdenFS
+    // didn't return them.
+    std::vector<std::optional<std::string>> m_contents;
+    // Why the first file EdenFS didn't return failed, if any did.
+    std::string m_error;
+  };
+
+  // Read the files, which are relative to the mount root. Unlike the
+  // other methods, this doesn't throw on errors talking to EdenFS: a file
+  // EdenFS fails to return (because it doesn't exist, or EdenFS shed the
+  // request under load, or the connection broke) is std::nullopt, and
+  // doesn't fail the others.
+  virtual ReadResult readFiles(const std::vector<std::string>& paths) = 0;
 };
 
 // Whether this build has EdenFS support (an implementation is linked in).

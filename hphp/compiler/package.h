@@ -325,6 +325,8 @@ struct Package {
     std::string m_fullPath;
     // Owned by the RepoOptions cache.
     const RepoOptionsFlags* m_repoOptions;
+    // The file's contents, if they've already been read.
+    Optional<std::string> m_content;
   };
   using LocalFiles = std::vector<LocalFile>;
   using LocalParseCallback = std::function<void(LocalFiles)>;
@@ -397,6 +399,8 @@ private:
   struct Group {
     std::vector<std::filesystem::path> m_files;
     size_t m_size{0};
+    // The files were found by an EdenFS glob.
+    bool m_eden{false};
   };
 
   using Groups = std::vector<Group>;
@@ -449,6 +453,7 @@ private:
   folly::coro::Task<void> parseGroups(Groups, const ParseCallback&);
   folly::coro::Task<void> parseGroup(Group, const ParseCallback&);
   void parseGroupLocally(Group, const LocalParseCallback&);
+  void readFromEden(LocalFiles&);
 
   void logBuildInfo(std::vector<SymbolRefEdge>&, std::vector<FileInBuildInfo>&,
                     const Package::EmitInfo&, bool, bool);
@@ -493,6 +498,12 @@ private:
   // mount root (empty, or ending with a slash).
   std::unique_ptr<edenfs::Mount> m_eden;
   std::string m_edenPrefix;
+  // Symlinks found by the EdenFS glob.
+  hphp_fast_set<std::string> m_edenSymlinks;
+  // How many reads through EdenFS failed, and how many files were read
+  // from disk instead as a result.
+  std::atomic<size_t> m_edenReadWarnings{0};
+  std::atomic<size_t> m_edenReadFallbacks{0};
 
   TicketExecutor& m_executor;
   extern_worker::Client& m_client;

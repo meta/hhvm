@@ -106,6 +106,15 @@ struct Option {
   static int ParserEdenGlobConcurrency;
 
   /*
+   * Whether to read the files found by the EdenFS glob (ParserEdenGlob)
+   * through EdenFS's Thrift API instead of the filesystem. Set to true,
+   * false, or default (the default), which is true when ParseInProcess
+   * is set and this build has EdenFS support. This only applies when
+   * parsing in-process (`ParseInProcess`).
+   */
+  static bool ParserEdenRead;
+
+  /*
    * When an ActiveDeployment is specified, we disable SymbolRefs
    * logic and only compile the requested files. This option will
    * be used to force include SymbolRefs even when ActiveDeployment

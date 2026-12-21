@@ -1224,9 +1224,10 @@ bool process(CompilerOptions &po) {
   }
   // Fail rather than quietly walking the directories if a build which
   // asks for EdenFS doesn't link in its implementation.
-  if (Option::ParserEdenGlob && !edenfs::supported()) {
-    Logger::Error("ParserEdenGlob requires EdenFS support, which this "
-                  "build doesn't have");
+  if ((Option::ParserEdenGlob || Option::ParserEdenRead) &&
+      !edenfs::supported()) {
+    Logger::Error("ParserEdenGlob and ParserEdenRead require EdenFS "
+                  "support, which this build doesn't have");
     return false;
   }
 
@@ -1634,7 +1635,9 @@ bool process(CompilerOptions &po) {
     keys.reserve(files.size());
     for (auto& file : files) {
       std::string content;
-      if (!folly::readFile(file.m_fullPath.c_str(), content)) {
+      if (file.m_content) {
+        content = std::move(*file.m_content);
+      } else if (!folly::readFile(file.m_fullPath.c_str(), content)) {
         throw Error{
           fmt::format("Unable to read {}: {}", file.m_fullPath,
                       folly::errnoStr(errno))
@@ -1845,8 +1848,9 @@ bool process(CompilerOptions &po) {
     // A remote store could need that same executor to resume, deadlocking
     // if all parser threads are blocked waiting for their stores.
     assertx(!parseLocally || client->usingSubprocess());
-    if (!parseLocally && Option::ParserEdenGlob) {
-      Logger::FInfo("ParserEdenGlob only applies when parsing in-process");
+    if (!parseLocally && (Option::ParserEdenGlob || Option::ParserEdenRead)) {
+      Logger::FInfo("ParserEdenGlob and ParserEdenRead only apply when "
+                    "parsing in-process");
     }
     auto const parsed = parseLocally
       ? parsePackage->parseLocally(parseLocalUnit)

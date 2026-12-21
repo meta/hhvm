@@ -69,6 +69,7 @@ bool Option::ParserEdenGlob = false;
 // 8) threads by default (thrift:prefetch-num-servicing-threads). More
 // concurrent requests than that would just queue.
 int Option::ParserEdenGlobConcurrency = 8;
+bool Option::ParserEdenRead = false;
 
 bool Option::ForceEnableSymbolRefs = false;
 bool Option::UseExternWorkerForFullAnalysis = false;
@@ -204,6 +205,8 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
                                 ParseInProcess && edenfs::supported());
   Config::Bind(ParserEdenGlobConcurrency, ini, config,
                "ParserEdenGlobConcurrency", ParserEdenGlobConcurrency);
+  ParserEdenRead = bindTriState(ini, config, "ParserEdenRead",
+                                ParseInProcess && edenfs::supported());
 
   // Use case id for remote extern worker implementation.
   // If empty, use the builtin Subprocess impl.
