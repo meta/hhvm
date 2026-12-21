@@ -7,6 +7,8 @@
 
 #include "watchman/watchman_system.h"
 
+#include <string>
+
 #include <folly/String.h>
 #include <folly/portability/GTest.h>
 #include "watchman/thirdparty/jansson/jansson.h"
@@ -66,4 +68,19 @@ TEST(WildMatch, tests) {
   for (auto& test_case_data : test_cases.value().array()) {
     run_test(test_case_data);
   }
+}
+
+TEST(WildMatch, star_aborts_when_following_literal_is_absent) {
+  EXPECT_EQ(wildmatch("*b", "aaa", 0, nullptr), WM_ABORT_ALL);
+  EXPECT_EQ(wildmatch("*b", "a/b", WM_PATHNAME, nullptr), WM_ABORT_TO_STARSTAR);
+  EXPECT_EQ(
+      wildmatch("*b", "a/b", WM_PATHNAME | WM_PERIOD, nullptr), WM_NOMATCH);
+  EXPECT_EQ(
+      wildmatch("*b", "aaa", WM_PATHNAME | WM_PERIOD, nullptr), WM_ABORT_ALL);
+  std::string longName(250, 'a');
+  longName.push_back('c');
+  EXPECT_EQ(
+      wildmatch(
+          "*a*a*a*a*b", longName.c_str(), WM_PATHNAME | WM_PERIOD, nullptr),
+      WM_ABORT_ALL);
 }

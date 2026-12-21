@@ -190,8 +190,15 @@ static int dowild(const uchar *p, const uchar *text, unsigned int flags)
 							break;
 						text++;
 					}
-					if (t_ch != p_ch)
-						return WM_NOMATCH;
+					if (t_ch != p_ch) {
+						if (t_ch == '\0') {
+							return WM_ABORT_ALL;
+						}
+						if (flags & WM_PERIOD) {
+							return WM_NOMATCH;
+						}
+						return WM_ABORT_TO_STARSTAR;
+					}
 				}
 				if (pattern_needs_leading_period)
 					return WM_NOMATCH;
