@@ -275,6 +275,7 @@ bool opcodeMayRaise(Opcode opc) {
   case IsTypeStructShallow:
     return Cfg::Eval::IsExprEnableUnresolvedWarning ||
            Cfg::Eval::IsVecNotices ||
+           Cfg::Eval::NoticeOnMethCallerHelperIsObject ||
            Cfg::Eval::WarnOnImplicitCoercionOfEnumValue;
 
   case StaticAnalysisError:

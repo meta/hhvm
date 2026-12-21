@@ -1647,10 +1647,6 @@ Array resolveTSImpl(TSEnv& env, const TSCtx& ctx, const Array& arr) {
       newarr.set(s_union_types, Variant(resolveUnion(env, ctx, arr)));
       break;
 
-    case TypeStructure::Kind::T_object:
-      env.invalidType = true;
-      return arr.toDict();
-
     case TypeStructure::Kind::T_class_ptr:
     case TypeStructure::Kind::T_class_or_classname:
       // TODO(T199611023) Resolve generics here when we're ready to allow this
@@ -1673,6 +1669,7 @@ Array resolveTSImpl(TSEnv& env, const TSCtx& ctx, const Array& arr) {
     case TypeStructure::Kind::T_trait:
     case TypeStructure::Kind::T_enum:
     case TypeStructure::Kind::T_nonnull:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_null:
     case TypeStructure::Kind::T_nothing:
     case TypeStructure::Kind::T_dynamic:

@@ -1229,7 +1229,6 @@ bool emitIsTypeStructWithoutResolvingIfPossible(
       push(env, mc.elseDo([&]{ return cns(env, false); }));
       return true;
     }
-    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_typevar:
     case TypeStructure::Kind::T_fun:
     case TypeStructure::Kind::T_trait:
@@ -1240,6 +1239,7 @@ bool emitIsTypeStructWithoutResolvingIfPossible(
       if (!t->type().maybe(TRes)) return fail();
       return false;
     }
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_enum:
     case TypeStructure::Kind::T_tuple:
     case TypeStructure::Kind::T_shape:

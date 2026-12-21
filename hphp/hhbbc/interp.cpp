@@ -2966,27 +2966,27 @@ void in(ISS& env, const bc::IssetS& op) {
 
 void in(ISS& env, const bc::IssetG&) { popC(env); push(env, TBool); }
 
-void isTypeObj(ISS& env, const Type& ty) {
-  if (!ty.couldBe(BObj)) return push(env, TFalse);
+Type isTypeObj(ISS& env, const Type& ty) {
+  if (!ty.couldBe(BObj)) return TFalse;
   if (ty.subtypeOf(BObj)) {
     auto const incompl = objExact(
       builtin_class(env.index, s_PHP_Incomplete_Class.get()));
     if (Cfg::Eval::BuildMayNoticeOnMethCallerHelperIsObject) {
       auto const c =
         objExact(builtin_class(env.index, s_MethCallerHelper.get()));
-      if (ty.couldBe(c)) return push(env, TBool);
+      if (ty.couldBe(c)) return TBool;
     }
-    if (!ty.couldBe(incompl))  return push(env, TTrue);
-    if (ty.subtypeOf(incompl)) return push(env, TFalse);
+    if (!ty.couldBe(incompl))  return TTrue;
+    if (ty.subtypeOf(incompl)) return TFalse;
   }
-  push(env, TBool);
+  return TBool;
 }
 
 void isTypeImpl(ISS& env, const Type& locOrCell, IsTypeOp subop) {
   switch (subop) {
     case IsTypeOp::Scalar: return push(env, TBool);
     case IsTypeOp::LegacyArrLike: return push(env, TBool);
-    case IsTypeOp::Obj: return isTypeObj(env, locOrCell);
+    case IsTypeOp::Obj: return push(env, isTypeObj(env, locOrCell));
     case IsTypeOp::Func:
       // If it is TFunc, it may still be meth_caller.
       if (locOrCell.couldBe(TFunc)) return push(env, TBool);
@@ -3183,6 +3183,8 @@ void isTypeStructImpl(ISS& env, SArray inputTS) {
     case TypeStructure::Kind::T_mixed:
     case TypeStructure::Kind::T_dynamic:
       return result(TTrue);
+    case TypeStructure::Kind::T_object:
+      return result(isTypeObj(env, t));
     case TypeStructure::Kind::T_nonnull:
       if (is_definitely_null) return result(TFalse);
       if (is_definitely_not_null) return result(TTrue);
@@ -3248,7 +3250,6 @@ void isTypeStructImpl(ISS& env, SArray inputTS) {
       // TODO(T199611023) Do nothing until we're ready to enforce the inner type
       return result(TBool);
     case TypeStructure::Kind::T_class_or_classname:
-    case TypeStructure::Kind::T_object:
       return result(TBool);
   }
 

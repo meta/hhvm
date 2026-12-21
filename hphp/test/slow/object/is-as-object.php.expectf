@@ -1,0 +1,31 @@
+=== instance ===
+is: bool(true)
+as: pass
+=== closure ===
+is: bool(true)
+as: pass
+=== function pointer ===
+is: bool(false)
+as: Expected object, got func
+=== meth_caller ===
+is: 
+Notice: is_object() called on MethCaller in %s/test/slow/object/is-as-object.php on line 8
+bool(true)
+as: 
+Notice: is_object() called on MethCaller in %s/test/slow/object/is-as-object.php on line 11
+pass
+=== incomplete class ===
+is: bool(false)
+as: Expected object, got __PHP_Incomplete_Class
+=== class pointer ===
+is: bool(false)
+as: Expected object, got class
+=== vec ===
+is: bool(false)
+as: Expected object, got HH\vec
+=== string ===
+is: bool(false)
+as: Expected object, got string
+=== null ===
+is: bool(false)
+as: Expected object, got null

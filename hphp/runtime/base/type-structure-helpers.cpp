@@ -749,6 +749,9 @@ bool checkTypeStructureMatchesTVImpl(
     case TypeStructure::Kind::T_any_array:
       return isArrayLikeType(type);
 
+    case TypeStructure::Kind::T_object:
+      return is_object(&c1);
+
     case TypeStructure::Kind::T_enum: {
       assertx(ts.exists(s_classname));
       auto const cls = Class::load(ts[s_classname].asCStrRef().get());
@@ -920,7 +923,6 @@ bool checkTypeStructureMatchesTVImpl(
 
     case TypeStructure::Kind::T_nothing:
     case TypeStructure::Kind::T_noreturn:
-    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_unresolved:
     case TypeStructure::Kind::T_typeaccess:
       return false;
@@ -1064,6 +1066,7 @@ bool errorOnIsAsExpressionInvalidTypes(const Array& ts, bool dryrun,
     case TypeStructure::Kind::T_unresolved:
     case TypeStructure::Kind::T_typeaccess:
     case TypeStructure::Kind::T_nonnull:
+    case TypeStructure::Kind::T_object:
     case TypeStructure::Kind::T_xhp:
       return false;
     case TypeStructure::Kind::T_enum:
@@ -1119,8 +1122,6 @@ bool errorOnIsAsExpressionInvalidTypes(const Array& ts, bool dryrun,
     case TypeStructure::Kind::T_class_or_classname:
       // same as class<T>, will not support this in is/as
       return err("a class_or_classname type");
-    case TypeStructure::Kind::T_object:
-      return err("the object type");
     case TypeStructure::Kind::T_recursiveUnion:
       return err("a recursive case type");
   }
