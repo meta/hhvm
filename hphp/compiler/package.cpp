@@ -16,6 +16,7 @@
 
 #include "hphp/compiler/package.h"
 
+#include <atomic>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -846,6 +847,44 @@ bool Package::openEdenMount() {
   }
 }
 
+// The EdenFS glob patterns for the source files matching glob in the
+// directory base (relative to the root, empty or ending with a slash).
+std::vector<std::string> Package::globPatterns(std::string_view base,
+                                               std::string_view glob) const {
+  std::vector<std::string> out;
+  for (auto const ext : FileUtil::kPHPSourceExtensions) {
+    out.emplace_back(fmt::format(
+      "{}{}.{}", edenfs::escapeGlob(m_edenPrefix + std::string{base}), glob, ext
+    ));
+  }
+  return out;
+}
+
+// Glob for the source files in each of dirs (normalized relative
+// directories, empty or ending with a slash). EdenFS runs each glob
+// request on one thread, so the glob is split into a request for the
+// files directly in each directory and one for everything under each of
+// its sub-directories, with up to ParserEdenGlobConcurrency of them in
+// flight at once.
+std::vector<edenfs::Mount::GlobEntry>
+Package::globInputs(const std::vector<std::string>& dirs) {
+  std::vector<std::vector<std::string>> requests;
+  for (auto const& dir : dirs) {
+    requests.emplace_back(globPatterns(dir, "*"));
+    auto const base = m_edenPrefix + dir;
+    auto const subs = m_eden->listDirectories(
+      base.empty() ? base : base.substr(0, base.size() - 1)
+    );
+    for (auto const& sub : subs) {
+      requests.emplace_back(
+        globPatterns(fmt::format("{}{}/", dir, sub), "**/*")
+      );
+    }
+  }
+  return m_eden->glob(requests,
+                      std::max(Option::ParserEdenGlobConcurrency, 1));
+}
+
 // Find the files in m_directories with an EdenFS glob, rather than by
 // walking them, and split them into groups. The groups don't match
 // groupAll()'s (which only matters for caching remote extern-worker
@@ -890,18 +929,9 @@ Optional<Package::Groups> Package::globInputGroups() {
     roots.emplace_back(std::move(root));
   }
 
-  std::vector<std::string> globs;
-  for (auto const& root : roots) {
-    for (auto const ext : FileUtil::kPHPSourceExtensions) {
-      globs.emplace_back(fmt::format(
-        "{}**/*.{}", edenfs::escapeGlob(m_edenPrefix + root), ext
-      ));
-    }
-  }
-
   std::vector<edenfs::Mount::GlobEntry> entries;
   try {
-    entries = m_eden->glob(globs);
+    entries = globInputs(roots);
   } catch (const std::exception& e) {
     Logger::FWarning("EdenFS glob failed, walking directories instead: {}",
                      e.what());

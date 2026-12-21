@@ -44,13 +44,22 @@ struct Mount {
   };
 
   // All files and symlinks in the working copy (tracked, untracked and
-  // ignored) matching any of the globs, which are relative to the
-  // mount root. Hidden paths (starting with a leading '.') are skipped,
-  // and symlinks to directories are not followed. The order is
-  // unspecified.
+  // ignored) matching any of the globs in requests, which are relative
+  // to the mount root. Hidden paths (starting with a leading '.') are
+  // skipped, and symlinks to directories are not followed. The order is
+  // unspecified. Each element of requests is sent to EdenFS as a request
+  // of its own, with up to maxInFlight of them in flight at once. EdenFS
+  // runs each glob request on one thread, so splitting a large glob lets
+  // it use several.
   virtual std::vector<GlobEntry> glob(
-    const std::vector<std::string>& globs
+    const std::vector<std::vector<std::string>>& requests,
+    size_t maxInFlight = 1
   ) = 0;
+
+  // Names of the sub-directories (not symlinks to directories) of dir,
+  // which is relative to the mount root, skipping ones starting with
+  // '.'.
+  virtual std::vector<std::string> listDirectories(const std::string& dir) = 0;
 };
 
 // Whether this build has EdenFS support (an implementation is linked in).

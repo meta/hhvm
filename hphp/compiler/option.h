@@ -97,6 +97,15 @@ struct Option {
   static bool ParserEdenGlob;
 
   /*
+   * How many EdenFS glob requests to keep in flight at once when
+   * ParserEdenGlob is set. The glob is split into a request for the
+   * files directly in each input directory and one for each of their
+   * sub-directories. EdenFS runs globs on a small thread pool (see the
+   * default in option.cpp), so more than that won't help.
+   */
+  static int ParserEdenGlobConcurrency;
+
+  /*
    * When an ActiveDeployment is specified, we disable SymbolRefs
    * logic and only compile the requested files. This option will
    * be used to force include SymbolRefs even when ActiveDeployment

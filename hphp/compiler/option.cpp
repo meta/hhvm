@@ -64,6 +64,11 @@ const int Option::kDefaultParserDirGroupSizeLimit = 50000;
 int Option::ParserGroupSize = kDefaultParserGroupSize;
 int Option::ParserDirGroupSizeLimit = kDefaultParserDirGroupSizeLimit;
 bool Option::ParserEdenGlob = false;
+// EdenFS runs globFiles requests on its prefetch thread pool
+// (thrift:use-prefetch-executor, on by default), which has min(cores / 2,
+// 8) threads by default (thrift:prefetch-num-servicing-threads). More
+// concurrent requests than that would just queue.
+int Option::ParserEdenGlobConcurrency = 8;
 
 bool Option::ForceEnableSymbolRefs = false;
 bool Option::UseExternWorkerForFullAnalysis = false;
@@ -197,6 +202,8 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
 
   ParserEdenGlob = bindTriState(ini, config, "ParserEdenGlob",
                                 ParseInProcess && edenfs::supported());
+  Config::Bind(ParserEdenGlobConcurrency, ini, config,
+               "ParserEdenGlobConcurrency", ParserEdenGlobConcurrency);
 
   // Use case id for remote extern worker implementation.
   // If empty, use the builtin Subprocess impl.

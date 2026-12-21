@@ -34,6 +34,7 @@
 
 #include "hphp/util/configs/php7.h"
 #include "hphp/util/coro.h"
+#include "hphp/util/edenfs.h"
 #include "hphp/util/extern-worker.h"
 #include "hphp/util/hash-map.h"
 #include "hphp/util/mutex.h"
@@ -42,8 +43,6 @@
 #include "hphp/hhbbc/hhbbc.h"
 
 namespace HPHP {
-
-namespace edenfs { struct Mount; }
 ///////////////////////////////////////////////////////////////////////////////
 
 namespace hackc {
@@ -429,6 +428,10 @@ private:
       bool filterFiles, bool filterDirs, bool failHard = true);
   void groupFiles(Groups&, FileAndSizeVec);
   bool openEdenMount();
+  std::vector<std::string> globPatterns(std::string_view base,
+                                        std::string_view glob) const;
+  std::vector<edenfs::Mount::GlobEntry> globInputs(
+    const std::vector<std::string>& dirs);
   Optional<Groups> globInputGroups();
   void groupListedFiles(Groups&);
   folly::coro::Task<Groups> groupParsedFiles(
