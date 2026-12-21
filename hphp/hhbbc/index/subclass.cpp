@@ -570,69 +570,75 @@ protected:
    * thing to generate), the cache is keyed by the set of methods
    * directly. A commutative hash is used so that we don't actually
    * have to sort the MethRefSets, and equality is just equality of
-   * the MethRefSets. Moreover, we make use of hetereogenous lookup to
-   * avoid having to copy any MethRefSets (again they can be large)
-   * when doing the lookup.
+   * the MethRefSets. Each key refers to the FuncFamily2 itself rather
+   * than copying its methods, and lookups are heterogeneous, so no
+   * MethRefSets (again they can be large) are copied either way.
    */
 
-  // What is actually stored in the cache. Keeps a copy of the
-  // MethRefSets.
-  struct MethInfoTuple {
-    MethRefSet regular;
-    MethRefSet nonRegularPrivate;
-    MethRefSet nonRegular;
-  };
-  // Used for lookups. Just has pointers to the MethRefSets, so we
-  // don't have to do any copying for the lookup.
-  struct MethInfoTupleProxy {
-    const MethRefSet* regular;
-    const MethRefSet* nonRegularPrivate;
-    const MethRefSet* nonRegular;
-  };
+  // What is stored in the cache: the FuncFamily2 the methods belong
+  // to, which holds them (sorted) for as long as the cache needs
+  // them. Lookups use the MethInfo being turned into a func family,
+  // so they don't copy anything.
+  using FuncFamilyKey = const FuncFamily2*;
 
-  struct MethInfoTupleHasher {
+  struct FuncFamilyKeyHasher {
     using is_transparent = void;
 
-    size_t operator()(const MethInfoTuple& t) const {
-      auto const h1 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(t.regular), end(t.regular)
-      );
-      auto const h2 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(t.nonRegularPrivate), end(t.nonRegularPrivate)
-      );
-      auto const h3 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(t.nonRegular), end(t.nonRegular)
-      );
-      return folly::hash::hash_combine(h1, h2, h3);
+    size_t operator()(const FuncFamilyKey& k) const {
+      return hash(k->m_regular, k->m_nonRegularPrivate, k->m_nonRegular);
     }
-    size_t operator()(const MethInfoTupleProxy& t) const {
+    size_t operator()(const Data::MethInfo& info) const {
+      return hash(info.regularMeths, info.nonRegularPrivateMeths,
+                  info.nonRegularMeths);
+    }
+
+   private:
+    // The hash is order independent, so a key and a MethInfo with the
+    // same methods hash the same.
+    template <typename C1, typename C2, typename C3>
+    static size_t hash(const C1& regular,
+                       const C2& nonRegularPrivate,
+                       const C3& nonRegular) {
       auto const h1 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(*t.regular), end(*t.regular)
+        0, MethRef::Hash{}, begin(regular), end(regular)
       );
       auto const h2 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(*t.nonRegularPrivate), end(*t.nonRegularPrivate)
+        0, MethRef::Hash{}, begin(nonRegularPrivate), end(nonRegularPrivate)
       );
       auto const h3 = folly::hash::commutative_hash_combine_range_generic(
-        0, MethRef::Hash{}, begin(*t.nonRegular), end(*t.nonRegular)
+        0, MethRef::Hash{}, begin(nonRegular), end(nonRegular)
       );
       return folly::hash::hash_combine(h1, h2, h3);
     }
   };
-  struct MethInfoTupleEquals {
+
+  struct FuncFamilyKeyEquals {
     using is_transparent = void;
 
-    bool operator()(const MethInfoTuple& t1, const MethInfoTuple& t2) const {
+    bool operator()(const FuncFamilyKey& k1, const FuncFamilyKey& k2) const {
       return
-        t1.regular == t2.regular &&
-        t1.nonRegularPrivate == t2.nonRegularPrivate &&
-        t1.nonRegular == t2.nonRegular;
+        k1->m_regular == k2->m_regular &&
+        k1->m_nonRegularPrivate == k2->m_nonRegularPrivate &&
+        k1->m_nonRegular == k2->m_nonRegular;
     }
-    bool operator()(const MethInfoTupleProxy& t1,
-                    const MethInfoTuple& t2) const {
+    bool operator()(const Data::MethInfo& info, const FuncFamilyKey& k) const {
       return
-        *t1.regular == t2.regular &&
-        *t1.nonRegularPrivate == t2.nonRegularPrivate &&
-        *t1.nonRegular == t2.nonRegular;
+        same(info.regularMeths, k->m_regular) &&
+        same(info.nonRegularPrivateMeths, k->m_nonRegularPrivate) &&
+        same(info.nonRegularMeths, k->m_nonRegular);
+    }
+    bool operator()(const FuncFamilyKey& k, const Data::MethInfo& info) const {
+      return (*this)(info, k);
+    }
+
+   private:
+    // A FuncFamily2's methods are sorted and unique.
+    static bool same(const MethRefSet& set, const std::vector<MethRef>& vec) {
+      if (set.size() != vec.size()) return false;
+      for (auto const& m : vec) {
+        if (!set.contains(m)) return false;
+      }
+      return true;
     }
   };
 
@@ -672,10 +678,10 @@ protected:
     // we know the func family already exists and don't need to do
     // expensive sorting/hashing.
     hphp_fast_map<
-      MethInfoTuple,
+      FuncFamilyKey,
       FuncFamily2::Id,
-      MethInfoTupleHasher,
-      MethInfoTupleEquals
+      FuncFamilyKeyHasher,
+      FuncFamilyKeyEquals
     > funcFamilyCache;
 
     // funcFamilies contains all func families. If a func family is
@@ -708,10 +714,10 @@ public:
     > funcFamilies;
     // Cache of the above mentioned func families
     folly::ConcurrentHashMap<
-      MethInfoTuple,
+      FuncFamilyKey,
       FuncFamily2::Id,
-      MethInfoTupleHasher,
-      MethInfoTupleEquals
+      FuncFamilyKeyHasher,
+      FuncFamilyKeyEquals
     > funcFamilyCache;
     // Each class' method families, indexed like classInfos.
     std::vector<SStringToOneT<FuncFamilyEntry>> methodFamilies;
@@ -1124,6 +1130,9 @@ protected:
     std::vector<FuncFamilyGroup>& groups,
     std::vector<std::vector<FuncFamily2::Id>>& ids
   ) {
+    // The cache's keys point into the func families moved out below.
+    index.funcFamilyCache.clear();
+
     constexpr size_t kGroupSize = 5000;
 
     // The grouping algorithm is very simple. First we sort all of the
@@ -1885,14 +1894,7 @@ protected:
 
     // Before doing the expensive sorting and hashing, see if this
     // FuncFamily already exists. If so, just return the id.
-    if (auto const id = folly::get_ptr(
-        index.funcFamilyCache,
-        MethInfoTupleProxy{
-          &info.regularMeths,
-          &info.nonRegularPrivateMeths,
-          &info.nonRegularMeths
-        }
-      )) {
+    if (auto const id = folly::get_ptr(index.funcFamilyCache, info)) {
       return *id;
     }
 
@@ -1939,15 +1941,9 @@ protected:
 
     // See if this id exists already. If so, record it in the cache
     // and we're done.
-    if (index.funcFamilies.contains(id)) {
-      index.funcFamilyCache.emplace(
-        MethInfoTuple{
-          std::move(info.regularMeths),
-          std::move(info.nonRegularPrivateMeths),
-          std::move(info.nonRegularMeths)
-        },
-        id
-      );
+    if (auto const it = index.funcFamilies.find(id);
+        it != end(index.funcFamilies)) {
+      index.funcFamilyCache.emplace(it->second.get(), id);
       return id;
     }
 
@@ -1966,18 +1962,10 @@ protected:
     ff->m_allStatic = std::move(info.allStatic);
     ff->m_regularStatic = std::move(info.regularStatic);
 
-    always_assert(
-      index.funcFamilies.emplace(id, std::move(ff)).second
-    );
+    auto const [it, inserted] = index.funcFamilies.emplace(id, std::move(ff));
+    always_assert(inserted);
     index.newFuncFamilies.emplace_back(id);
-    index.funcFamilyCache.emplace(
-      MethInfoTuple{
-        std::move(info.regularMeths),
-        std::move(info.nonRegularPrivateMeths),
-        std::move(info.nonRegularMeths)
-      },
-      id
-    );
+    index.funcFamilyCache.emplace(it->second.get(), id);
 
     return id;
   }
@@ -1999,13 +1987,7 @@ protected:
     // Before doing the expensive sorting and hashing, see if this
     // FuncFamily already exists. If so, just return the id.
     {
-      auto const it = index.funcFamilyCache.find(
-        MethInfoTupleProxy{
-          &info.regularMeths,
-          &info.nonRegularPrivateMeths,
-          &info.nonRegularMeths
-        }
-      );
+      auto const it = index.funcFamilyCache.find(info);
       if (it != index.funcFamilyCache.end()) return it->second;
     }
 
@@ -2073,15 +2055,9 @@ protected:
       // May lose to a thread that computed the same id first; insert()
       // does not overwrite, so ours is discarded. Winner always populates the
       // cache.
-      if (index.funcFamilies.insert(id, std::move(ff)).second) {
-        index.funcFamilyCache.emplace(
-          MethInfoTuple{
-            std::move(info.regularMeths),
-            std::move(info.nonRegularPrivateMeths),
-            std::move(info.nonRegularMeths)
-          },
-          id
-        );
+      auto const [it, inserted] = index.funcFamilies.insert(id, std::move(ff));
+      if (inserted) {
+        index.funcFamilyCache.emplace(it->second.get(), id);
       }
     }
 
