@@ -23,8 +23,10 @@
 
 #include "hphp/runtime/base/type-string.h"
 
+#include <array>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace HPHP { namespace FileUtil {
@@ -139,6 +141,19 @@ bool runRelative(std::string suffix, OptString cmd,
                  const char* currentDir, Action action);
 
 bool isSystemName(folly::StringPiece path);
+
+/*
+ * The extensions (without the '.') of the files which hold PHP or Hack
+ * source, rather than static content.
+ */
+constexpr std::array<std::string_view, 4> kPHPSourceExtensions{
+  "php", "hack", "hackpartial", "hh"
+};
+
+/*
+ * Whether path has one of the kPHPSourceExtensions.
+ */
+bool isPHPSource(std::string_view path);
 
 ///////////////////////////////////////////////////////////////////////////////
 }

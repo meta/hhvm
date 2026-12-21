@@ -96,14 +96,7 @@ void find(const std::string &root, const std::string& path,
       continue;
     }
 
-    bool isPHP = false;
-    const char *p = strrchr(ename, '.');
-    if (p) {
-      isPHP = (strcmp(p + 1, "php") == 0) ||
-        (strcmp(p + 1, "hack") == 0) || ((strcmp(p + 1, "hackpartial") == 0) || strcmp(p + 1, "hh") == 0);
-    }
-
-    if (isPHP == php) {
+    if (isPHPSource(ename) == php) {
       callback(spath + ename, false, se.st_size);
     }
   }

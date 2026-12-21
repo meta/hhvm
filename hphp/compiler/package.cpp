@@ -152,13 +152,6 @@ std::string_view normalizedDirectory(std::string_view path) {
   return path;
 }
 
-bool isPHPSource(std::string_view path) {
-  return path.ends_with(".php") ||
-    path.ends_with(".hack") ||
-    path.ends_with(".hackpartial") ||
-    path.ends_with(".hh");
-}
-
 bool isIgnoredScannedPath(std::string_view path) {
   for (size_t start = 0;;) {
     auto const end = path.find('/', start);
@@ -177,7 +170,7 @@ bool isScannedStaticFile(
     std::string_view path,
     const std::set<std::string>& directories,
     const hphp_fast_string_set* excludedDirectories = nullptr) {
-  if (isPHPSource(path)) return false;
+  if (FileUtil::isPHPSource(path)) return false;
 
   for (auto const& directory : directories) {
     auto const normalized = normalizedDirectory(directory);

@@ -649,6 +649,14 @@ void FileUtil::checkPathAndError(const OptString& path,
   }
 }
 
+bool FileUtil::isPHPSource(std::string_view path) {
+  auto const dot = path.rfind('.');
+  if (dot == std::string_view::npos) return false;
+  auto const ext = path.substr(dot + 1);
+  return std::find(kPHPSourceExtensions.begin(), kPHPSourceExtensions.end(),
+                   ext) != kPHPSourceExtensions.end();
+}
+
 bool FileUtil::isSystemName(folly::StringPiece path) {
   static const char prefix[] = "/:";
   return !strncmp(path.begin(), prefix, sizeof prefix - 1);
