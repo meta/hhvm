@@ -75,6 +75,7 @@ struct RelocationInfo {
     return adjustedAddressBefore(const_cast<TCA>(addr));
   }
   void rewind(TCA start, TCA end);
+  void sync() const;
   void markAddressImmediates(const jit::fast_set<TCA>& ai) {
     addressImmediates.reserve(addressImmediates.size() + 2 * ai.size());
     addressImmediates.insert(ai.begin(), ai.end());

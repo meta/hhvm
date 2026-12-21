@@ -232,6 +232,7 @@ void emitVunit(Vunit& vunit, const IRUnit* unit,
   } else if (!code.isLocal()) {
     cold_in.skip(cold.frontier() - cold_in.frontier());
     main_in.skip(main.frontier() - main_in.frontier());
+    vtext.sync();
   }
 
   if (ai) {

@@ -85,6 +85,12 @@ TCA RelocationInfo::adjustedAddressBefore(TCA addr) const {
   return it->second.first;
 }
 
+void RelocationInfo::sync() const {
+  for (auto const& range : m_dstRanges) {
+    DataBlock::syncDirect(range.first, range.second);
+  }
+}
+
 void RelocationInfo::rewind(TCA start, TCA end) {
   if (m_srcRanges.size() && m_srcRanges.back().first == start) {
     assertx(m_dstRanges.size() == m_srcRanges.size());

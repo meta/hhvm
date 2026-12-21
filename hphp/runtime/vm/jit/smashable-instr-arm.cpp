@@ -267,13 +267,11 @@ TCA emitSmashableMovq(CodeBlock& cb, CGMeta& meta, uint64_t imm,
 
   vixl::MacroAssembler a { cb };
 
-  auto const sync_start = cb.frontier();
   auto const the_start = cb.frontier();
   meta.smashableLocations.insert(the_start);
 
   emitPooledLiteralLoad(a, cb, meta, imm, x2a(d), 64, true, emitFarLiteral);
 
-  cb.sync(sync_start);
   return the_start;
 }
 
@@ -301,7 +299,6 @@ TCA emitSmashableCallInline(CodeBlock& cb, CGMeta& meta, TCA target,
                         rAsm_w, 32, true /* smashable */, emitFarLiteral);
   a.Blr(rAsm);
 
-  cb.sync(the_start);
   return the_start;
 }
 
@@ -321,7 +318,6 @@ TCA emitSmashableCallVeneer(CodeBlock& cb, CGMeta& meta, TCA target) {
   a.bind(&veneer_addr);
   a.bl(&veneer_addr);
 
-  cb.sync(the_start);
   return the_start;
 }
 
@@ -354,7 +350,6 @@ TCA emitSmashableJmpInline(CodeBlock& cb, CGMeta& meta, TCA target,
                         rAsm_w, 32, true /* smashable */, emitFarLiteral);
   a.Br(rAsm);
 
-  cb.sync(the_start);
   return the_start;
 }
 
@@ -372,7 +367,6 @@ TCA emitSmashableJmpVeneer(CodeBlock& cb, CGMeta& meta, TCA target) {
   a.bind(&veneer_addr);
   a.b(&veneer_addr);
 
-  cb.sync(the_start);
   return the_start;
 }
 
@@ -401,7 +395,6 @@ TCA emitSmashableJcc(CodeBlock& cb, CGMeta& meta, TCA target,
   a.bind(&veneer_addr);
   a.b(&veneer_addr, arm::convertCC(cc));
 
-  cb.sync(the_start);
   return the_start;
 }
 
@@ -1178,6 +1171,7 @@ bool optimizeSmashedJcc(TCA inst) {
     for (auto i = size_t{1}; i < veneerInstrs; ++i) {
       a.nop();
     }
+    tmpBlock.sync();
     return true;
   }
 

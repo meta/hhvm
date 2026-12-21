@@ -233,7 +233,6 @@ struct Vgen {
     : env(env)
     , assem(*env.cb)
     , a(&assem)
-    , base(a->frontier())
     , current(env.current)
     , next(env.next)
     , jmps(env.jmps)
@@ -242,9 +241,6 @@ struct Vgen {
     , catches(env.catches)
     , vveneers(env.vveneers)
   {}
-  ~Vgen() {
-    env.cb->sync(base);
-  }
 
   static void emitVeneers(Venv& env);
   static void processVveneers(Venv& env);
@@ -254,10 +250,8 @@ struct Vgen {
 
   static void pad(CodeBlock& cb) {
     vixl::MacroAssembler a { cb };
-    auto const begin = cb.frontier();
     while (cb.available() >= 4) a.Brk(1);
     assertx(cb.available() == 0);
-    cb.sync(begin);
   }
 
   /////////////////////////////////////////////////////////////////////////////
@@ -625,7 +619,6 @@ private:
   Venv& env;
   vixl::MacroAssembler assem;
   vixl::MacroAssembler* a;
-  Address base;
 
   const Vlabel current;
   const Vlabel next;
@@ -672,10 +665,6 @@ void patchFarLiteralLoad(Instruction* adrpActual,
     setTarget,
     "patchFarLiteralLoad(): cannot encode ADRP/LDR at {} for literal {}\n",
     adrpLogical, literalAddress
-  );
-  auto const start = reinterpret_cast<CodeAddress>(adrpActual);
-  DataBlock::syncDirect(
-    start, start + 2 * kInstructionSize
   );
 }
 
@@ -935,7 +924,7 @@ void Vgen::patch(Venv& env) {
     auto const targetAddr =
       env.text.toDestAddress(load.literalAddress(logicalStart));
     // Patch the 32 bit target following the LDR and BR
-    patchTarget32(targetAddr, target);
+    patchTarget32(targetAddr, target, false /* sync */);
   };
 
   for (auto const& p : env.jmps) {
@@ -988,7 +977,7 @@ void Vgen::patch(Venv& env) {
     auto const literalAddr = env.text.toDestAddress(
       load.literalAddress(Instruction::Cast(p.instr))
     );
-    patchTarget32(literalAddr, target);
+    patchTarget32(literalAddr, target, false /* sync */);
   }
 }
 

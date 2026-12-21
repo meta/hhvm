@@ -63,7 +63,6 @@ struct AlignImpl {
 
   static void pad(CodeBlock& cb, AlignContext context, size_t bytes) {
     vixl::MacroAssembler a { cb };
-    auto const begin = cb.frontier();
 
     switch (context) {
       case AlignContext::Live: {
@@ -71,7 +70,6 @@ struct AlignImpl {
         for (; bytes > 0; bytes -= 4) {
           a.Nop();
         }
-        cb.sync(begin);
         return;
       }
       case AlignContext::Dead: {
@@ -79,7 +77,6 @@ struct AlignImpl {
           a.Brk();
           bytes -= 4;
         }
-        cb.sync(begin);
         if (bytes > 0) pad(cb, AlignContext::Live, bytes);
         return;
       }

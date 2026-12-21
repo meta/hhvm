@@ -131,6 +131,7 @@ void test_vasm_areas(size_t mainSize,
     text.emplace(main, data);
   }
   emit(unit, *text, meta, nullptr);
+  text->sync();
 
   ltest(code, main, meta);
 }

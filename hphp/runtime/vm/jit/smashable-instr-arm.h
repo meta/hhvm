@@ -140,19 +140,19 @@ inline uint32_t makeTarget32(T target) {
   return static_cast<uint32_t>(reinterpret_cast<intptr_t>(target));
 }
 
-inline void patchTarget32(TCA inst, TCA target) {
+inline void patchTarget32(TCA inst, TCA target, bool sync = true) {
   *reinterpret_cast<uint32_t*>(inst) = makeTarget32(target);
   auto const begin = inst;
   auto const end = begin + 4;
-  DataBlock::syncDirect(begin, end);
+  if (sync) DataBlock::syncDirect(begin, end);
 }
 
-inline void patchTarget64(TCA inst, TCA target) {
+inline void patchTarget64(TCA inst, TCA target, bool sync = true) {
   assertx(is_aligned(inst - kSmashMovqImmOff, Alignment::SmashMovq));
   *reinterpret_cast<uint64_t*>(inst) = reinterpret_cast<uint64_t>(target);
   auto const begin = inst;
   auto const end = begin + 8;
-  DataBlock::syncDirect(begin, end);
+  if (sync) DataBlock::syncDirect(begin, end);
 }
 
 /*

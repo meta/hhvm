@@ -828,6 +828,7 @@ Optional<TranslationResult> Translator::relocate(bool alignMain) {
   adjustForRelocation(rel);
   adjustMetaDataForRelocation(rel, nullptr, fixups);
   adjustCodeForRelocation(rel, fixups);
+  rel.sync();
 
   return std::nullopt;
 }

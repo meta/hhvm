@@ -92,6 +92,8 @@ struct Vtext {
   // Get the underlying address backing the code at `a'.
   CodeAddress toDestAddress(CodeAddress a);
 
+  void sync();
+
 private:
   jit::vector<Varea> m_areas; // indexed by AreaIndex
   DataBlock& m_data;

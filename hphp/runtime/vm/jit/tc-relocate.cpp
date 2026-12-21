@@ -22,7 +22,6 @@
 #include "hphp/runtime/vm/jit/service-requests.h"
 
 
-#include "hphp/util/arch.h"
 #include "hphp/util/trace.h"
 
 #include <cstdio>
@@ -71,6 +70,7 @@ void relocateTranslation(
   adjustForRelocation(rel);
   adjustMetaDataForRelocation(rel, ai, meta);
   adjustCodeForRelocation(rel, meta);
+  rel.sync();
 
   if (ai) {
     static int64_t mainDeltaTotal = 0, coldDeltaTotal = 0;
@@ -101,10 +101,8 @@ void relocateTranslation(
   }
   memset(main.base(), 0xcc, main.frontier() - main.base());
   memset(cold.base(), 0xcc, cold.frontier() - cold.base());
-  if (arch::any<arch::ARM>()) {
-    main.sync();
-    cold.sync();
-  }
+  main.sync();
+  cold.sync();
 #endif
 }
 

@@ -133,6 +133,8 @@ Vauto::~Vauto() {
             coldTmp, m_text.cold().code, m_text.cold().code.frontier(),
             coldTmp, coldTmp.frontier(),
             nullptr, m_fixups);
+        } else {
+          text.sync();
         }
         return;
       }
@@ -144,6 +146,7 @@ Vauto::~Vauto() {
       if (!cold().closed()) cold() << fallthru{};
 
       emit(unit(), m_text, m_fixups, nullptr);
+      m_text.sync();
     }
 
     if (m_wasFull) *m_wasFull = false;

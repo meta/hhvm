@@ -50,7 +50,8 @@ void optimize(Vunit&, const Abi&, bool regalloc);
 
 /*
  * Emit code for the given unit using the given code areas. The unit must have
- * already been through the optimize() function.
+ * already been through the optimize() function. The caller must sync the
+ * completed code ranges before execution, or relocate them first.
  */
 void emit(Vunit&, Vtext&, CGMeta&, AsmInfo*);
 

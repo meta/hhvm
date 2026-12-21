@@ -90,6 +90,7 @@ template<class T> uint64_t test_const(T val) {
 
   optimize(vasm.unit(), abi, true /* regalloc */);
   emit(unit, text, meta, nullptr);
+  text.sync();
 
   // The above code might use meta.literalAddrs but shouldn't use anything else.
   meta.literalAddrs.clear();

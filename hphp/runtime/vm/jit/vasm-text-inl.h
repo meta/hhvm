@@ -14,6 +14,7 @@
    +----------------------------------------------------------------------+
 */
 
+#include <algorithm>
 #include <utility>
 
 namespace HPHP::jit {
@@ -28,6 +29,13 @@ inline const Varea& Vtext::area(AreaIndex i) const {
 inline Varea& Vtext::area(AreaIndex i) {
   assertx(static_cast<unsigned>(i) < m_areas.size());
   return m_areas[static_cast<unsigned>(i)];
+}
+
+inline void Vtext::sync() {
+  for (auto it = m_areas.begin(); it != m_areas.end(); ++it) {
+    if (std::find(m_areas.begin(), it, *it) != it) continue;
+    it->code.sync(it->start);
+  }
 }
 
 inline CodeAddress Vtext::toDestAddress(CodeAddress a) {

@@ -2453,6 +2453,8 @@ TEST(Relocation, AdjustAdrpLdrLiteralAndShrinkAdrpToLdr) {
   auto const relocated = Instruction::Cast(end);
   relocate(rel, main, start, end, main, meta, ai);
   adjustForRelocation(rel, orig, start);
+  // This test adjusts an unregistered range, which rel.sync() does not cover.
+  DataBlock::syncDirect(orig, start);
 
   auto const relocatedLdr = relocated;
   EXPECT_TRUE(relocatedLdr->IsLoadLiteral());
@@ -2677,6 +2679,8 @@ TEST(Relocation, AdjustMovzMovk) {
   AreaIndex ai = AreaIndex::Main;
   relocate(rel, main, start, end, main, meta, ai);
   adjustForRelocation(rel, orig, start);
+  // This test adjusts an unregistered range, which rel.sync() does not cover.
+  DataBlock::syncDirect(orig, start);
 
   // 4. Expect movz/movk of new target
   auto const mov = decodeMovWideSequence(Instruction::Cast(orig));
@@ -2806,7 +2810,6 @@ jit::vector<TCA> resolvePooledLiterals(CodeBlock& cb, CGMeta& meta) {
                                  patchStart));
   }
   meta.literalsToPool.clear();
-  cb.sync();
   return literals;
 }
 

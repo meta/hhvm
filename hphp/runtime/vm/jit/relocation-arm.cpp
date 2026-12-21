@@ -259,7 +259,7 @@ void adjustLiteralLoadImmediate(RelocationInfo& rel,
     if (!adjusted) return;
 
     if (isAddressImmediate) {
-      patchTarget32(reinterpret_cast<TCA>(targetAddr), adjusted);
+      patchTarget32(reinterpret_cast<TCA>(targetAddr), adjusted, false /* sync */);
     } else {
       FTRACE(3,
              "relocate: instruction at {} has immediate 0x{} "
@@ -293,7 +293,7 @@ void adjustLiteralLoadImmediate(RelocationInfo& rel,
   if (adjusted) {
     patchTarget64(
       reinterpret_cast<TCA>(targetAddr),
-      reinterpret_cast<TCA>(adjusted)
+      reinterpret_cast<TCA>(adjusted), false /* sync */
     );
   }
 }
@@ -1855,7 +1855,6 @@ size_t relocateImpl(Env& env) {
     env.destBlock.setFrontier(destStart);
     throw;
   }
-  env.destBlock.sync(destStart);
 
   return asmCount;
 }
@@ -1888,8 +1887,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
         target,
         adjusted
       );
-      auto const begin = reinterpret_cast<TCA>(instr);
-      DataBlock::syncDirect(begin, begin + 2 * kInstructionSize);
     }
     adjustLiteralLoadImmediate(
       rel,
@@ -1928,9 +1925,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
           instr, target, adjusted
         );
       }
-      // Sync the updated instruction.
-      auto const begin = reinterpret_cast<TCA>(instr);
-      DataBlock::syncDirect(begin, begin + kInstructionSize);
     }
   }
 
@@ -1982,9 +1976,6 @@ void adjustInstruction(RelocationInfo& rel, Instruction* instr,
         a.nop();
         length--;
       }
-
-      // Sync the region
-      movBlock.sync();
     } else if (adjusted) {
       FTRACE(3,
              "relocate: instruction at {} has immediate 0x{} "
