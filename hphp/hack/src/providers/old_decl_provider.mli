@@ -13,15 +13,23 @@ open Shallow_decl_defs
     decl, including positions. Completed worker measurements are merged here. *)
 val mismatched_old_decl_equal_to_current_count : unit -> int
 
+(** Subset of the above for which a recovered remote baseline triggered fanout. *)
+val mismatched_old_decl_confirmed_fanout_count : unit -> int
+
+val record_confirmed_fanout : unit -> unit
+
+(** The set identifies classes whose rejected cache entry equalled the
+    current decl and for which remote fallback supplied an old decl. *)
 val get_old_classes_batch :
   Provider_context.t ->
   during_init:bool ->
   old_names:File_info.Old_names.t ->
   S_set.t ->
-  shallow_class option S_map.t
+  shallow_class option S_map.t * S_set.t
 
 (** Remote fallback, when enabled, requires the expected old hash to match
-    the saved-state hash. *)
+    the saved-state hash. The final list identifies the same subset as the
+    class batch, using dependency hashes to distinguish declaration kinds. *)
 val get_old_non_classes_batch :
   Provider_context.t ->
   during_init:bool ->
@@ -34,6 +42,7 @@ val get_old_non_classes_batch :
   * typedef_decl option S_map.t
   * const_decl option S_map.t
   * module_decl option S_map.t
+  * Typing_deps.Dep.t list
 
 val oldify_classes_batch : Provider_context.t -> S_set.t -> unit
 

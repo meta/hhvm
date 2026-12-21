@@ -135,7 +135,7 @@ let compare_decls_and_get_fanout
   let { Decl_compare.VersionedFileInfo.Diff.funs; types; gconsts; modules } =
     Decl_compare.VersionedFileInfo.diff_names all_defs
   in
-  let (old_funs, old_types, old_consts, old_modules) =
+  let (old_funs, old_types, old_consts, old_modules, recovered) =
     Old_decl_provider.get_old_non_classes_batch
       ctx
       ~during_init
@@ -158,6 +158,15 @@ let compare_decls_and_get_fanout
   let (acc, old_modules_missing) =
     compare_modules_and_get_fanout ctx old_modules acc modules
   in
+  let validate_old_decl_hashes =
+    Typechecker_options.validate_old_decl_hashes
+      (Provider_context.get_tcopt ctx)
+  in
+  let check_fanout dep =
+    if validate_old_decl_hashes && DepSet.mem acc.Fanout.changed dep then
+      Old_decl_provider.record_confirmed_fanout ()
+  in
+  List.iter recovered ~f:check_fanout;
   let old_decl_missing_count =
     old_funs_missing
     + old_types_missing

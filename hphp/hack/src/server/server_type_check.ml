@@ -703,6 +703,9 @@ let type_check_core
   let count_before =
     Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
   in
+  let confirmed_before =
+    Old_decl_provider.mismatched_old_decl_confirmed_fanout_count ()
+  in
   let { changed; to_recheck; to_recheck_deps; old_decl_missing_count } =
     do_redecl genv env ~reparsed ~defs_per_file ~naming_table ~cgroup_steps
   in
@@ -717,12 +720,17 @@ let type_check_core
     | Provider_backend.Rust_provider_backend _
       when Typechecker_options.validate_old_decl_hashes
              (Provider_context.get_tcopt ctx) ->
-      Telemetry.int_
-        telemetry
-        ~key:"mismatched_old_decl_equal_to_current_count"
-        ~value:
-          (Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
-          - count_before)
+      telemetry
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_equal_to_current_count"
+           ~value:
+             (Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
+             - count_before)
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_confirmed_fanout_count"
+           ~value:
+             (Old_decl_provider.mismatched_old_decl_confirmed_fanout_count ()
+             - confirmed_before)
     | _ -> telemetry
   in
 

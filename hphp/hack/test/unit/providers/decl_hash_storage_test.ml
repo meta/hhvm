@@ -284,14 +284,14 @@ let assert_validated_decls
     ~(old_names : File_info.Old_names.t)
     ~(present : bool) : unit =
   let open Shallow_decl_defs in
-  let classes =
+  let (classes, recovered_classes) =
     Old_decl_provider.get_old_classes_batch
       ctx
       ~during_init
       ~old_names
       names.n_classes
   in
-  let (funs, typedefs, consts, modules) =
+  let (funs, typedefs, consts, modules, recovered) =
     Old_decl_provider.get_old_non_classes_batch
       ctx
       ~during_init
@@ -301,6 +301,7 @@ let assert_validated_decls
       ~consts:names.n_consts
       ~modules:names.n_modules
   in
+  assert (S_set.is_empty recovered_classes && List.is_empty recovered);
   let check (name, decl, _hash) =
     (* S_map.find also establishes that rejection retains the requested key. *)
     let actual =

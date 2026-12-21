@@ -12,7 +12,11 @@ open Shallow_decl_defs
 type 'a old_decl =
   | Available of 'a
   | Missing
-  | Rejected
+  | Rejected of {
+      equal_to_current: bool;
+          (** For telemetry only. True when incremental validation found the
+              rejected cached decl structurally equal to the current decl. *)
+    }
 
 let old_decl_of_option (decl : 'a option) : 'a old_decl =
   match decl with
@@ -23,7 +27,7 @@ let old_decl_to_option (decl : 'a old_decl) : 'a option =
   match decl with
   | Available decl -> Some decl
   | Missing
-  | Rejected ->
+  | Rejected _ ->
     None
 
 let mismatch_equal_to_current_metric = "mismatched_old_decl_equal_to_current"
@@ -32,6 +36,16 @@ let mismatched_old_decl_equal_to_current_count () : int =
   Measure.get_count mismatch_equal_to_current_metric
   |> Option.value ~default:0.
   |> Int.of_float
+
+let confirmed_fanout_metric = "mismatched_old_decl_confirmed_fanout"
+
+let mismatched_old_decl_confirmed_fanout_count () : int =
+  Measure.get_count confirmed_fanout_metric
+  |> Option.value ~default:0.
+  |> Int.of_float
+
+let record_confirmed_fanout () : unit =
+  Measure.sample confirmed_fanout_metric 1.
 
 (* When validation is enabled, we only use a cached old decl if its decl hash
    matches the one we are expecting. *)
@@ -57,13 +71,14 @@ let validate_old_decls
                (File_info.Decl_hash_short.of_decl_hash expected_hash) ->
         Available decl
       | (Some { Rust_provider_backend.decl; _ }, Some _) ->
-        if
+        let equal_to_current =
           (not during_init)
           && Option.exists (get_current_decl name) ~f:(Poly.equal decl)
-        then
+        in
+        if equal_to_current then
           Measure.sample mismatch_equal_to_current_metric 1.;
-        Rejected
-      | (Some _, None) -> Rejected
+        Rejected { equal_to_current }
+      | (Some _, None) -> Rejected { equal_to_current = false }
     in
     S_map.mapi get_decl decls
   else
@@ -115,7 +130,7 @@ let fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes =
       match old_class with
       | Available _ -> false
       | Missing -> true
-      | Rejected ->
+      | Rejected _ ->
         let expected_hash =
           Option.join
             (S_map.find_opt name old_names.File_info.Old_names.n_classes)
@@ -142,22 +157,25 @@ let fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes =
         ~init:S_map.empty
         ~f:add_remote_class
     in
-    let combine _name local remote =
+    let recovered = ref S_set.empty in
+    let combine name local remote =
       match local with
-      | Missing
-      | Rejected ->
+      | Missing -> Some remote
+      | Rejected { equal_to_current } ->
+        if equal_to_current then recovered := S_set.add name !recovered;
         Some remote
       | Available _ -> Some local
     in
-    S_map.union old_classes remote_old_classes ~combine
+    let classes = S_map.union old_classes remote_old_classes ~combine in
+    (classes, !recovered)
   else
-    old_classes
+    (old_classes, S_set.empty)
 
 let get_old_classes_batch
     (ctx : Provider_context.t)
     ~during_init
     ~(old_names : File_info.Old_names.t)
-    (names : S_set.t) : shallow_class option S_map.t =
+    (names : S_set.t) : shallow_class option S_map.t * S_set.t =
   match Provider_context.get_backend ctx with
   | Provider_backend.Pessimised_shared_memory _
   | Provider_backend.Analysis ->
@@ -177,20 +195,20 @@ let get_old_classes_batch
         old_names.n_classes
         old_classes
     in
-    let old_classes =
+    let (old_classes, recovered) =
       fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes
     in
-    S_map.map old_decl_to_option old_classes
+    (S_map.map old_decl_to_option old_classes, recovered)
   | Provider_backend.Shared_memory ->
     let old_classes =
       S_map.map
         old_decl_of_option
         (Shallow_classes_heap.Classes.get_old_batch names)
     in
-    let old_classes =
+    let (old_classes, recovered) =
       fetch_missing_old_classes_remotely ctx ~during_init ~old_names old_classes
     in
-    S_map.map old_decl_to_option old_classes
+    (S_map.map old_decl_to_option old_classes, recovered)
   | Provider_backend.Local_memory _ ->
     failwith "get_old_classes_batch not implemented for Local_memory"
 
@@ -203,10 +221,11 @@ let fetch_missing_old_non_classes_remotely
       * typedef_decl old_decl S_map.t
       * const_decl old_decl S_map.t
       * module_decl old_decl S_map.t) :
-    fun_decl old_decl S_map.t
+    (fun_decl old_decl S_map.t
     * typedef_decl old_decl S_map.t
     * const_decl old_decl S_map.t
-    * module_decl old_decl S_map.t =
+    * module_decl old_decl S_map.t)
+    * Typing_deps.Dep.t list =
   let (old_funs, old_types, old_consts, old_modules) = old_decls in
   if
     Typechecker_options.remote_old_decl_fetching_include_non_class
@@ -218,7 +237,7 @@ let fetch_missing_old_non_classes_remotely
         match decl with
         | Available _ -> deps
         | Missing
-        | Rejected ->
+        | Rejected _ ->
           let expected_hash = Option.join (S_map.find_opt name old_hashes) in
           let dep = make_dep name in
           if can_use_saved_state_decl ctx dep expected_hash then
@@ -257,24 +276,36 @@ let fetch_missing_old_non_classes_remotely
         old_modules
         deps
     in
+    let recovered = ref [] in
+    let add dep name decl map =
+      (match S_map.find_opt name map with
+      | Some (Rejected { equal_to_current = true }) ->
+        recovered := Typing_deps.Dep.make dep :: !recovered
+      | _ -> ());
+      S_map.add name (Available decl) map
+    in
     let add_remote_old_decl (funs, types, consts, modules) decl =
+      let open Typing_deps in
       match decl with
       | NFun (name, decl) ->
-        (S_map.add name (Available decl) funs, types, consts, modules)
+        (add (Dep.Fun name) name decl funs, types, consts, modules)
       | NTypedef (name, decl) ->
-        (funs, S_map.add name (Available decl) types, consts, modules)
+        (funs, add (Dep.Type name) name decl types, consts, modules)
       | NConst (name, decl) ->
-        (funs, types, S_map.add name (Available decl) consts, modules)
+        (funs, types, add (Dep.GConst name) name decl consts, modules)
       | NModule (name, decl) ->
-        (funs, types, consts, S_map.add name (Available decl) modules)
+        (funs, types, consts, add (Dep.Module name) name decl modules)
       | NClass _ -> (funs, types, consts, modules)
     in
     let remote_old_decls =
       Remote_old_decl_client.fetch_old_decls ~ctx missing_deps
     in
-    List.fold remote_old_decls ~init:old_decls ~f:add_remote_old_decl
+    let decls =
+      List.fold remote_old_decls ~init:old_decls ~f:add_remote_old_decl
+    in
+    (decls, !recovered)
   else
-    old_decls
+    (old_decls, [])
 
 let get_old_non_classes_batch
     (ctx : Provider_context.t)
@@ -287,7 +318,8 @@ let get_old_non_classes_batch
     fun_decl option S_map.t
     * typedef_decl option S_map.t
     * const_decl option S_map.t
-    * module_decl option S_map.t =
+    * module_decl option S_map.t
+    * Typing_deps.Dep.t list =
   let old_decls =
     match Provider_backend.get () with
     | Provider_backend.Rust_provider_backend be ->
@@ -322,13 +354,14 @@ let get_old_non_classes_batch
         S_map.map old_decl_of_option (Decl_heap.Modules.get_old_batch modules)
       )
   in
-  let (funs, types, consts, modules) =
+  let ((funs, types, consts, modules), recovered) =
     fetch_missing_old_non_classes_remotely ctx ~during_init ~old_names old_decls
   in
   ( S_map.map old_decl_to_option funs,
     S_map.map old_decl_to_option types,
     S_map.map old_decl_to_option consts,
-    S_map.map old_decl_to_option modules )
+    S_map.map old_decl_to_option modules,
+    recovered )
 
 let oldify_classes_batch (ctx : Provider_context.t) (names : S_set.t) : unit =
   match Provider_context.get_backend ctx with

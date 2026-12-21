@@ -41,6 +41,10 @@ let compute_class_diffs
     Typechecker_options.enable_annotation_agnostic_decl_diffing
       (Provider_context.get_tcopt ctx)
   in
+  let validate_old_decl_hashes =
+    Typechecker_options.validate_old_decl_hashes
+      (Provider_context.get_tcopt ctx)
+  in
   let { VersionedSSet.added; kept; removed } = class_names in
   let acc = [] in
   let acc =
@@ -55,7 +59,7 @@ let compute_class_diffs
       removed
       acc
   in
-  let old_classes =
+  let (old_classes, recovered) =
     Old_decl_provider.get_old_classes_batch ctx ~during_init ~old_names kept
   in
   let new_classes =
@@ -75,7 +79,10 @@ let compute_class_diffs
           cid
       in
       match diff with
-      | Some diff -> (cid, diff) :: acc
+      | Some diff ->
+        if validate_old_decl_hashes && S_set.mem cid recovered then
+          Old_decl_provider.record_confirmed_fanout ();
+        (cid, diff) :: acc
       | None -> acc)
     kept
     acc

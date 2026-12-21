@@ -17,6 +17,7 @@ end)
 
 type test_env = {
   ctx: Provider_context.t;
+  backend: Rust_provider_backend.t;
   baseline: Naming_table.t;
   file_infos: File_info.t Relative_path.Map.t;
 }
@@ -62,7 +63,7 @@ let with_env (files : (string * string) list) (f : test_env -> unit) : bool =
     assert (List.is_empty saved.Naming_sqlite.errors);
     let baseline = Naming_table.load_from_sqlite ctx db_path in
     let check () =
-      f { ctx; baseline; file_infos };
+      f { ctx; backend; baseline; file_infos };
       true
     in
     let cleanup () =
@@ -223,6 +224,82 @@ let test_overlay_first_hash () : bool =
   in
   with_env [("guarded.php", contents)] run
 
+(** All three cached old decls are identical to the new versions. Recovering
+    the saved baselines confirms fanout for the class and one function; the
+    other function only moved and has the same normalized signature. *)
+let test_confirmed_fanout_after_remote_recovery () : bool =
+  let saved =
+    "<?hh\nclass Changed {}\nfunction changed_fun(int $x): void {}\n"
+    ^ "function moved_fun(): void {}\n"
+  in
+  let current =
+    "<?hh\nfinal class Changed {}\nfunction changed_fun(string $x): void {}\n\n"
+    ^ "function moved_fun(): void {}\n"
+  in
+  let run env =
+    let ctx =
+      Provider_context.map_tcopt
+        env.ctx
+        ~f:
+          (Global_options.set
+             ~tco_validate_old_decl_hashes:true
+             ~tco_fetch_remote_old_decls:true
+             ~tco_only_fetch_remote_old_decl_during_init:false
+             ~tco_remote_old_decl_fetching_include_non_class:true)
+    in
+    let path = Relative_path.from_root ~suffix:"defs.php" in
+    let saved_info = Relative_path.Map.find env.file_infos path in
+    let old_names = File_info.Old_names.of_ids saved_info.ids in
+    let new_names = File_info.simplify (file_info path current) in
+    let root = Relative_path.path_of_prefix Relative_path.Root in
+    let fixture = Filename.concat root ".hh_remote_old_decls_test" in
+    Sys_utils.mkdir_p fixture;
+    Sys_utils.write_file ~file:(Filename.concat fixture "defs.php") saved;
+    (* Remote_old_decl_client reads these settings from the process environment.
+       HH_TEST_MODE enables local fixtures and HH_LOCALCONF_PATH tells it where
+       to find .hh_remote_old_decls_test, so the test can exercise remote
+       recovery without fetching the saved file from CAS. *)
+    Unix.putenv "HH_TEST_MODE" "1";
+    Unix.putenv "HH_LOCALCONF_PATH" root;
+    (* A lazy read caches the edited file before its change notification. *)
+    Sys_utils.write_file ~file:(Relative_path.to_absolute path) current;
+    let cached =
+      Rust_provider_backend.Decl.get_fun env.backend None "\\changed_fun"
+    in
+    assert (Option.is_some cached);
+    let equal_count =
+      Old_decl_provider.mismatched_old_decl_equal_to_current_count
+    in
+    let confirmed_count =
+      Old_decl_provider.mismatched_old_decl_confirmed_fanout_count
+    in
+    let equal_before = equal_count () in
+    let confirmed_before = confirmed_count () in
+    let (_ : Decl_redecl_service.redo_type_decl_result) =
+      Decl_redecl_service.redo_type_decl
+        ctx
+        ~during_init:false
+        None
+        ~type_check_testing_hooks:None
+        ~bucket_size:1
+        (fun _ -> new_names.n_classes)
+        ~previously_oldified_defs:File_info.empty_names
+        ~defs:
+          (Relative_path.Map.singleton
+             path
+             Decl_compare.VersionedNames.{ old_names; new_names })
+    in
+    Asserter.Int_asserter.assert_equals
+      3
+      (equal_count () - equal_before)
+      "all three rejected cached decls equal the current versions";
+    Asserter.Int_asserter.assert_equals
+      2
+      (confirmed_count () - confirmed_before)
+      "only the recovered class and changed function trigger fanout"
+  in
+  with_env [("defs.php", saved)] run
+
 let () =
   let config =
     {
@@ -242,4 +319,6 @@ let () =
     [
       ("merge winner hashes", test_merge_winner_hashes);
       ("overlay first hash", test_overlay_first_hash);
+      ( "confirmed fanout after remote recovery",
+        test_confirmed_fanout_after_remote_recovery );
     ]
