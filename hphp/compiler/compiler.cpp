@@ -1141,12 +1141,8 @@ bool process(CompilerOptions &po) {
       Logger::Error("ParseInProcess requires ExternWorker.UseCase to be empty");
       return false;
     }
-    if (!Cfg::Eval::UseHHBBC) {
-      Logger::Error("ParseInProcess requires an HHBBC build");
-      return false;
-    }
-    if (!Option::UseLocalHHBBC) {
-      Logger::Error("ParseInProcess requires UseLocalHHBBC=true");
+    if (Cfg::Eval::UseHHBBC && !Option::UseLocalHHBBC) {
+      Logger::Error("ParseInProcess with UseHHBBC requires UseLocalHHBBC");
       return false;
     }
   }
@@ -1621,10 +1617,24 @@ bool process(CompilerOptions &po) {
     }
   };
 
+  // Read and compile a file in this process.
+  auto const parseLocalFile = [] (Package::LocalFile& file) {
+    std::string content;
+    if (file.m_content) {
+      content = std::move(*file.m_content);
+    } else if (!folly::readFile(file.m_fullPath.c_str(), content)) {
+      throw Error{
+        fmt::format("Unable to read {}: {}", file.m_fullPath,
+                    folly::errnoStr(errno))
+      };
+    }
+    return Package::parseFile(file.m_meta, content, *file.m_repoOptions);
+  };
+
   // Parse a group of files in this process. This does what
   // ParseForHHBBCJob does, then stores the values so HHBBC can use
   // them as it would the job's outputs.
-  auto const parseLocalUnit = [&] (Package::LocalFiles files) {
+  auto const parseLocalUnitForHHBBC = [&] (Package::LocalFiles files) {
     assertx(Cfg::Eval::UseHHBBC);
 
     std::vector<std::unique_ptr<ParsedFile>> parsed;
@@ -1634,17 +1644,7 @@ bool process(CompilerOptions &po) {
     parsed.reserve(files.size());
     keys.reserve(files.size());
     for (auto& file : files) {
-      std::string content;
-      if (file.m_content) {
-        content = std::move(*file.m_content);
-      } else if (!folly::readFile(file.m_fullPath.c_str(), content)) {
-        throw Error{
-          fmt::format("Unable to read {}: {}", file.m_fullPath,
-                      folly::errnoStr(errno))
-        };
-      }
-      auto result =
-        Package::parseFile(file.m_meta, content, *file.m_repoOptions);
+      auto result = parseLocalFile(file);
       if (!result.m_meta.m_filepath) continue;
       parsed.emplace_back(
         std::make_unique<ParsedFile>(std::move(result.m_meta))
@@ -1670,6 +1670,34 @@ bool process(CompilerOptions &po) {
       parsedFiles->emplace(std::move(filename), std::move(pf));
     }
     always_assert(refIdx == refs.size());
+  };
+
+  // Parse a group of files in this process for a build without HHBBC.
+  // This does what ParseJob does, then stores the UnitEmitters so they
+  // can be emitted as the job's outputs would be.
+  auto const parseLocalUnit = [&] (Package::LocalFiles files) {
+    std::vector<std::unique_ptr<ParsedFile>> parsed;
+    // The UnitEmitter for each file in parsed.
+    std::vector<UnitEmitterSerdeWrapper> ues;
+    parsed.reserve(files.size());
+    ues.reserve(files.size());
+    for (auto& file : files) {
+      auto result = parseLocalFile(file);
+      if (!result.m_meta.m_filepath) continue;
+      parsed.emplace_back(
+        std::make_unique<ParsedFile>(std::move(result.m_meta))
+      );
+      ues.emplace_back(std::move(result.m_ue));
+    }
+
+    auto refs = coro::blockingWait(client->storeMulti(std::move(ues)));
+    always_assert(refs.size() == parsed.size());
+    for (size_t i = 0, n = parsed.size(); i < n; ++i) {
+      auto& pf = parsed[i];
+      pf->ueRef = std::move(refs[i]);
+      auto filename = pf->parseMeta.m_filepath->toCppString();
+      parsedFiles->emplace(std::move(filename), std::move(pf));
+    }
   };
 
   // Emit a group of files that were parsed remotely
@@ -1852,9 +1880,15 @@ bool process(CompilerOptions &po) {
       Logger::FInfo("ParserEdenGlob and ParserEdenRead only apply when "
                     "parsing in-process");
     }
-    auto const parsed = parseLocally
-      ? parsePackage->parseLocally(parseLocalUnit)
-      : coro::blockingWait(parsePackage->parse(parseRemoteUnit));
+    auto const parsed = [&] {
+      if (!parseLocally) {
+        return coro::blockingWait(parsePackage->parse(parseRemoteUnit));
+      }
+      if (Cfg::Eval::UseHHBBC) {
+        return parsePackage->parseLocally(parseLocalUnitForHHBBC);
+      }
+      return parsePackage->parseLocally(parseLocalUnit);
+    }();
     if (!parsed) return false;
 
     logPhaseStats("parse", *parsePackage, *client, sample,
