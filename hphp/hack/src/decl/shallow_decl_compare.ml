@@ -134,6 +134,7 @@ let compute_changes
       {
         Shallow_class_fanout.name = class_name;
         diff;
+        would_suppress;
         dep = class_dep;
         descendant_deps;
       })

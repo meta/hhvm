@@ -18,12 +18,38 @@ type get_classes_in_file = Relative_path.t -> S_set.t
 
 type redo_type_decl_result = {
   fanout: Fanout.t;
+  fanout_with_stale_decls: Fanout.with_stale_decls;
   old_decl_missing_count: int;
 }
 
 let lvl = Hh_logger.Level.Debug
 
-let compute_deps_neutral = (Fanout.empty, 0)
+let compute_deps_neutral =
+  {
+    fanout = Fanout.empty;
+    fanout_with_stale_decls = Fanout.Same_as_actual;
+    old_decl_missing_count = 0;
+  }
+
+let merge_results (left : redo_type_decl_result) (right : redo_type_decl_result)
+    : redo_type_decl_result =
+  let fanout_with_stale_decls =
+    let open Fanout in
+    match (left.fanout_with_stale_decls, right.fanout_with_stale_decls) with
+    | (Same_as_actual, Same_as_actual) -> Same_as_actual
+    | (Same_as_actual, Recomputed right_alt) ->
+      Recomputed (union left.fanout right_alt)
+    | (Recomputed left_alt, Same_as_actual) ->
+      Recomputed (union left_alt right.fanout)
+    | (Recomputed left_alt, Recomputed right_alt) ->
+      Recomputed (union left_alt right_alt)
+  in
+  {
+    fanout = Fanout.union left.fanout right.fanout;
+    fanout_with_stale_decls;
+    old_decl_missing_count =
+      left.old_decl_missing_count + right.old_decl_missing_count;
+  }
 
 let reconcile_parallel_redecl_fanout
     ~(during_init : bool) ~(deps_mode : Typing_deps_mode.t) (fanout : Fanout.t)
@@ -123,7 +149,7 @@ let compare_decls_and_get_fanout
     ctx
     ~during_init
     (defs_per_file : Decl_compare.VersionedNames.t Relative_path.Map.t)
-    (filel : Relative_path.t list) : Fanout.t * int =
+    (filel : Relative_path.t list) : redo_type_decl_result =
   let all_defs =
     let add_file acc fn =
       Decl_compare.VersionedNames.merge
@@ -168,13 +194,31 @@ let compare_decls_and_get_fanout
   let suppressed_roots = List.filter recovered ~f:would_suppress in
   let record_fanout _ = Old_decl_provider.record_confirmed_fanout () in
   List.iter suppressed_roots ~f:record_fanout;
+  let fanout_with_stale_decls =
+    match suppressed_roots with
+    | [] -> Fanout.Same_as_actual
+    | _ ->
+      (* Non-class fanout consists of direct dependents. Rebuild it from the
+         remaining roots so that overlaps survive even within this batch. *)
+      let changed =
+        DepSet.diff acc.Fanout.changed (DepSet.of_list suppressed_roots)
+      in
+      let mode = Provider_context.get_deps_mode ctx in
+      let add_dependents dep deps =
+        DepSet.union deps (Typing_deps.get_ideps_from_hash mode dep)
+      in
+      let to_recheck =
+        DepSet.fold changed ~init:(DepSet.make ()) ~f:add_dependents
+      in
+      Fanout.Recomputed { acc with Fanout.changed; to_recheck }
+  in
   let old_decl_missing_count =
     old_funs_missing
     + old_types_missing
     + old_gconsts_missing
     + old_modules_missing
   in
-  (acc, old_decl_missing_count)
+  { fanout = acc; fanout_with_stale_decls; old_decl_missing_count }
 
 (*****************************************************************************)
 (* Load the environment and then redeclare *)
@@ -193,13 +237,13 @@ let decl_files_job ctx filel =
 
 let load_defs_compare_and_get_fanout
     ctx ~during_init _acc (filel : Relative_path.t list) :
-    (Fanout.t * int) * int =
+    redo_type_decl_result * int =
   try
     let defs_per_file = OnTheFlyStore.load () in
-    let (fanout, old_decl_missing_count) =
+    let result =
       compare_decls_and_get_fanout ctx ~during_init defs_per_file filel
     in
-    ((fanout, List.length filel), old_decl_missing_count)
+    (result, List.length filel)
   with
   | exn ->
     let e = Exception.wrap exn in
@@ -222,19 +266,15 @@ let merge_on_the_fly files_initial_count files_declared_count (count, ()) () =
   ()
 
 let merge_compute_deps
-    files_initial_count
-    files_computed_count
-    ((fanout1, computed_count), old_decl_missing_count1)
-    (fanout2, old_decl_missing_count2) =
+    files_initial_count files_computed_count (result, computed_count) acc =
   files_computed_count := !files_computed_count + computed_count;
-  let fanout = Fanout.union fanout1 fanout2 in
   Server_progress.write_percentage
     ~operation:"computing dependencies of"
     ~done_count:!files_computed_count
     ~total_count:files_initial_count
     ~unit:"files"
     ~extra:None;
-  (fanout, old_decl_missing_count1 + old_decl_missing_count2)
+  merge_results result acc
 
 (*****************************************************************************)
 (* The parallel worker *)
@@ -249,7 +289,7 @@ let parallel_redecl_compare_and_get_fanout
     (workers : Multi_worker.worker list option)
     (bucket_size : int)
     (defs_per_file : Decl_compare.VersionedNames.t Relative_path.Map.t)
-    (fnl : Relative_path.t list) : Fanout.t * int =
+    (fnl : Relative_path.t list) : redo_type_decl_result =
   Server_progress.with_frame @@ fun () ->
   try
     OnTheFlyStore.store defs_per_file;
@@ -278,7 +318,7 @@ let parallel_redecl_compare_and_get_fanout
       ~total_count:files_initial_count
       ~unit:"files"
       ~extra:None;
-    let (fanout, old_decl_missing_count) =
+    let result =
       Multi_worker.call
         workers
         ~job:(load_defs_compare_and_get_fanout ctx ~during_init)
@@ -290,7 +330,7 @@ let parallel_redecl_compare_and_get_fanout
       Hh_logger.log_duration ~lvl "Finished computing dependencies" t
     in
     OnTheFlyStore.clear ();
-    (fanout, old_decl_missing_count)
+    result
   with
   | exn ->
     let e = Exception.wrap exn in
@@ -624,16 +664,13 @@ let redo_type_decl
 
   Hh_logger.log
     "Decl_redecl_service.redo_type_decl: computing fanout of non-classes";
-  let (fanout_acc, old_decl_missing_count) =
+  let non_classes =
     (* If there aren't enough files, let's do this ourselves ... it's faster! *)
     if List.length fnl < 10 then
       let () = decl_files ~type_check_testing_hooks ctx fnl in
-      let (fanout, old_decl_missing_count) =
-        compare_decls_and_get_fanout ctx ~during_init defs fnl
-      in
-      (fanout, old_decl_missing_count)
+      compare_decls_and_get_fanout ctx ~during_init defs fnl
     else
-      let (fanout, old_decl_missing_count) =
+      let result =
         parallel_redecl_compare_and_get_fanout
           ctx
           ~during_init
@@ -642,17 +679,21 @@ let redo_type_decl
           defs
           fnl
       in
-      let fanout =
+      let reconcile =
         reconcile_parallel_redecl_fanout
           ~during_init
           ~deps_mode:(Provider_context.get_deps_mode ctx)
-          fanout
       in
-      (fanout, old_decl_missing_count)
+      let fanout_with_stale_decls =
+        match result.fanout_with_stale_decls with
+        | Fanout.Same_as_actual -> Fanout.Same_as_actual
+        | Fanout.Recomputed fanout -> Fanout.Recomputed (reconcile fanout)
+      in
+      { result with fanout = reconcile result.fanout; fanout_with_stale_decls }
   in
   Hh_logger.log
     "Decl_redecl_service.redo_type_decl: computing fanout of classes";
-  let fanout =
+  let classes =
     let changes =
       Shallow_decl_compare.compute_changes
         ctx
@@ -669,19 +710,23 @@ let redo_type_decl
       ~get_classes_in_file:get_classes
       changes;
     let fanout = Shallow_class_fanout.fanout_of_changes ~ctx changes in
-    Fanout.union fanout fanout_acc
+    let fanout_with_stale_decls =
+      Shallow_class_fanout.fanout_with_stale_decls ~ctx changes
+    in
+    { fanout; fanout_with_stale_decls; old_decl_missing_count = 0 }
   in
+  let result = merge_results classes non_classes in
   remove_old_defs ctx all_old_defs all_elems;
 
   Hh_logger.log "Finished recomputing type declarations:";
   Hh_logger.log
     "  changed defs count: %d"
-    (DepSet.cardinal fanout.Fanout.changed);
+    (DepSet.cardinal result.fanout.Fanout.changed);
   Hh_logger.log
     "  defs to recheck count: %d"
-    (DepSet.cardinal fanout.Fanout.to_recheck);
+    (DepSet.cardinal result.fanout.Fanout.to_recheck);
 
-  { fanout; old_decl_missing_count }
+  result
 
 (** see .mli **)
 let oldify_decls_and_remove_descendants

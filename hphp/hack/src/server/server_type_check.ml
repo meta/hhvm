@@ -272,6 +272,8 @@ let do_naming
 type redecl_result = {
   changed: Typing_deps.DepSet.t;
   to_recheck: Relative_path.Set.t;
+  potentially_missed_files: Relative_path.Set.t;
+      (** See [Server_incremental.potentially_missed_files]. *)
   to_recheck_deps: Typing_deps.DepSet.t;
   old_decl_missing_count: int;
 }
@@ -298,7 +300,11 @@ let do_redecl
   in
   let bucket_size = genv.local_config.SLC.type_decl_bucket_size in
   let ctx = Provider_utils.ctx_from_server_env env in
-  let { Decl_redecl_service.old_decl_missing_count; fanout } =
+  let {
+    Decl_redecl_service.old_decl_missing_count;
+    fanout;
+    fanout_with_stale_decls;
+  } =
     Cgroup_profiler.step_start_end cgroup_steps "redecl" @@ fun _cgroup_step ->
     Decl_redecl_service.redo_type_decl
       ~type_check_testing_hooks:env.type_check_testing_hooks
@@ -318,9 +324,18 @@ let do_redecl
       ~reparsed
       ~diagnostics:env.diagnostics
   in
+  let potentially_missed_files =
+    Server_incremental.potentially_missed_files
+      ctx
+      ~reparsed
+      ~diagnostics:env.diagnostics
+      ~to_recheck
+      ~fanout_with_stale_decls
+  in
   {
     changed = fanout.Fanout.changed;
     to_recheck;
+    potentially_missed_files;
     to_recheck_deps = fanout.Fanout.to_recheck;
     old_decl_missing_count;
   }
@@ -706,7 +721,13 @@ let type_check_core
   let confirmed_before =
     Old_decl_provider.mismatched_old_decl_confirmed_fanout_count ()
   in
-  let { changed; to_recheck; to_recheck_deps; old_decl_missing_count } =
+  let {
+    changed;
+    to_recheck;
+    potentially_missed_files;
+    to_recheck_deps;
+    old_decl_missing_count;
+  } =
     do_redecl genv env ~reparsed ~defs_per_file ~naming_table ~cgroup_steps
   in
   let telemetry =
@@ -715,25 +736,6 @@ let type_check_core
          ~key:"old_decl_missing_count"
          ~value:old_decl_missing_count
   in
-  let telemetry =
-    match Provider_context.get_backend ctx with
-    | Provider_backend.Rust_provider_backend _
-      when Typechecker_options.validate_old_decl_hashes
-             (Provider_context.get_tcopt ctx) ->
-      telemetry
-      |> Telemetry.int_
-           ~key:"mismatched_old_decl_equal_to_current_count"
-           ~value:
-             (Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
-             - count_before)
-      |> Telemetry.int_
-           ~key:"mismatched_old_decl_confirmed_fanout_count"
-           ~value:
-             (Old_decl_provider.mismatched_old_decl_confirmed_fanout_count ()
-             - confirmed_before)
-    | _ -> telemetry
-  in
-
   let hs = Shared_mem.SMTelemetry.heap_size () in
   Hack_event_logger.first_redecl_end t hs;
   let t = Hh_logger.log_duration logstring t in
@@ -847,12 +849,12 @@ let type_check_core
     else
       to_recheck
   in
-  let to_recheck = Relative_path.Set.union env.needs_recheck to_recheck in
-  let to_recheck =
-    Relative_path.Set.union
-      (Relative_path.Set.of_list (Relative_path.Map.keys defs_per_file))
-      to_recheck
+  let pending = env.needs_recheck in
+  let redeclared =
+    Relative_path.Set.of_list (Relative_path.Map.keys defs_per_file)
   in
+  let to_recheck = Relative_path.Set.union pending to_recheck in
+  let to_recheck = Relative_path.Set.union redeclared to_recheck in
 
   Server_progress.write
     "typechecking %d files"
@@ -922,6 +924,38 @@ let type_check_core
       ~check_reason
       ~cgroup_steps
       ~files_with_naming_errors:env.failed_naming
+  in
+  let telemetry =
+    match Provider_context.get_backend ctx with
+    | Provider_backend.Rust_provider_backend _
+      when Typechecker_options.validate_old_decl_hashes
+             (Provider_context.get_tcopt ctx) ->
+      let (missed_files, missed_files_with_errors) =
+        Server_incremental.missed_file_counts
+          ~potentially_missed_files
+          ~pending
+          ~redeclared
+          ~files_checked
+          ~diagnostics
+      in
+      telemetry
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_equal_to_current_count"
+           ~value:
+             (Old_decl_provider.mismatched_old_decl_equal_to_current_count ()
+             - count_before)
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_confirmed_fanout_count"
+           ~value:
+             (Old_decl_provider.mismatched_old_decl_confirmed_fanout_count ()
+             - confirmed_before)
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_missed_file_count"
+           ~value:missed_files
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_missed_file_with_errors_count"
+           ~value:missed_files_with_errors
+    | _ -> telemetry
   in
   let time_first_error =
     Option.first_some time_first_error time_first_typing_error

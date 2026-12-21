@@ -16,6 +16,10 @@ type t = {
   to_recheck_if_errors: DepSet.t;
 }
 
+type with_stale_decls =
+  | Same_as_actual
+  | Recomputed of t
+
 let empty =
   {
     changed = DepSet.make ();

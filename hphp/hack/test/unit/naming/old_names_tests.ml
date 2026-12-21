@@ -224,13 +224,13 @@ let test_overlay_first_hash () : bool =
   in
   with_env [("guarded.php", contents)] run
 
-(** All three cached old decls are identical to the new versions. Recovering
-    the saved baselines confirms fanout for the class and one function; the
-    other function only moved and has the same normalized signature. *)
+(** Recovering the saved baselines confirms fanout for the class and one
+    function. The other function only moved. A caller that also depends on
+    a removed function still needs checking in both scenarios. *)
 let test_confirmed_fanout_after_remote_recovery () : bool =
   let saved =
     "<?hh\nclass Changed {}\nfunction changed_fun(int $x): void {}\n"
-    ^ "function moved_fun(): void {}\n"
+    ^ "function moved_fun(): void {}\nfunction removed_fun(): void {}\n"
   in
   let current =
     "<?hh\nfinal class Changed {}\nfunction changed_fun(string $x): void {}\n\n"
@@ -250,7 +250,8 @@ let test_confirmed_fanout_after_remote_recovery () : bool =
     let path = Relative_path.from_root ~suffix:"defs.php" in
     let saved_info = Relative_path.Map.find env.file_infos path in
     let old_names = File_info.Old_names.of_ids saved_info.ids in
-    let new_names = File_info.simplify (file_info path current) in
+    let current_info = file_info path current in
+    let new_names = File_info.simplify current_info in
     let root = Relative_path.path_of_prefix Relative_path.Root in
     let fixture = Filename.concat root ".hh_remote_old_decls_test" in
     Sys_utils.mkdir_p fixture;
@@ -263,10 +264,30 @@ let test_confirmed_fanout_after_remote_recovery () : bool =
     Unix.putenv "HH_LOCALCONF_PATH" root;
     (* A lazy read caches the edited file before its change notification. *)
     Sys_utils.write_file ~file:(Relative_path.to_absolute path) current;
-    let cached =
-      Rust_provider_backend.Decl.get_fun env.backend None "\\changed_fun"
+    let cache_current_decls () =
+      let cached =
+        Rust_provider_backend.Decl.get_shallow_class
+          env.backend
+          None
+          "\\Changed"
+      in
+      assert (Option.is_some cached)
     in
-    assert (Option.is_some cached);
+    cache_current_decls ();
+    let open Typing_deps in
+    let mode = Provider_context.get_deps_mode ctx in
+    let class_ = Dep.Type "\\Changed" in
+    let changed_fun = Dep.Fun "\\changed_fun" in
+    let removed_fun = Dep.Fun "\\removed_fun" in
+    let uses_class = Dep.Fun "\\uses_class" in
+    let uses_changed = Dep.Fun "\\uses_changed" in
+    let uses_both = Dep.Fun "\\uses_both" in
+    (* uses_both is independently selected by removing removed_fun. *)
+    add_idep mode uses_class class_;
+    add_idep mode uses_changed changed_fun;
+    add_idep mode uses_both changed_fun;
+    add_idep mode uses_both removed_fun;
+    flush_deps mode;
     let equal_count =
       Old_decl_provider.mismatched_old_decl_equal_to_current_count
     in
@@ -275,7 +296,13 @@ let test_confirmed_fanout_after_remote_recovery () : bool =
     in
     let equal_before = equal_count () in
     let confirmed_before = confirmed_count () in
-    let (_ : Decl_redecl_service.redo_type_decl_result) =
+    let redeclare ?(other_files = Relative_path.Map.empty) old_names =
+      let defs =
+        Relative_path.Map.add
+          other_files
+          ~key:path
+          ~data:Decl_compare.VersionedNames.{ old_names; new_names }
+      in
       Decl_redecl_service.redo_type_decl
         ctx
         ~during_init:false
@@ -284,11 +311,9 @@ let test_confirmed_fanout_after_remote_recovery () : bool =
         ~bucket_size:1
         (fun _ -> new_names.n_classes)
         ~previously_oldified_defs:File_info.empty_names
-        ~defs:
-          (Relative_path.Map.singleton
-             path
-             Decl_compare.VersionedNames.{ old_names; new_names })
+        ~defs
     in
+    let result = redeclare old_names in
     Asserter.Int_asserter.assert_equals
       3
       (equal_count () - equal_before)
@@ -296,9 +321,199 @@ let test_confirmed_fanout_after_remote_recovery () : bool =
     Asserter.Int_asserter.assert_equals
       2
       (confirmed_count () - confirmed_before)
-      "only the recovered class and changed function trigger fanout"
+      "only the recovered class and changed function trigger fanout";
+    let assert_deps expected actual message =
+      let sorted_hashes deps =
+        List.map deps ~f:Dep.to_hex_string |> List.sort ~compare:String.compare
+      in
+      Asserter.String_asserter.assert_list_equals
+        (sorted_hashes (List.map expected ~f:Dep.make))
+        (sorted_hashes (DepSet.elements actual))
+        message
+    in
+    assert_deps
+      [class_; changed_fun; removed_fun]
+      result.fanout.changed
+      "production changed declarations";
+    assert_deps
+      [class_; uses_class; uses_changed; uses_both]
+      result.fanout.to_recheck
+      "production fanout";
+    let expect_recomputed = function
+      | Fanout.Recomputed fanout -> fanout
+      | Fanout.Same_as_actual -> failwith "expected recomputed fanout"
+    in
+    let hypothetical = expect_recomputed result.fanout_with_stale_decls in
+    assert_deps [removed_fun] hypothetical.changed "ordinary change";
+    assert_deps [uses_both] hypothetical.to_recheck "ordinary fanout";
+    (* uses_class and uses_both live in the same file. The latter keeps
+       shared.php in the recheck set even if the class change is hidden. *)
+    let resolve diagnostics =
+      let env =
+        Server_env_build.make_env
+          ~init_id:"test"
+          ~deps_mode:mode
+          ~diagnostics
+          Server_config.default_config
+      in
+      let reparsed = Relative_path.Set.singleton path in
+      let to_recheck =
+        Server_incremental.get_files_to_recheck
+          ctx
+          env
+          result.fanout
+          ~reparsed
+          ~diagnostics
+      in
+      let candidates =
+        Server_incremental.potentially_missed_files
+          ctx
+          ~reparsed
+          ~diagnostics
+          ~to_recheck
+          ~fanout_with_stale_decls:result.fanout_with_stale_decls
+      in
+      (to_recheck, candidates)
+    in
+    let (actual, candidates) = resolve Diagnostics.empty in
+    let shared = Relative_path.from_root ~suffix:"shared.php" in
+    let unique = Relative_path.from_root ~suffix:"unique.php" in
+    assert (Relative_path.Set.mem actual shared);
+    assert (Relative_path.Set.mem actual unique);
+    assert (not (Relative_path.Set.mem candidates shared));
+    assert (Relative_path.Set.mem candidates unique);
+
+    (* A previous diagnostic pointing into defs.php independently schedules
+       unique.php, as does a dependency on the file itself. *)
+    let stale =
+      User_diagnostic.make_err
+        4110
+        (Pos.make_from path, "stale")
+        []
+        Explanation.empty
+    in
+    let (_, candidates) =
+      resolve (Diagnostics.from_file_diagnostic_list [(unique, stale)])
+    in
+    assert (not (Relative_path.Set.mem candidates unique));
+    add_idep mode uses_changed (Dep.File path);
+    flush_deps mode;
+    let (_, candidates) = resolve Diagnostics.empty in
+    assert (not (Relative_path.Set.mem candidates unique));
+
+    (* An ordinary class removal also schedules uses_class. A separate batch
+       removes a function used by unique.php. Ten files trigger the multiworker
+       path, and a bucket size of one puts each file in its own batch. With
+       workers = None, Multi_worker.call runs the jobs and merges their results
+       sequentially in-process without spawning worker processes. *)
+    let removed = Dep.Fun "\\removed_in_other_batch" in
+    let removed_class = Dep.Type "\\Removed" in
+    add_idep mode uses_class removed_class;
+    add_idep mode uses_changed removed;
+    flush_deps mode;
+    let deleted_file index =
+      let suffix = Printf.sprintf "deleted%d.php" index in
+      let deleted_path = Relative_path.from_root ~suffix in
+      let old_names =
+        if index = 0 then
+          let source =
+            "<?hh\nclass Removed {}\nfunction removed_in_other_batch(): void {}"
+          in
+          File_info.Old_names.of_ids (file_info deleted_path source).ids
+        else
+          File_info.Old_names.empty
+      in
+      ( deleted_path,
+        Decl_compare.VersionedNames.
+          { old_names; new_names = File_info.empty_names } )
+    in
+    let other_files = Relative_path.Map.of_list (List.init 9 ~f:deleted_file) in
+    (* The first redeclaration invalidated the changed class. Recreate the
+       same stale cache before repeating the edit across batches. *)
+    cache_current_decls ();
+    let batched = redeclare ~other_files old_names in
+    assert_deps
+      [class_; removed_class; uses_class; uses_changed; uses_both]
+      batched.fanout.to_recheck
+      "production fanout includes both classes";
+    let hypothetical = expect_recomputed batched.fanout_with_stale_decls in
+    assert_deps
+      [removed_class; uses_class; uses_changed; uses_both]
+      hypothetical.to_recheck
+      "overlap across classes and worker batches";
+    (* The next iteration has a matching cache for the current file. *)
+    cache_current_decls ();
+    let unchanged = redeclare (File_info.Old_names.of_ids current_info.ids) in
+    match unchanged.fanout_with_stale_decls with
+    | Fanout.Same_as_actual -> ()
+    | Fanout.Recomputed _ ->
+      failwith "expected to reuse fanout when the cached decls are up to date"
   in
-  with_env [("defs.php", saved)] run
+  with_env
+    [
+      ("defs.php", saved);
+      ( "shared.php",
+        "<?hh\nfunction uses_class(): void {}\nfunction uses_both(): void {}" );
+      ("unique.php", "<?hh\nfunction uses_changed(): void {}");
+    ]
+    run
+
+(** Only completed checks caused solely by the recovered changes count.
+    Each source file contributes at most one unsuppressed typing error hit. *)
+let test_missed_file_counts () : bool =
+  let path suffix = Relative_path.from_root ~suffix in
+  let pending = path "pending.php" in
+  let redeclared = path "redeclared.php" in
+  let cancelled = path "cancelled.php" in
+  let error = path "error.php" in
+  let suppressed = path "suppressed.php" in
+  let warning = path "warning.php" in
+  let parse = path "parse.php" in
+  let candidates =
+    Relative_path.Set.of_list
+      [pending; redeclared; cancelled; error; suppressed; warning; parse]
+  in
+  let typing_error ?(is_fixmed = false) file message =
+    let claim = (Pos.make_from file, message) in
+    (file, User_diagnostic.make_err ~is_fixmed 4110 claim [] Explanation.empty)
+  in
+  let diagnostics =
+    Diagnostics.from_file_diagnostic_list
+      [
+        typing_error error "first";
+        typing_error error "second";
+        typing_error cancelled "old error";
+        typing_error ~is_fixmed:true suppressed "suppressed";
+        ( warning,
+          User_diagnostic.make_warning
+            12001
+            (Pos.make_from warning, "warning")
+            [] );
+        ( parse,
+          User_diagnostic.make_err
+            1002
+            (Pos.make_from parse, "parse")
+            []
+            Explanation.empty );
+      ]
+  in
+  let (missed, with_errors) =
+    Server_incremental.missed_file_counts
+      ~potentially_missed_files:candidates
+      ~pending:(Relative_path.Set.singleton pending)
+      ~redeclared:(Relative_path.Set.singleton redeclared)
+      ~files_checked:(Relative_path.Set.remove candidates cancelled)
+      ~diagnostics
+  in
+  Asserter.Int_asserter.assert_equals
+    4
+    missed
+    "exclude pending, redeclared and cancelled files";
+  Asserter.Int_asserter.assert_equals
+    1
+    with_errors
+    "only one file has visible typing errors";
+  true
 
 let () =
   let config =
@@ -306,7 +521,7 @@ let () =
       Shared_mem.default_config with
       Shared_mem.shm_use_sharded_hashtbl = true;
       shm_cache_size = 2 * 1024 * 1024 * 1024;
-      global_size = 1024;
+      global_size = 1024 * 1024;
       heap_size = 1024 * 1024;
       hash_table_pow = 12;
       shm_dirs = [];
@@ -314,9 +529,11 @@ let () =
     }
   in
   let (_ : Shared_mem.handle) = Shared_mem.init config ~num_workers:0 in
+  Server_progress.disable ();
   Event_logger.init_fake ();
   Unit_test.run_all
     [
+      ("missed file counts", test_missed_file_counts);
       ("merge winner hashes", test_merge_winner_hashes);
       ("overlay first hash", test_overlay_first_hash);
       ( "confirmed fanout after remote recovery",

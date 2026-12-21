@@ -14,6 +14,7 @@ open Typing_deps
 type changed_class = {
   name: string;
   diff: Class_diff.t;
+  would_suppress: bool;
   dep: Dep.t;
   descendant_deps: Typing_deps.DepSet.t;
 }
@@ -184,7 +185,9 @@ end = struct
   let log_class_fanout
       ctx ~class_cnt (changed_class : changed_class) (fanout : Fanout.t) : unit
       =
-    let { name; diff; dep; descendant_deps } = changed_class in
+    let { name; diff; would_suppress = _; dep; descendant_deps } =
+      changed_class
+    in
     let fanout_cardinal = Fanout.cardinal fanout in
     if class_cnt < max_class_cnt then
       Hh_logger.log
@@ -244,3 +247,22 @@ let fanout_of_changes ~(ctx : Provider_context.t) (changes : changed_class list)
   in
   Log.log_fanout ctx changes fanout ~max_class_fanout_cardinal;
   fanout
+
+let fanout_with_stale_decls
+    ~(ctx : Provider_context.t) (changes : changed_class list) :
+    Fanout.with_stale_decls =
+  if
+    Typechecker_options.validate_old_decl_hashes
+      (Provider_context.get_tcopt ctx)
+    && List.exists changes ~f:(fun change -> change.would_suppress)
+  then
+    let add_visible_change acc change =
+      if change.would_suppress then
+        acc
+      else
+        Fanout.union acc (get_fanout ~ctx change)
+    in
+    Fanout.Recomputed
+      (List.fold changes ~init:Fanout.empty ~f:add_visible_change)
+  else
+    Fanout.Same_as_actual

@@ -64,3 +64,23 @@ val get_files_to_recheck :
   reparsed:Relative_path.Set.t ->
   diagnostics:Diagnostics.t ->
   Relative_path.Set.t
+
+(** For telemetry only. Files that would drop out of [to_recheck] if we
+    trusted the stale decls whose replacements triggered fanout. *)
+val potentially_missed_files :
+  Provider_context.t ->
+  reparsed:Relative_path.Set.t ->
+  diagnostics:Diagnostics.t ->
+  to_recheck:Relative_path.Set.t ->
+  fanout_with_stale_decls:Fanout.with_stale_decls ->
+  Relative_path.Set.t
+
+(** For telemetry only. Count completed checks we would miss by trusting
+    stale decls and the subset with at least one unsuppressed typing error. *)
+val missed_file_counts :
+  potentially_missed_files:Relative_path.Set.t ->
+  pending:Relative_path.Set.t ->
+  redeclared:Relative_path.Set.t ->
+  files_checked:Relative_path.Set.t ->
+  diagnostics:Diagnostics.t ->
+  int * int

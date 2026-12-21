@@ -11,6 +11,8 @@ type get_classes_in_file = Relative_path.t -> S_set.t
 
 type redo_type_decl_result = {
   fanout: Fanout.t;
+  fanout_with_stale_decls: Fanout.with_stale_decls;
+      (** For telemetry only. [Same_as_actual] refers to [fanout] above. *)
   old_decl_missing_count: int;
       (** The number of old decls we didn't have when calculating the redecl. *)
 }

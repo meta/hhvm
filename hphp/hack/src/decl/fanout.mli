@@ -26,6 +26,16 @@ type t = {
       (** Additional deps to recheck if their files previously had errors. *)
 }
 
+(** For telemetry only. Fanout if we had trusted stale cached decls that
+    matched the current decls. *)
+type with_stale_decls =
+  | Same_as_actual
+      (** Reuse the actual fanout when validation is disabled or no recovered
+          decl revealed a change that the cached decl would hide. *)
+  | Recomputed of t
+      (** Fanout computed without the changes that stale decls would hide.
+          Other changes may still trigger the same checks. *)
+
 val empty : t
 
 val union : t -> t -> t

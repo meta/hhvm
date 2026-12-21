@@ -313,8 +313,11 @@ let add_files_with_stale_diagnostics ctx ~reparsed diagnostics files_acc =
       else
         acc)
 
-let resolve_files ctx ~reparsed env (fanout : Fanout.t) : Relative_path.Set.t =
-  Server_progress.with_message "resolving files" @@ fun () ->
+let resolve_fanout
+    (ctx : Provider_context.t)
+    ~(reparsed : Relative_path.Set.t)
+    ~(diagnostics : Diagnostics.t)
+    (fanout : Fanout.t) : Relative_path.Set.t =
   let { Fanout.changed = _; to_recheck; to_recheck_if_errors } = fanout in
   let dependent_on_files =
     Relative_path.Set.fold
@@ -331,16 +334,18 @@ let resolve_files ctx ~reparsed env (fanout : Fanout.t) : Relative_path.Set.t =
   let to_recheck = Typing_deps.DepSet.union dependent_on_files to_recheck in
   let files_to_recheck = Naming_provider.get_files ctx to_recheck in
   let files_with_diagnostics_to_recheck =
-    let files_with_diagnostics =
-      Diagnostics.get_failed_files env.Server_env.diagnostics
-    in
+    let files_with_diagnostics = Diagnostics.get_failed_files diagnostics in
     let files_to_recheck_if_errors =
       Naming_provider.get_files ctx to_recheck_if_errors
     in
     Relative_path.Set.inter files_with_diagnostics files_to_recheck_if_errors
   in
+  Relative_path.Set.union files_to_recheck files_with_diagnostics_to_recheck
+
+let resolve_files ctx ~reparsed env (fanout : Fanout.t) : Relative_path.Set.t =
+  Server_progress.with_message "resolving files" @@ fun () ->
   let files =
-    Relative_path.Set.union files_to_recheck files_with_diagnostics_to_recheck
+    resolve_fanout ctx ~reparsed ~diagnostics:env.Server_env.diagnostics fanout
   in
   Hh_logger.log
     "%s:\n%s"
@@ -359,3 +364,54 @@ let get_files_to_recheck ctx env fanout ~reparsed ~diagnostics =
   (* We want to also recheck files that have typing diagnostics referring to files that were
    * reparsed, since positions in those diagnostics can be now stale. *)
   |> add_files_with_stale_diagnostics ctx ~reparsed diagnostics
+
+let potentially_missed_files
+    (ctx : Provider_context.t)
+    ~(reparsed : Relative_path.Set.t)
+    ~(diagnostics : Diagnostics.t)
+    ~(to_recheck : Relative_path.Set.t)
+    ~(fanout_with_stale_decls : Fanout.with_stale_decls) : Relative_path.Set.t =
+  match fanout_with_stale_decls with
+  | Fanout.Same_as_actual -> Relative_path.Set.empty
+  | Fanout.Recomputed fanout ->
+    (* Different dependent symbols can live in the same file. Subtract only
+       after resolving files and accounting for stale diagnostics. *)
+    let other_files =
+      resolve_fanout ctx ~reparsed ~diagnostics fanout
+      |> add_files_with_stale_diagnostics ctx ~reparsed diagnostics
+    in
+    Relative_path.Set.diff to_recheck other_files
+
+let missed_file_counts
+    ~(potentially_missed_files : Relative_path.Set.t)
+    ~(pending : Relative_path.Set.t)
+    ~(redeclared : Relative_path.Set.t)
+    ~(files_checked : Relative_path.Set.t)
+    ~(diagnostics : Diagnostics.t) : int * int =
+  let has_typing_error found (diagnostic : Diagnostics.diagnostic) =
+    match diagnostic.User_diagnostic.severity with
+    | User_diagnostic.Warning _ -> found
+    | User_diagnostic.Err ->
+      found || Option.is_some (Diagnostics.Typing.of_enum diagnostic.code)
+  in
+  let count file ((total, with_errors) as counts) =
+    if
+      Relative_path.Set.mem pending file
+      || Relative_path.Set.mem redeclared file
+      || not (Relative_path.Set.mem files_checked file)
+    then
+      counts
+    else
+      let has_error =
+        Diagnostics.fold_per_file_diagnostics
+          (Diagnostics.get_file_diagnostics diagnostics file)
+          ~init:false
+          ~f:has_typing_error
+      in
+      ( total + 1,
+        if has_error then
+          with_errors + 1
+        else
+          with_errors )
+  in
+  Relative_path.Set.fold potentially_missed_files ~init:(0, 0) ~f:count
