@@ -818,10 +818,6 @@ int prepareOptions(CompilerOptions &po, int argc, char **argv) {
   Cfg::Repo::Path = "";
   Cfg::Jit::Enabled = false;
   Cfg::Eval::LowStaticArrays = false;
-  // Nothing in the compiler uses the reverse data map, and registering
-  // with it takes a global lock for every new static string and array,
-  // which serializes in-process parsing.
-  Cfg::Eval::EnableReverseDataMap = false;
 
   std::vector<std::string> badnodes;
   config.lint(badnodes);

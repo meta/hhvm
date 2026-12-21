@@ -1695,13 +1695,14 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   Fills large heap allocations with a trash byte pattern on request exit
   to help detect use-after-free bugs. Redundant with ASAN.
 
-- bool Eval.EnableReverseDataMap = true, UNKNOWN
+- bool Eval.EnableReverseDataMap = false, UNKNOWN
 
-  Whether to maintain the address-to-VM-object mapping.
+  Maintain the address-to-VM-object mapping for memory-access profiling.
 
 - uint32_t Eval.PerfMemEventRequestFreq = 0, UNKNOWN
 
   Turn on perf-mem-event sampling roughly every this many requests.
+  Set Eval.EnableReverseDataMap to true to attribute samples to VM objects.
   To maintain the same overall sampling rate, the ratio between the
   request and sample frequencies should be kept constant.
 
