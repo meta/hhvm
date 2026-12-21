@@ -45,6 +45,7 @@
 #include "hphp/util/build-info.h"
 #include "hphp/util/configs/eval.h"
 #include "hphp/util/configs/repo.h"
+#include "hphp/util/edenfs.h"
 #include "hphp/util/exception.h"
 #include "hphp/util/hdf.h"
 #include "hphp/util/logger.h"
@@ -1221,6 +1222,13 @@ bool process(CompilerOptions &po) {
     );
     return false;
   }
+  // Fail rather than quietly walking the directories if a build which
+  // asks for EdenFS doesn't link in its implementation.
+  if (Option::ParserEdenGlob && !edenfs::supported()) {
+    Logger::Error("ParserEdenGlob requires EdenFS support, which this "
+                  "build doesn't have");
+    return false;
+  }
 
   auto const outputFile = po.outputDir + "/hhvm.hhbc";
   auto const aliasesBase = [](const std::string& path,
@@ -1837,6 +1845,9 @@ bool process(CompilerOptions &po) {
     // A remote store could need that same executor to resume, deadlocking
     // if all parser threads are blocked waiting for their stores.
     assertx(!parseLocally || client->usingSubprocess());
+    if (!parseLocally && Option::ParserEdenGlob) {
+      Logger::FInfo("ParserEdenGlob only applies when parsing in-process");
+    }
     auto const parsed = parseLocally
       ? parsePackage->parseLocally(parseLocalUnit)
       : coro::blockingWait(parsePackage->parse(parseRemoteUnit));

@@ -42,6 +42,8 @@
 #include "hphp/hhbbc/hhbbc.h"
 
 namespace HPHP {
+
+namespace edenfs { struct Mount; }
 ///////////////////////////////////////////////////////////////////////////////
 
 namespace hackc {
@@ -415,6 +417,9 @@ private:
     std::vector<FileInBuildInfo> m_files_in_build;
   };
 
+  // Returns true if the canonical path was not already seen.
+  bool markFileSeen(const std::string& path);
+
   // Partition all files specified for this package into groups.
   // If filterFiles/Dirs==true, ignore excluded files and/or directories
   // according to options.
@@ -423,6 +428,8 @@ private:
   folly::coro::Task<GroupResult> groupDirectories(std::string,
       bool filterFiles, bool filterDirs, bool failHard = true);
   void groupFiles(Groups&, FileAndSizeVec);
+  bool openEdenMount();
+  Optional<Groups> globInputGroups();
   void groupListedFiles(Groups&);
   folly::coro::Task<Groups> groupParsedFiles(
     const std::vector<const StringData*>&,
@@ -477,6 +484,12 @@ private:
     std::string, std::string
   > m_discoveredStaticFiles;
   std::unique_ptr<VirtualFileSystemWriter> m_vfsWriter;
+
+  // Set if the root is in an EdenFS mount and an option asks to use
+  // EdenFS's Thrift API. m_edenPrefix is the root relative to the
+  // mount root (empty, or ending with a slash).
+  std::unique_ptr<edenfs::Mount> m_eden;
+  std::string m_edenPrefix;
 
   TicketExecutor& m_executor;
   extern_worker::Client& m_client;

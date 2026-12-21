@@ -87,6 +87,16 @@ struct Option {
   static int ParserDirGroupSizeLimit;
 
   /*
+   * Whether to find the files to parse with an EdenFS glob instead of
+   * walking the directories, when the input directory is in an EdenFS
+   * mount. Set to true, false, or default (the default), which is true
+   * when ParseInProcess is set and this build has EdenFS support.
+   * Unlike the walk, the glob doesn't follow symlinks to directories.
+   * This only applies when parsing in-process.
+   */
+  static bool ParserEdenGlob;
+
+  /*
    * When an ActiveDeployment is specified, we disable SymbolRefs
    * logic and only compile the requested files. This option will
    * be used to force include SymbolRefs even when ActiveDeployment

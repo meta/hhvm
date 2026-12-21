@@ -22,12 +22,15 @@
 #include <string>
 #include <vector>
 
+#include <folly/Conv.h>
+
 #include "hphp/runtime/base/config.h"
 #include "hphp/runtime/base/configs/configs.h"
 #include "hphp/runtime/base/ini-setting.h"
 #include "hphp/runtime/base/preg.h"
 #include "hphp/runtime/base/variable-unserializer.h"
 
+#include "hphp/util/edenfs.h"
 #include "hphp/util/hdf.h"
 #include "hphp/util/logger.h"
 #include "hphp/util/process.h"
@@ -60,6 +63,7 @@ const int Option::kDefaultParserDirGroupSizeLimit = 50000;
 
 int Option::ParserGroupSize = kDefaultParserGroupSize;
 int Option::ParserDirGroupSizeLimit = kDefaultParserDirGroupSizeLimit;
+bool Option::ParserEdenGlob = false;
 
 bool Option::ForceEnableSymbolRefs = false;
 bool Option::UseExternWorkerForFullAnalysis = false;
@@ -101,6 +105,23 @@ void Option::LoadRootHdf(const IniSetting::Map& ini,
       Config::GetString(ini_rm, hdf_rm, "path", "", false);
   };
   Config::Iterate(root_map_callback, ini, roots, name);
+}
+
+namespace {
+
+// Bind a boolean option which can also be "default" (or unset), in which
+// case it takes the value dflt.
+bool bindTriState(const IniSettingMap& ini, const Hdf& config,
+                  const std::string& name, bool dflt) {
+  std::string value;
+  Config::Bind(value, ini, config, name, "default");
+  if (value == "default") return dflt;
+  if (auto const b = folly::tryTo<bool>(value)) return *b;
+  Logger::FError("Invalid {}: '{}' (expected true, false or default)\n",
+                 name, value);
+  return dflt;
+}
+
 }
 
 void Option::Load(const IniSetting::Map& ini, Hdf &config) {
@@ -173,6 +194,9 @@ void Option::Load(const IniSetting::Map& ini, Hdf &config) {
 
   Config::Bind(ConstFoldFileBC, ini, config,
                "ConstFoldFileBC", ConstFoldFileBC);
+
+  ParserEdenGlob = bindTriState(ini, config, "ParserEdenGlob",
+                                ParseInProcess && edenfs::supported());
 
   // Use case id for remote extern worker implementation.
   // If empty, use the builtin Subprocess impl.

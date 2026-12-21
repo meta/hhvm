@@ -49,6 +49,7 @@
 #include "hphp/runtime/vm/unit-emitter.h"
 #include "hphp/runtime/vm/unit-parser.h"
 #include "hphp/util/configs/eval.h"
+#include "hphp/util/edenfs.h"
 #include "hphp/util/exception.h"
 #include "hphp/util/extern-worker.h"
 #include "hphp/util/hash.h"
@@ -696,6 +697,11 @@ Package::parseRun(const std::string& content,
  * probably take the longest.
  */
 
+bool Package::markFileSeen(const std::string& path) {
+  auto canon = FileUtil::canonicalize(OptString(path)).toCppString();
+  return m_seenFiles.emplace(std::move(canon), true).second;
+}
+
 // Given the path of a directory, find all (relevant) files in that
 // directory (and sub-directories), and attempt to group them.
 coro::Task<Package::GroupResult> Package::groupDirectories(
@@ -721,12 +727,8 @@ coro::Task<Package::GroupResult> Package::groupDirectories(
           }
         }
 
-        if (!name.empty()) {
-          auto canonFileName =
-            FileUtil::canonicalize(OptString(name)).toCppString();
-          if (m_seenFiles.emplace(std::move(canonFileName), true).second) {
-            result.m_ungrouped.emplace_back(FileAndSize{name, size});
-          }
+        if (!name.empty() && markFileSeen(name)) {
+          result.m_ungrouped.emplace_back(FileAndSize{name, size});
         }
         return true;
       }
@@ -814,6 +816,147 @@ void Package::groupFiles(Groups& groups, FileAndSizeVec files) {
   }
 }
 
+bool Package::openEdenMount() {
+  if (m_eden) return true;
+  auto mount = edenfs::openMount(m_root);
+  if (!mount) {
+    Logger::FWarning("{} is not in a usable EdenFS mount, finding inputs by "
+                     "walking the directories", m_root);
+    return false;
+  }
+  try {
+    auto const root = std::filesystem::canonical(m_root);
+    auto prefix = root.lexically_relative(mount->root()).native();
+    if (prefix.empty() || prefix.starts_with("..")) {
+      Logger::FWarning("Unable to place {} in EdenFS mount {}",
+                       root.native(), mount->root());
+      return false;
+    }
+    if (prefix == ".") {
+      prefix.clear();
+    } else {
+      prefix += '/';
+    }
+    m_edenPrefix = std::move(prefix);
+    m_eden = std::move(mount);
+    return true;
+  } catch (const std::exception& e) {
+    Logger::FWarning("Unable to use EdenFS for {}: {}", m_root, e.what());
+    return false;
+  }
+}
+
+// Find the files in m_directories with an EdenFS glob, rather than by
+// walking them, and split them into groups. The groups don't match
+// groupAll()'s (which only matters for caching remote extern-worker
+// jobs), so this is only for parsing in-process. Returns std::nullopt
+// if EdenFS can't be used, so the caller can walk the directories.
+Optional<Package::Groups> Package::globInputGroups() {
+  if (!openEdenMount()) return std::nullopt;
+  Timer timer{Timer::WallTime, "finding inputs"};
+
+  // Normalize the directories as the walk does.
+  std::vector<std::string> roots;
+  for (auto const& dir : m_directories) {
+    std::string_view d{dir};
+    while (!d.empty() && FileUtil::isDirSeparator(d.front())) d.remove_prefix(1);
+    std::string root{d};
+    if (!root.empty() && !FileUtil::isDirSeparator(root.back())) root += '/';
+    if (root.starts_with("./") || root.find("/./") != std::string::npos ||
+        root.starts_with("../") || root.find("/../") != std::string::npos) {
+      Logger::FWarning("Input directory {} contains '.' or '..', so finding "
+                       "inputs by walking the directories instead of with an "
+                       "EdenFS glob", dir);
+      return std::nullopt;
+    }
+    auto const full = m_root + root;
+    struct stat st;
+    if (stat(full.c_str(), &st) || !S_ISDIR(st.st_mode)) {
+      throw std::runtime_error("Unable to open input directory " + full);
+    }
+    auto componentPath = std::filesystem::path{m_root};
+    for (auto const& component : std::filesystem::path{root}) {
+      if (component.empty()) continue;
+      componentPath /= component;
+      if (lstat(componentPath.c_str(), &st)) {
+        throw std::runtime_error("Unable to open input directory " + full);
+      }
+      if (S_ISLNK(st.st_mode)) {
+        Logger::FWarning("Input directory {} traverses symlink {}, walking "
+                         "directories instead", full, componentPath.native());
+        return std::nullopt;
+      }
+    }
+    roots.emplace_back(std::move(root));
+  }
+
+  std::vector<std::string> globs;
+  for (auto const& root : roots) {
+    for (auto const ext : FileUtil::kPHPSourceExtensions) {
+      globs.emplace_back(fmt::format(
+        "{}**/*.{}", edenfs::escapeGlob(m_edenPrefix + root), ext
+      ));
+    }
+  }
+
+  std::vector<edenfs::Mount::GlobEntry> entries;
+  try {
+    entries = m_eden->glob(globs);
+  } catch (const std::exception& e) {
+    Logger::FWarning("EdenFS glob failed, walking directories instead: {}",
+                     e.what());
+    return std::nullopt;
+  }
+  for (auto const& entry : entries) {
+    if (!entry.m_path.starts_with(m_edenPrefix)) {
+      Logger::FWarning("EdenFS glob returned {}, outside {}, walking "
+                       "directories instead", entry.m_path, m_root);
+      return std::nullopt;
+    }
+  }
+
+  // Skip what the walk would, and the files already seen (the glob can
+  // return a file more than once if the directories overlap).
+  std::vector<std::filesystem::path> files;
+  files.reserve(entries.size());
+  for (auto const& entry : entries) {
+    auto path = entry.m_path.substr(m_edenPrefix.size());
+    if (entry.m_symlink) {
+      // The walk follows symlinks, failing on dangling ones and
+      // descending into directories. The glob only reports symlinks
+      // whose name looks like a source file, so a symlink to a
+      // directory here would have to be named like one.
+      auto const full = m_root + path;
+      struct stat st;
+      if (stat(full.c_str(), &st)) {
+        throw std::runtime_error("Unable to stat symlink " + full);
+      }
+      if (S_ISDIR(st.st_mode)) {
+        Logger::FWarning("Not following symlink to directory {}", full);
+        continue;
+      }
+    }
+    if (Option::PackageExcludeFiles.count(path) ||
+        Option::IsFileExcluded(path, Option::PackageExcludePatterns)) {
+      continue;
+    }
+    if (markFileSeen(path)) {
+      files.emplace_back(std::move(path));
+    }
+  }
+
+  Groups groups;
+  for (size_t i = 0; i < files.size(); i += Option::ParserGroupSize) {
+    auto const end = std::min(files.size(), i + Option::ParserGroupSize);
+    groups.emplace_back(Group{
+      {std::make_move_iterator(files.begin() + i),
+       std::make_move_iterator(files.begin() + end)}
+    });
+  }
+  groupListedFiles(groups);
+  return groups;
+}
+
 // Group the files added with addSourceFile() or addInputList() which
 // haven't been seen yet.
 void Package::groupListedFiles(Groups& groups) {
@@ -848,8 +991,7 @@ coro::Task<Package::Groups> Package::groupParsedFiles(
         continue;
       }
       auto name = files[i]->toCppString();
-      auto canon = FileUtil::canonicalize(name).toCppString();
-      if (m_seenFiles.emplace(std::move(canon), true).second) {
+      if (markFileSeen(name)) {
         selected.emplace_back(FileAndSize{std::move(name), 0});
       }
     }
@@ -988,7 +1130,9 @@ bool Package::parseLocally(const LocalParseCallback& callback) {
   }
 
   // Find the initial set of groups.
-  auto groups = coro::blockingWait(
+  Optional<Groups> globbed;
+  if (Option::ParserEdenGlob) globbed = globInputGroups();
+  auto groups = globbed ? std::move(*globbed) : coro::blockingWait(
     co_withExecutor(m_executor.sticky(), groupAll(m_directories, true, false))
   );
 
