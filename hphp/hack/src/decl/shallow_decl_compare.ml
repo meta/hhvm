@@ -34,15 +34,10 @@ let diff_class_in_changed_file
 
 let compute_class_diffs
     (ctx : Provider_context.t)
-    ~during_init
-    ~(old_names : File_info.Old_names.t)
+    ~(old_classes : shallow_class option S_map.t)
     ~(class_names : VersionedSSet.diff) : (string * Class_diff.t) list =
   let enable_annotation_agnostic_decl_diffing =
     Typechecker_options.enable_annotation_agnostic_decl_diffing
-      (Provider_context.get_tcopt ctx)
-  in
-  let validate_old_decl_hashes =
-    Typechecker_options.validate_old_decl_hashes
       (Provider_context.get_tcopt ctx)
   in
   let { VersionedSSet.added; kept; removed } = class_names in
@@ -58,9 +53,6 @@ let compute_class_diffs
       (fun name acc -> (name, Major_change MajorChange.Removed) :: acc)
       removed
       acc
-  in
-  let (old_classes, recovered) =
-    Old_decl_provider.get_old_classes_batch ctx ~during_init ~old_names kept
   in
   let new_classes =
     S_set.fold
@@ -79,10 +71,7 @@ let compute_class_diffs
           cid
       in
       match diff with
-      | Some diff ->
-        if validate_old_decl_hashes && S_set.mem cid recovered then
-          Old_decl_provider.record_confirmed_fanout ();
-        (cid, diff) :: acc
+      | Some diff -> (cid, diff) :: acc
       | None -> acc)
     kept
     acc
@@ -118,9 +107,24 @@ let compute_changes
     "Detecting changes to %d classes"
     (VersionedSSet.diff_cardinal class_names);
 
-  let changes = compute_class_diffs ctx ~during_init ~old_names ~class_names in
+  let (old_classes, recovered) =
+    Old_decl_provider.get_old_classes_batch
+      ctx
+      ~during_init
+      ~old_names
+      class_names.kept
+  in
+  let changes = compute_class_diffs ctx ~old_classes ~class_names in
   log_changes changes;
+  let validate_old_decl_hashes =
+    Typechecker_options.validate_old_decl_hashes
+      (Provider_context.get_tcopt ctx)
+  in
   List.map changes ~f:(fun (class_name, diff) ->
+      let would_suppress =
+        validate_old_decl_hashes && S_set.mem class_name recovered
+      in
+      if would_suppress then Old_decl_provider.record_confirmed_fanout ();
       let class_dep = Dep.make (Dep.Type class_name) in
       let descendant_deps =
         Typing_deps.add_extend_deps

@@ -162,11 +162,12 @@ let compare_decls_and_get_fanout
     Typechecker_options.validate_old_decl_hashes
       (Provider_context.get_tcopt ctx)
   in
-  let check_fanout dep =
-    if validate_old_decl_hashes && DepSet.mem acc.Fanout.changed dep then
-      Old_decl_provider.record_confirmed_fanout ()
+  let would_suppress dep =
+    validate_old_decl_hashes && DepSet.mem acc.Fanout.changed dep
   in
-  List.iter recovered ~f:check_fanout;
+  let suppressed_roots = List.filter recovered ~f:would_suppress in
+  let record_fanout _ = Old_decl_provider.record_confirmed_fanout () in
+  List.iter suppressed_roots ~f:record_fanout;
   let old_decl_missing_count =
     old_funs_missing
     + old_types_missing
