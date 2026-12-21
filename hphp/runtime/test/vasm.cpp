@@ -318,7 +318,7 @@ TEST(Vasm, FuncEntryCallRecordsCallSiteWhenSerializing) {
       EXPECT_EQ(meta.callFuncIds[0].second, func->getFuncId());
     },
     false,
-    nullptr
+    reinterpret_cast<TCA>(0x10000000)
   );
 }
 
