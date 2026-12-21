@@ -344,7 +344,13 @@ struct Package {
   using EmitCallback = std::function<
     folly::coro::Task<EmitCallBackResult>(const std::vector<std::filesystem::path>&, EmitPass)
   >;
+  // Emit the files making up the build: the package's input files, and
+  // the files they reference or package rules include. parsedFiles holds
+  // the paths of every file parse() parsed, which emit() selects these
+  // from rather than walking the directories again.
   folly::coro::Task<bool> emit(const UnitIndex&,
+                               const std::vector<const StringData*>&
+                                 parsedFiles,
                                const EmitCallback&,
                                const LocalCallback&,
                                const std::filesystem::path&,
@@ -390,6 +396,11 @@ private:
   folly::coro::Task<GroupResult> groupDirectories(std::string,
       bool filterFiles, bool filterDirs, bool failHard = true);
   void groupFiles(Groups&, FileAndSizeVec);
+  void groupListedFiles(Groups&);
+  folly::coro::Task<Groups> groupParsedFiles(
+    const std::vector<const StringData*>&,
+    const std::set<std::string>& dirs,
+    bool filterDirs);
 
   folly::coro::Task<void> prepareInputs(Group,
     std::vector<std::filesystem::path>& paths,
@@ -404,6 +415,7 @@ private:
   void logBuildInfo(std::vector<SymbolRefEdge>&, std::vector<FileInBuildInfo>&,
                     const Package::EmitInfo&, bool, bool);
   folly::coro::Task<void> emitAll(const EmitCallback&, const UnitIndex&,
+                                  const std::vector<const StringData*>&,
                                   const std::filesystem::path&,
                                   const std::filesystem::path&,
                                   bool);

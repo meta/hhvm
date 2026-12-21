@@ -817,6 +817,69 @@ void Package::groupFiles(Groups& groups, FileAndSizeVec files) {
   }
 }
 
+// Group the files added with addSourceFile() or addInputList() which
+// haven't been seen yet.
+void Package::groupListedFiles(Groups& groups) {
+  FileAndSizeVec files;
+  for (auto& file : m_filesToParse) {
+    if (!m_seenFiles.insert(file).second) continue;
+    files.emplace_back(FileAndSize{std::move(file.first), 0});
+  }
+  groupFiles(groups, std::move(files));
+}
+
+// Group parsed files under dirs that haven't been seen yet.
+// Parse-time discovery already applies Option::PackageExcludeFiles and
+// Option::PackageExcludePatterns; explicitly listed files bypass those filters
+// and are added separately by groupListedFiles().
+//
+// Parse-time discovery deliberately ignores Option::PackageExcludeDirs so
+// files in those directories remain available for on-demand or package
+// inclusion. Apply it here only when selecting the initial SymbolRefs inputs.
+coro::Task<Package::Groups> Package::groupParsedFiles(
+    const std::vector<const StringData*>& files,
+    const std::set<std::string>& dirs,
+    bool filterDirs
+) {
+  auto const select = [&] (size_t begin, size_t end)
+    -> coro::Task<FileAndSizeVec> {
+    FileAndSizeVec selected;
+    for (auto i = begin; i < end; ++i) {
+      auto const path = files[i]->slice();
+      if (!inAnyDirectory(path, dirs)) continue;
+      if (filterDirs && inAnyDirectory(path, Option::PackageExcludeDirs)) {
+        continue;
+      }
+      auto name = files[i]->toCppString();
+      auto canon = FileUtil::canonicalize(name).toCppString();
+      if (m_seenFiles.emplace(std::move(canon), true).second) {
+        selected.emplace_back(FileAndSize{std::move(name), 0});
+      }
+    }
+    co_return selected;
+  };
+
+  constexpr size_t kChunkSize = 10000;
+  std::vector<coro::TaskWithExecutor<FileAndSizeVec>> tasks;
+  for (size_t i = 0; i < files.size(); i += kChunkSize) {
+    tasks.emplace_back(co_withExecutor(
+      m_executor.sticky(),
+      select(i, std::min(i + kChunkSize, files.size()))
+    ));
+  }
+  FileAndSizeVec selected;
+  for (auto& chunk : co_await coro::collectAllRange(std::move(tasks))) {
+    selected.insert(
+      selected.end(),
+      std::make_move_iterator(chunk.begin()),
+      std::make_move_iterator(chunk.end())
+    );
+  }
+  Groups groups;
+  groupFiles(groups, std::move(selected));
+  co_return groups;
+}
+
 // Parse all of the files in the given group
 coro::Task<void> Package::parseGroups(
   Groups groups,
@@ -867,14 +930,7 @@ Package::groupAll(std::set<std::string>& directories,
   groupFiles(top.m_grouped, std::move(top.m_ungrouped));
   assertx(top.m_ungrouped.empty());
 
-  // Finally add in any files explicitly added via configuration
-  // and group them.
-  FileAndSizeVec extraFiles;
-  for (auto& file : m_filesToParse) {
-    if (!m_seenFiles.insert(file).second) continue;
-    extraFiles.emplace_back(FileAndSize{std::move(file.first), 0});
-  }
-  groupFiles(top.m_grouped, std::move(extraFiles));
+  groupListedFiles(top.m_grouped);
 
   // Sort the groups from highest combined file size to lowest.
   // Larger groups will probably take longer to process, so we want to
@@ -1210,6 +1266,8 @@ void Package::resolveOnDemand(OndemandInfo& out,
 ///////////////////////////////////////////////////////////////////////////////
 
 coro::Task<bool> Package::emit(const UnitIndex& index,
+                               const std::vector<const StringData*>&
+                                 parsedFiles,
                                const EmitCallback& callback,
                                const LocalCallback& localCallback,
                                const std::filesystem::path& edgesPath,
@@ -1251,7 +1309,8 @@ coro::Task<bool> Package::emit(const UnitIndex& index,
   }
   tasks.emplace_back(
     co_withExecutor(m_executor.sticky(),
-      emitAll(callback, index, edgesPath, filesInBuildPath, logPackageBuildDrift))
+      emitAll(callback, index, parsedFiles, edgesPath, filesInBuildPath,
+              logPackageBuildDrift))
   );
   co_await coro::collectAllRange(std::move(tasks));
   co_return !m_failed.load();
@@ -1414,11 +1473,11 @@ void Package::logBuildInfo(std::vector<SymbolRefEdge>& edges,
 // When an ActiveDeployment is set, it also ensures that all files with
 // __PackageOverride annotations in directories excluded with --exclude-dirs
 // (eg. files pulled into prod from flib/intern) are included in the build.
-// Files excluded with --exclude-file and --exclude-pattern are never included
-// in the build (eg files in __tests__/ direcories): these two configuration option
-// override both SymbolRefs and Package rules.
+// File and pattern exclusions apply during discovery and on-demand resolution,
+// regardless of build mode. Explicitly listed input files bypass these filters.
 coro::Task<void>
 Package::emitAll(const EmitCallback& callback, const UnitIndex& index,
+                 const std::vector<const StringData*>& parsedFiles,
                  const std::filesystem::path& edgesPath,
                  const std::filesystem::path& filesInBuildPath,
                  bool logPackageBuildDrift) {
@@ -1445,8 +1504,10 @@ Package::emitAll(const EmitCallback& callback, const UnitIndex& index,
   //   skipped to do the build in one pass.
   // - If building with SymbolRefs, then Package check are skipped as
   //   all SymbolRefs files must be in the build.
-  auto input_groups =
-    co_await groupAll(m_directories, true, isSymbolRefsEnabled(mode));
+  auto input_groups = co_await groupParsedFiles(
+    parsedFiles, m_directories, isSymbolRefsEnabled(mode)
+  );
+  groupListedFiles(input_groups);
 
   std::vector<SymbolRefEdge> edges;
   std::vector<FileInBuildInfo> files_in_build;
@@ -1518,9 +1579,8 @@ Package::emitAll(const EmitCallback& callback, const UnitIndex& index,
       }
     }
 
-    // excluded dirs might not exist at all: do not fail hard
     Groups filtered_groups =
-      co_await groupAll(excluded_dirs, true, false, /* failHard */ false);
+      co_await groupParsedFiles(parsedFiles, excluded_dirs, false);
     info = co_await emitGroups(
       std::move(filtered_groups), callback, index,
       EmitPass::PackageRulesOnly,

@@ -1813,8 +1813,14 @@ bool process(CompilerOptions &po) {
       repo.emplace(outputFile, enableUnitEmitterReuse);
     }
 
-    if (!coro::blockingWait(package->emit(*index, emitRemoteUnit, emitLocalUnit,
-                                          po.ondemandEdgesPath, po.filesInBuildPath,
+    std::vector<const StringData*> parsedPaths;
+    parsedPaths.reserve(parsedFiles->size());
+    for (auto const& [_, pf] : *parsedFiles) {
+      parsedPaths.emplace_back(pf->parseMeta.m_filepath);
+    }
+    if (!coro::blockingWait(package->emit(*index, parsedPaths, emitRemoteUnit,
+                                          emitLocalUnit, po.ondemandEdgesPath,
+                                          po.filesInBuildPath,
                                           po.logPackageBuildDrift))) {
       return false;
     }
