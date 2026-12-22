@@ -75,12 +75,25 @@ val potentially_missed_files :
   fanout_with_stale_decls:Fanout.with_stale_decls ->
   Relative_path.Set.t
 
-(** For telemetry only. Count completed checks we would miss by trusting
-    stale decls and the subset with at least one unsuppressed typing error. *)
+(** For telemetry only. Each file counts at most once per field. Replacing
+    one error with another counts as both a new and a cleared error. *)
+type missed_file_counts = {
+  total: int;
+  with_errors: int;
+      (** Files with an unsuppressed typing error after the check. *)
+  with_new_errors: int;
+      (** Files with at least one such error absent before the check. *)
+  with_cleared_errors: int;
+      (** Files with at least one such error absent after the check. *)
+}
+
+(** For telemetry only. Compare unsuppressed typing errors before and after
+    completed checks we would miss by trusting stale decls. *)
 val missed_file_counts :
   potentially_missed_files:Relative_path.Set.t ->
   pending:Relative_path.Set.t ->
   redeclared:Relative_path.Set.t ->
   files_checked:Relative_path.Set.t ->
+  old_diagnostics:Diagnostics.t ->
   diagnostics:Diagnostics.t ->
-  int * int
+  missed_file_counts

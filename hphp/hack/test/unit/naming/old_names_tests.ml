@@ -497,22 +497,78 @@ let test_missed_file_counts () : bool =
             Explanation.empty );
       ]
   in
-  let (missed, with_errors) =
+  let old_diagnostics =
+    Diagnostics.from_file_diagnostic_list
+      [
+        typing_error pending "pending";
+        typing_error redeclared "redeclared";
+        typing_error cancelled "cancelled";
+        typing_error ~is_fixmed:true suppressed "old suppressed";
+      ]
+  in
+  let counts =
     Server_incremental.missed_file_counts
       ~potentially_missed_files:candidates
       ~pending:(Relative_path.Set.singleton pending)
       ~redeclared:(Relative_path.Set.singleton redeclared)
       ~files_checked:(Relative_path.Set.remove candidates cancelled)
+      ~old_diagnostics
       ~diagnostics
   in
   Asserter.Int_asserter.assert_equals
     4
-    missed
+    counts.total
     "exclude pending, redeclared and cancelled files";
   Asserter.Int_asserter.assert_equals
     1
-    with_errors
+    counts.with_errors
     "only one file has visible typing errors";
+  Asserter.Int_asserter.assert_equals
+    1
+    counts.with_new_errors
+    "two new typing errors in one file count once";
+  Asserter.Int_asserter.assert_equals
+    0
+    counts.with_cleared_errors
+    "excluded files and suppressed errors cannot contribute cleared errors";
+  true
+
+(** Compare errors within a file, including edits that replace one error
+    with another of the same code, or leave another error in place. *)
+let test_missed_file_error_changes () : bool =
+  let file = Relative_path.from_root ~suffix:"dependent.php" in
+  let files = Relative_path.Set.singleton file in
+  let diagnostics messages =
+    let make_error message =
+      let claim = (Pos.make_from file, message) in
+      (file, User_diagnostic.make_err 4110 claim [] Explanation.empty)
+    in
+    Diagnostics.from_file_diagnostic_list (List.map messages ~f:make_error)
+  in
+  let check before after ~with_errors ~added ~cleared =
+    let counts =
+      Server_incremental.missed_file_counts
+        ~potentially_missed_files:files
+        ~pending:Relative_path.Set.empty
+        ~redeclared:Relative_path.Set.empty
+        ~files_checked:files
+        ~old_diagnostics:(diagnostics before)
+        ~diagnostics:(diagnostics after)
+    in
+    let scenario =
+      String.concat ~sep:"," before ^ " -> " ^ String.concat ~sep:"," after
+    in
+    let assert_count = Asserter.Int_asserter.assert_equals in
+    assert_count 1 counts.total scenario;
+    assert_count with_errors counts.with_errors (scenario ^ " with errors");
+    assert_count added counts.with_new_errors (scenario ^ " added");
+    assert_count cleared counts.with_cleared_errors (scenario ^ " cleared")
+  in
+  check ["X"] ["X"] ~with_errors:1 ~added:0 ~cleared:0;
+  check ["X"] ["Y"] ~with_errors:1 ~added:1 ~cleared:1;
+  check ["X"] ["X"; "Y"] ~with_errors:1 ~added:1 ~cleared:0;
+  check ["X"; "Y"] ["Y"] ~with_errors:1 ~added:0 ~cleared:1;
+  check ["X"; "Y"] [] ~with_errors:0 ~added:0 ~cleared:1;
   true
 
 let () =
@@ -534,6 +590,7 @@ let () =
   Unit_test.run_all
     [
       ("missed file counts", test_missed_file_counts);
+      ("missed file error changes", test_missed_file_error_changes);
       ("merge winner hashes", test_merge_winner_hashes);
       ("overlay first hash", test_overlay_first_hash);
       ( "confirmed fanout after remote recovery",

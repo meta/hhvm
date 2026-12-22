@@ -382,19 +382,37 @@ let potentially_missed_files
     in
     Relative_path.Set.diff to_recheck other_files
 
+type missed_file_counts = {
+  total: int;
+  with_errors: int;
+  with_new_errors: int;
+  with_cleared_errors: int;
+}
+
 let missed_file_counts
     ~(potentially_missed_files : Relative_path.Set.t)
     ~(pending : Relative_path.Set.t)
     ~(redeclared : Relative_path.Set.t)
     ~(files_checked : Relative_path.Set.t)
-    ~(diagnostics : Diagnostics.t) : int * int =
-  let has_typing_error found (diagnostic : Diagnostics.diagnostic) =
+    ~(old_diagnostics : Diagnostics.t)
+    ~(diagnostics : Diagnostics.t) : missed_file_counts =
+  let module ErrorSet = Diagnostics.ErrorSet in
+  let add_typing_error errors (diagnostic : Diagnostics.diagnostic) =
     match diagnostic.User_diagnostic.severity with
-    | User_diagnostic.Warning _ -> found
-    | User_diagnostic.Err ->
-      found || Option.is_some (Diagnostics.Typing.of_enum diagnostic.code)
+    | User_diagnostic.Err
+      when Option.is_some (Diagnostics.Typing.of_enum diagnostic.code) ->
+      ErrorSet.add diagnostic errors
+    | User_diagnostic.Err
+    | User_diagnostic.Warning _ ->
+      errors
   in
-  let count file ((total, with_errors) as counts) =
+  let typing_errors diagnostics file =
+    Diagnostics.fold_per_file_diagnostics
+      (Diagnostics.get_file_diagnostics diagnostics file)
+      ~init:ErrorSet.empty
+      ~f:add_typing_error
+  in
+  let count file counts =
     if
       Relative_path.Set.mem pending file
       || Relative_path.Set.mem redeclared file
@@ -402,16 +420,21 @@ let missed_file_counts
     then
       counts
     else
-      let has_error =
-        Diagnostics.fold_per_file_diagnostics
-          (Diagnostics.get_file_diagnostics diagnostics file)
-          ~init:false
-          ~f:has_typing_error
-      in
-      ( total + 1,
-        if has_error then
-          with_errors + 1
-        else
-          with_errors )
+      let before = typing_errors old_diagnostics file in
+      let after = typing_errors diagnostics file in
+      {
+        total = counts.total + 1;
+        with_errors =
+          counts.with_errors + Bool.to_int (not (ErrorSet.is_empty after));
+        with_new_errors =
+          counts.with_new_errors
+          + Bool.to_int (not (ErrorSet.subset after before));
+        with_cleared_errors =
+          counts.with_cleared_errors
+          + Bool.to_int (not (ErrorSet.subset before after));
+      }
   in
-  Relative_path.Set.fold potentially_missed_files ~init:(0, 0) ~f:count
+  let init =
+    { total = 0; with_errors = 0; with_new_errors = 0; with_cleared_errors = 0 }
+  in
+  Relative_path.Set.fold potentially_missed_files ~init ~f:count

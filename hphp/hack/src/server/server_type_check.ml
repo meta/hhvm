@@ -904,6 +904,7 @@ let type_check_core
      consequence of the changes (or, in a lazy check,
      the subset of those
      files which are open in an IDE buffer). *)
+  let old_diagnostics = diagnostics in
   let {
     env;
     diagnostics;
@@ -930,12 +931,13 @@ let type_check_core
     | Provider_backend.Rust_provider_backend _
       when Typechecker_options.validate_old_decl_hashes
              (Provider_context.get_tcopt ctx) ->
-      let (missed_files, missed_files_with_errors) =
+      let missed_files =
         Server_incremental.missed_file_counts
           ~potentially_missed_files
           ~pending
           ~redeclared
           ~files_checked
+          ~old_diagnostics
           ~diagnostics
       in
       telemetry
@@ -951,10 +953,16 @@ let type_check_core
              - confirmed_before)
       |> Telemetry.int_
            ~key:"mismatched_old_decl_missed_file_count"
-           ~value:missed_files
+           ~value:missed_files.total
       |> Telemetry.int_
            ~key:"mismatched_old_decl_missed_file_with_errors_count"
-           ~value:missed_files_with_errors
+           ~value:missed_files.with_errors
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_missed_file_with_new_errors_count"
+           ~value:missed_files.with_new_errors
+      |> Telemetry.int_
+           ~key:"mismatched_old_decl_missed_file_with_cleared_errors_count"
+           ~value:missed_files.with_cleared_errors
     | _ -> telemetry
   in
   let time_first_error =
