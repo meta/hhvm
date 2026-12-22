@@ -2503,7 +2503,7 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
   Seconds between checkpoint writes. Zero disables capture.
 
-- uint32_t Jit.ContProfCheckpointMaxBytes = 384 << 20, jtwarren
+- uint32_t Jit.ContProfCheckpointMaxBytes = 256 << 20, jtwarren
 
   Maximum bytes to write per checkpoint, including the unit manifest and
   optional extension data. The writer caps this at 512 MiB. Readers accept
