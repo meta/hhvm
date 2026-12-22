@@ -67,7 +67,8 @@ using EncodedRecordSize = uint32_t;
 using EncodedUnitCount = uint32_t;
 using EncodedUnitPathSize = uint32_t;
 
-constexpr size_t kMaxCheckpointBytes = 256U << 20;
+// Must fit within Jumpstart's cprof transport limit.
+constexpr size_t kMaxCheckpointBytes = 512U << 20;
 constexpr EncodedRecordCount kMaxCheckpointRecords = 100'000;
 
 auto const s_checkpointRecords =
@@ -231,9 +232,10 @@ private:
 };
 
 std::optional<std::vector<uint8_t>> encodeCheckpointHeader(
-  const ContProfCheckpointHeader& header
+  const ContProfCheckpointHeader& header,
+  size_t maxBytes
 ) {
-  Writer writer{kMaxCheckpointBytes};
+  Writer writer{maxBytes};
   if (!writeProfileMetadata(header.metadata, [&](const void* data, size_t size) {
         return writer.writeBytes(data, size);
       }) ||
@@ -367,14 +369,17 @@ encodeContProfCheckpoint(
   if (selected.empty()) return std::nullopt;
   if (stats) stats->recordLimitSkips = records.size() - selected.size();
 
+  auto const maxBytes = std::min<size_t>(
+    Cfg::Jit::ContProfCheckpointMaxBytes, kMaxCheckpointBytes
+  );
   auto paths = unitPaths;
   std::sort(paths.begin(), paths.end());
   paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
-  if (paths.size() > kMaxCheckpointBytes / sizeof(EncodedUnitPathSize)) {
+  if (paths.size() > maxBytes / sizeof(EncodedUnitPathSize)) {
     return std::nullopt;
   }
 
-  Writer manifest{kMaxCheckpointBytes};
+  Writer manifest{maxBytes};
   if (!manifest.writeValue(static_cast<EncodedUnitCount>(paths.size()))) {
     return std::nullopt;
   }
@@ -393,14 +398,11 @@ encodeContProfCheckpoint(
   ContProfCheckpointHeader header;
   header.metadata = metadata;
   header.unitCount = static_cast<uint32_t>(paths.size());
-  auto encodedHeader = encodeCheckpointHeader(header);
-  if (!encodedHeader ||
-      manifestBytes.size() > kMaxCheckpointBytes - encodedHeader->size()) {
+  auto encodedHeader = encodeCheckpointHeader(header, maxBytes);
+  if (!encodedHeader || manifestBytes.size() > maxBytes - encodedHeader->size()) {
     return std::nullopt;
   }
-  Writer writer{
-    kMaxCheckpointBytes - encodedHeader->size() - manifestBytes.size()
-  };
+  Writer writer{maxBytes - encodedHeader->size() - manifestBytes.size()};
 
   if (!writer.writeValue(EncodedRecordCount{0})) return std::nullopt;
 
@@ -434,8 +436,7 @@ encodeContProfCheckpoint(
   bytes.insert(bytes.end(), manifestBytes.begin(), manifestBytes.end());
   if (extensionData) {
     auto const encodedExtensions = encodeExtensionData(
-      *extensionData,
-      kMaxCheckpointBytes - encodedHeader->size() - bytes.size()
+      *extensionData, maxBytes - encodedHeader->size() - bytes.size()
     );
     if (encodedExtensions) {
       header.extensionCount = static_cast<uint32_t>(extensionData->size());
@@ -451,7 +452,7 @@ encodeContProfCheckpoint(
   }
   header.recordCount = recordCount;
   header.metadata.extraDataOffset = encodedHeader->size() + bytes.size();
-  encodedHeader = encodeCheckpointHeader(header);
+  encodedHeader = encodeCheckpointHeader(header, maxBytes);
   if (!encodedHeader) return std::nullopt;
   bytes.insert(bytes.begin(), encodedHeader->begin(), encodedHeader->end());
   return EncodedCheckpoint{std::move(bytes), recordCount};

@@ -395,6 +395,54 @@ TEST(ContProfCheckpoint, RoundTripsOptionalExtensionData) {
   }
 }
 
+TEST(ContProfCheckpoint, WriteBudgetIncludesManifestAndCompleteRecords) {
+  std::vector<ContProfProfileRecord> const first{makeRecord("alpha", 1, 7)};
+  std::vector<std::string> const paths{"src/alpha.php"};
+  auto const metadata = checkpointMetadata();
+  auto const one = serializeContProfCheckpoint(
+    first, paths, std::nullopt, metadata
+  );
+  ASSERT_TRUE(one);
+  auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
+  auto const saved = std::exchange(budget, one->size());
+  SCOPE_EXIT { budget = saved; };
+
+  auto both = first;
+  both.push_back(makeRecord("beta", 2, 11));
+  EXPECT_EQ(one, serializeContProfCheckpoint(both, paths, std::nullopt, metadata));
+  --budget;
+  EXPECT_FALSE(serializeContProfCheckpoint(first, paths, std::nullopt, metadata));
+  budget = sizeof(uint32_t); // Room for an empty manifest, but not the header.
+  EXPECT_FALSE(serializeContProfCheckpoint(first));
+  budget = 0;
+  EXPECT_FALSE(serializeContProfCheckpoint(first));
+}
+
+TEST(ContProfCheckpoint, LowerWriteBudgetOmitsExtensionsButStillReadsThem) {
+  folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
+  auto const path = temp.path().native() + "/checkpoint.cprof";
+  std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
+  ExtensionRegistry::SerializedExtensions const data{{"apc", {'x'}}};
+  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
+  auto const size = std::filesystem::file_size(path);
+  auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
+  auto const saved = std::exchange(budget, size);
+  SCOPE_EXIT { budget = saved; };
+
+  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
+  --budget;
+  auto const full = readContProfCheckpointFile(path);
+  ASSERT_TRUE(full);
+  EXPECT_EQ(data, full->extensionData);
+
+  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
+  EXPECT_LE(std::filesystem::file_size(path), budget);
+  auto const smaller = readContProfCheckpointFile(path);
+  ASSERT_TRUE(smaller);
+  EXPECT_EQ(records, smaller->records);
+  EXPECT_FALSE(smaller->extensionData);
+}
+
 TEST(ContProfCheckpoint, BoundsTheWholeExtensionBatch) {
   std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
   auto const framingSize = sizeof(uint32_t) +
