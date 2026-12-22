@@ -1984,6 +1984,41 @@ struct GetScmStatusParams {
 }
 
 /**
+ * Argument to getScmStatusBetweenRevisionsV2.
+ *
+ * mountPoint - the EdenFS checkout whose repository holds both commits.
+ *
+ * oldHash, newHash - the commits to compare, as in
+ *   getScmStatusBetweenRevisions: a file only in newHash is ADDED.
+ *
+ * includedRoots - paths to limit the status to. A file is reported if it is a
+ *   root or is under one, using the checkout's case sensitivity. Subtrees
+ *   outside the selected roots are not read. An omitted or empty list means
+ *   there is no include restriction; exclusions still apply.
+ *
+ * includedSuffixes - suffixes to limit the reported files to, matched as in
+ *   ChangesSinceV2Params: case-sensitively against the end of the path. An
+ *   omitted or empty list means there is no suffix include restriction.
+ *
+ * excludedRoots - paths whose files are not reported, matched as
+ *   includedRoots. These subtrees are not read. An excluded root takes
+ *   precedence over an included root. An omitted or empty list excludes no
+ *   roots.
+ *
+ * excludedSuffixes - suffixes whose files are not reported, matched as
+ *   includedSuffixes. An omitted or empty list excludes no suffixes.
+ */
+struct GetScmStatusBetweenRevisionsV2Params {
+  1: PathString mountPoint;
+  2: ThriftRootId oldHash;
+  3: ThriftRootId newHash;
+  4: list<PathString> includedRoots;
+  5: list<string> includedSuffixes;
+  6: list<PathString> excludedRoots;
+  7: list<string> excludedSuffixes;
+}
+
+/**
   * BackingStore object type. Caller will response to verify the type of the content
   * matching the parameters passed. Exception will be thrown if type mismatch.
   */
@@ -2940,6 +2975,15 @@ service EdenService extends fb303_core.BaseService {
     1: PathString mountPoint,
     2: ThriftRootId oldHash,
     3: ThriftRootId newHash,
+  ) throws (1: EdenError ex);
+
+  /**
+   * Computes the status between two specified revisions, optionally limited
+   * to some paths and file suffixes. Like getScmStatusBetweenRevisions, this
+   * does not look at the working copy.
+   */
+  GetScmStatusResult getScmStatusBetweenRevisionsV2(
+    1: GetScmStatusBetweenRevisionsV2Params params,
   ) throws (1: EdenError ex);
 
   /**
