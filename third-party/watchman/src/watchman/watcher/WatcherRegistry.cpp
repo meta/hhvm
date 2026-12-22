@@ -18,6 +18,25 @@
 
 using namespace watchman;
 
+#ifndef _WIN32
+void watchman::rejectOfflineEdenMount(const w_string& rootPath) {
+  auto readme = fmt::format("{}/README_EDEN.txt", rootPath);
+  try {
+    (void)getFileInformation(readme.c_str());
+  } catch (const std::exception&) {
+    return;
+  }
+
+  // A watch on the underlying directory would miss changes after EdenFS mounts.
+  throw TerminalWatcherError(
+      fmt::format(
+          "{} appears to be an offline EdenFS mount. "
+          "Try running `eden doctor` to bring it back online and "
+          "then retry your watch",
+          rootPath));
+}
+#endif
+
 WatcherRegistry::WatcherRegistry(std::string name, Init init, int priority)
     : name_(std::move(name)), init_(std::move(init)), pri_(priority) {
   registerFactory(*this);
@@ -76,6 +95,12 @@ std::shared_ptr<watchman::QueryableView> WatcherRegistry::initWatcher(
     const w_string& root_path,
     const w_string& fstype,
     const Configuration& config) {
+#ifndef _WIN32
+  if (!getWatcherByName("eden")) {
+    rejectOfflineEdenMount(root_path);
+  }
+#endif
+
   std::string failureReasons;
   std::string watcherName = config.getString("watcher", "auto");
 

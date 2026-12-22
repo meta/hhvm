@@ -1585,31 +1585,9 @@ std::shared_ptr<QueryableView> detectEden(
   if (!facebook::eden::is_edenfs_fs_type(fstype.string()) && fstype != "fuse" &&
       fstype != "osxfuse_eden" && fstype != "macfuse_eden" &&
       fstype != "edenfs_eden" && fstype != "fuse.edenfs") {
-    // Not an active EdenFS mount.  Perhaps it isn't mounted yet?
-    auto readme = fmt::format("{}/README_EDEN.txt", root_path);
-    try {
-      (void)getFileInformation(readme.c_str());
-    } catch (const std::exception&) {
-      // We don't really care if the readme doesn't exist or is inaccessible,
-      // we just wanted to do a best effort check for the readme file.
-      // If we can't access it, we're still not in a position to treat
-      // this as an EdenFS mount so record the issue and allow falling
-      // back to one of the other watchers.
-      throw std::runtime_error(
-          fmt::format("{} is not a FUSE file system", fstype));
-    }
-
-    // If we get here, then the readme file/symlink exists.
-    // If the readme exists then this is an offline eden mount.
-    // We can't watch it using this watcher in its current state,
-    // and we don't want to allow falling back to inotify as that
-    // will be horribly slow.
-    throw TerminalWatcherError(
-        fmt::format(
-            "{} appears to be an offline EdenFS mount. "
-            "Try running `eden doctor` to bring it back online and "
-            "then retry your watch",
-            root_path));
+    rejectOfflineEdenMount(root_path);
+    throw std::runtime_error(
+        fmt::format("{} is not a FUSE file system", fstype));
   }
 
   // Given that the readlink() succeeded, assume this is an Eden mount.

@@ -204,7 +204,6 @@ class TestCapabilities(WatchmanTestCase.WatchmanTestCase):
             "term-suffix",
             "term-true",
             "term-type",
-            "watcher-eden",
             "wildmatch",
             "wildmatch-multislash",
         }
@@ -219,6 +218,9 @@ class TestCapabilities(WatchmanTestCase.WatchmanTestCase):
             expected.add("watcher-inotify")
         elif sys.platform == "win32":
             expected.add("watcher-win32")
+
+        if os.environ.get("WATCHMAN_ENABLE_EDEN_SUPPORT", "1") == "1":
+            expected.add("watcher-eden")
 
         if os.environ.get("TESTING_VIA_BUCK", "0") == "1":
             expected.add("saved-state-manifold")

@@ -21,6 +21,10 @@ class InMemoryView;
 class QueryableView;
 class Root;
 
+#ifndef _WIN32
+void rejectOfflineEdenMount(const w_string& rootPath);
+#endif
+
 /**
  * Maintains the list of available watchers.
  * This is fundamentally a map of name -> factory function.

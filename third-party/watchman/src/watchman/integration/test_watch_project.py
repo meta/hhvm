@@ -123,6 +123,16 @@ class TestWatchProject(WatchmanTestCase.WatchmanTestCase):
         ]
         self.runProjectTests(config=config, expect=expect)
 
+    def test_offline_eden_mount(self) -> None:
+        if os.name == "nt":
+            self.skipTest("EdenFS only creates README_EDEN.txt on POSIX")
+
+        root = self.mkdtemp()
+        self.touchRelative(root, "README_EDEN.txt")
+        with self.assertRaisesRegex(pywatchman.WatchmanError, "offline EdenFS mount"):
+            self.watchmanCommand("watch", root)
+        self.assertNotIn(root, self.watchmanCommand("watch-list")["roots"])
+
     def test_reUseNestedWatch(self) -> None:
         d = self.mkdtemp()
         abc = os.path.join(d, "a", "b", "c")

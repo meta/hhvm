@@ -49,6 +49,7 @@ add_fb_python_unittest(test_py
     "HGUSER=John Smith <smith@example.com>"
     "NOSCMLOG=1"
     "WATCHMAN_EMPTY_ENV_VAR="
+    "WATCHMAN_ENABLE_EDEN_SUPPORT=$<BOOL:${ENABLE_EDEN_SUPPORT}>"
     "WATCHMAN_NO_SPAWN=1"
     "WATCHMAN_BINARY=$<TARGET_FILE:watchman>"
     "WATCHMAN_WAIT_PATH=$<TARGET_PROPERTY:watchman-wait.GEN_PY_EXE,EXECUTABLE>"

@@ -123,8 +123,9 @@ jobs:
       run: |
         cmake -B _build -DENABLE_EDEN_SUPPORT=OFF -UENABLE_STRUCTURED_LOGGING \
           -DFETCHCONTENT_SOURCE_DIR_FBTHRIFT="$PWD/no-fbthrift"
-        cmake --build _build -j "$(nproc)" --target watchman structured_logger_exit.t
+        cmake --build _build -j "$(nproc)" --target watchman structured_logger_exit.t test_py.GEN_PY_EXE
         ctest --test-dir _build --output-on-failure --no-tests=error -R '^StructuredLoggerExit\.'
+        ctest --test-dir _build --output-on-failure --no-tests=error -R '\.test_(full_capability_set|offline_eden_mount)$'
 
     - name: Show sccache stats
       if: always()
