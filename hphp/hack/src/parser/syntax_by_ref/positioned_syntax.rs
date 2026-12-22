@@ -7,10 +7,23 @@
 use super::positioned_token::PositionedToken;
 use super::positioned_value::PositionedValue;
 use super::syntax::Syntax;
+use super::syntax_variant_generated::SyntaxVariant;
+use crate::lexable_token::LexableToken;
 use crate::source_text::SourceText;
 use crate::syntax_trait::SyntaxTrait;
+use crate::token_kind::TokenKind;
 
 pub type PositionedSyntax<'a> = Syntax<'a, PositionedToken<'a>, PositionedValue<'a>>;
+
+impl PositionedSyntax<'_> {
+    // The magnitude of i64::MIN cannot be represented as a positive integer.
+    pub fn is_int64_min_literal(&self, source: &SourceText<'_>) -> bool {
+        matches!(&self.children, SyntaxVariant::PrefixUnaryExpression(unary)
+            if unary.operator.get_token().is_some_and(|t| t.kind() == TokenKind::Minus)
+            && matches!(&unary.operand.children, SyntaxVariant::LiteralExpression(literal)
+                if literal.expression.text(source) == "9223372036854775808"))
+    }
+}
 
 impl<'a> SyntaxTrait for Syntax<'a, PositionedToken<'a>, PositionedValue<'a>> {
     fn offset(&self) -> Option<usize> {
