@@ -144,7 +144,7 @@ w_string w_fstype([[maybe_unused]] const char* path) {
   // filesystem type ids.
 
   struct statfs sfs;
-  const char* name = "unknown";
+  const char* name = nullptr;
 
   // Unfortunately the FUSE magic number is not defined in linux/magic.h,
   // and is only available in the Linux source code in fs/fuse/inode.c
@@ -171,11 +171,13 @@ w_string w_fstype([[maybe_unused]] const char* path) {
         name = "fuse";
         break;
       default:
-        name = "unknown";
+        break;
     }
   }
 
-  return w_string(name, W_STRING_UNICODE);
+  if (name) {
+    return w_string(name, W_STRING_UNICODE);
+  }
 #elif STATVFS_HAS_FSTYPE_AS_STRING
   // if this is going to be used on macos this needs
   // to detect edenfs with w_fstype_detect_macos_nfs

@@ -74,12 +74,7 @@ TEST(Result, error) {
   auto is_unit = std::is_same<typename btype::value_type, folly::Unit>::value;
   EXPECT_TRUE(is_unit) << "b has Unit as a value type";
 
-  auto c = makeResultWith([] {
-    if (false) {
-      return 42;
-    }
-    throw std::runtime_error("gah");
-  });
+  auto c = makeResultWith([]() -> int { throw std::runtime_error("gah"); });
 
   using ctype = decltype(c);
   auto is_int = std::is_same<typename ctype::value_type, int>::value;
