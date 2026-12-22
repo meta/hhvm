@@ -304,6 +304,8 @@ struct MountArgument {
   1: PathString mountPoint;
   2: PathString edenClientPath;
   3: bool readOnly;
+  // Identifies the caller for fetches made over the lifetime of this mount.
+  4: optional ClientRequestInfo cri;
 }
 
 struct UnmountArgument {
