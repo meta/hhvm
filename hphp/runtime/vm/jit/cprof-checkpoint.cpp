@@ -406,6 +406,7 @@ encodeContProfCheckpoint(
 
   if (!writer.writeValue(EncodedRecordCount{0})) return std::nullopt;
 
+  std::optional<std::vector<uint8_t>> encodedExtensions;
   EncodedRecordCount recordCount{};
   for (auto const record : selected) {
     auto const encoded = serializeContProfProfileRecord(*record);
@@ -413,8 +414,9 @@ encodeContProfCheckpoint(
       if (stats) ++stats->invalidRecordSkips;
       continue;
     }
-    if (sizeof(EncodedRecordSize) > writer.remaining() ||
-        encoded->size() > writer.remaining() - sizeof(EncodedRecordSize)) {
+    auto const remaining = writer.remaining() - header.extensionBytes;
+    if (sizeof(EncodedRecordSize) > remaining ||
+        encoded->size() > remaining - sizeof(EncodedRecordSize)) {
       if (stats) ++stats->byteLimitSkips;
       continue;
     }
@@ -425,6 +427,17 @@ encodeContProfCheckpoint(
     }
 
     ++recordCount;
+    // A checkpoint needs at least one record. Reserve the framed snapshot
+    // before letting additional records consume the rest of the budget.
+    if (recordCount == 1 && extensionData) {
+      encodedExtensions = encodeExtensionData(*extensionData, writer.remaining());
+      if (encodedExtensions) {
+        header.extensionCount = static_cast<uint32_t>(extensionData->size());
+        header.extensionBytes = static_cast<uint32_t>(encodedExtensions->size());
+      } else if (stats) {
+        ++stats->extensionSkips;
+      }
+    }
   }
 
   if (recordCount == 0 ||
@@ -434,21 +447,10 @@ encodeContProfCheckpoint(
 
   auto bytes = std::move(writer).takeBytes();
   bytes.insert(bytes.end(), manifestBytes.begin(), manifestBytes.end());
-  if (extensionData) {
-    auto const encodedExtensions = encodeExtensionData(
-      *extensionData, maxBytes - encodedHeader->size() - bytes.size()
-    );
-    if (encodedExtensions) {
-      header.extensionCount = static_cast<uint32_t>(extensionData->size());
-      header.extensionOffset =
-        static_cast<uint32_t>(encodedHeader->size() + bytes.size());
-      header.extensionBytes = static_cast<uint32_t>(encodedExtensions->size());
-      bytes.insert(
-        bytes.end(), encodedExtensions->begin(), encodedExtensions->end()
-      );
-    } else if (stats) {
-      ++stats->extensionSkips;
-    }
+  if (encodedExtensions) {
+    header.extensionOffset =
+      static_cast<uint32_t>(encodedHeader->size() + bytes.size());
+    bytes.insert(bytes.end(), encodedExtensions->begin(), encodedExtensions->end());
   }
   header.recordCount = recordCount;
   header.metadata.extraDataOffset = encodedHeader->size() + bytes.size();

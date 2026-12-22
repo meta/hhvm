@@ -443,6 +443,44 @@ TEST(ContProfCheckpoint, LowerWriteBudgetOmitsExtensionsButStillReadsThem) {
   EXPECT_FALSE(smaller->extensionData);
 }
 
+TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
+  folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
+  auto const path = temp.path().native() + "/checkpoint.cprof";
+  std::vector<ContProfProfileRecord> const records{
+    makeRecord("alpha", 1, 7), makeRecord("beta", 2, 11)
+  };
+  std::vector<std::string> const paths{"src/alpha.php", "src/beta.php"};
+  ExtensionRegistry::SerializedExtensions const data{
+    {"apc", {'x'}}, {"servicerouter", {'y'}}
+  };
+  ASSERT_TRUE(writeContProfCheckpointFile(path, records, paths, data));
+  auto const size = std::filesystem::file_size(path);
+  auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
+  auto const saved = std::exchange(budget, size - 1);
+  SCOPE_EXIT { budget = saved; };
+
+  auto const byteSkips = ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.byte_limit_skips"
+  ).value_or(0);
+  auto const extensionSkips = ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.extension_skips"
+  ).value_or(0);
+  ASSERT_TRUE(writeContProfCheckpointFile(path, records, paths, data));
+  EXPECT_LE(std::filesystem::file_size(path), budget);
+  auto const checkpoint = readContProfCheckpointFile(path);
+  ASSERT_TRUE(checkpoint);
+  ASSERT_EQ(1, checkpoint->records.size());
+  EXPECT_EQ(records.front(), checkpoint->records.front());
+  EXPECT_EQ(paths, checkpoint->unitPaths);
+  EXPECT_EQ(data, checkpoint->extensionData);
+  EXPECT_EQ(byteSkips + 1, ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.byte_limit_skips"
+  ).value_or(-1));
+  EXPECT_EQ(extensionSkips, ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.extension_skips"
+  ).value_or(0));
+}
+
 TEST(ContProfCheckpoint, BoundsTheWholeExtensionBatch) {
   std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
   auto const framingSize = sizeof(uint32_t) +
