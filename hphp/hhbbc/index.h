@@ -327,7 +327,7 @@ struct ConstIndex {
   ConstIndex(SString cls, Idx idx)
     : cls{cls}, idx{idx} {}
 
-  SString cls;
+  LSString cls;
   Idx idx;
 
   bool operator==(const ConstIndex& o) const {
@@ -399,7 +399,7 @@ struct MethRef {
   MethRef(SString cls, uint32_t idx)
     : cls{cls}, idx{idx} {}
 
-  SString cls{nullptr};
+  LSString cls{nullptr};
   // Index in the class' methods table.
   uint32_t idx{std::numeric_limits<uint32_t>::max()};
 
