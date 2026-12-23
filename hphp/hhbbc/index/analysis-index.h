@@ -61,9 +61,9 @@ struct AnalysisIndex::IndexData {
 
   SStringSet dynamicConstants;
 
-  TSStringToOneT<SString> classToBundle;
-  FSStringToOneT<SString> funcToBundle;
-  SStringToOneT<SString> unitToBundle;
+  TSStringToOneT<LSString> classToBundle;
+  FSStringToOneT<LSString> funcToBundle;
+  SStringToOneT<LSString> unitToBundle;
 
   // Maps interface names to their vtable slot. Only populated during
   // final pass.

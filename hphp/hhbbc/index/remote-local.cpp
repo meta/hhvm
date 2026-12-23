@@ -88,7 +88,7 @@ IndexFlattenMetadata make_remote(IndexData& index,
   input.units.emplace_back(make_native_unit_meta(index));
 
   IndexFlattenMetadata flattenMeta;
-  SStringToOneT<SString> methCallerUnits;
+  SStringToOneT<LSString> methCallerUnits;
 
   flattenMeta.cls.reserve(input.classes.size());
   flattenMeta.allCls.reserve(input.classes.size());

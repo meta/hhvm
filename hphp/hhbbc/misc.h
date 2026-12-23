@@ -222,7 +222,7 @@ std::string format_duration(std::chrono::microseconds);
  */
 template<class T> using TSStringToOneT =
   hphp_fast_map<
-    SString,
+    LSString,
     T,
     string_data_hash,
     string_data_tsame
@@ -237,7 +237,7 @@ template<class T> using TSStringToOneT =
  * Static strings are always uniquely defined by their pointer, so
  * pointer hashing/comparison is sufficient.
  */
-template<class T> using SStringToOneT = hphp_fast_map<SString, T>;
+template<class T> using SStringToOneT = hphp_fast_map<LSString, T>;
 template<class T> using FSStringToOneT = SStringToOneT<T>;
 
 /*
@@ -289,13 +289,13 @@ template<class T> using TSStringToOneConcurrentT =
 /*
  * Case sensitive static string set.
  */
-using SStringSet = hphp_fast_set<SString>;
+using SStringSet = hphp_fast_set<LSString>;
 using FSStringSet = SStringSet;
 
 /*
  * Case insensitive static string set.
  */
-using TSStringSet = hphp_fast_set<SString, string_data_hash, string_data_tsame>;
+using TSStringSet = hphp_fast_set<LSString, string_data_hash, string_data_tsame>;
 
 //////////////////////////////////////////////////////////////////////
 

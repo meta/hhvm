@@ -1709,7 +1709,7 @@ protected:
     // Combine MethInfos for each method name:
     folly::erase_if(
       data.methods,
-      [&] (std::pair<const SString, Data::MethInfo>& p) {
+      [&] (auto& p) {
         auto const name = p.first;
         auto& info = p.second;
 

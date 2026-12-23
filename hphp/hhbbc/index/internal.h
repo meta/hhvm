@@ -1113,16 +1113,16 @@ struct Index::IndexData {
   FSStringToOneT<TSStringSet> funcToClosures;
 
   // Maps a closure to it's declaring class or function.
-  TSStringToOneT<SString> closureToClass;
-  TSStringToOneT<SString> closureToFunc;
+  TSStringToOneT<LSString> closureToClass;
+  TSStringToOneT<LSString> closureToFunc;
 
   // Maps entities to the unit they were declared in.
-  TSStringToOneT<SString> classToUnit;
-  FSStringToOneT<SString> funcToUnit;
-  TSStringToOneT<SString> typeAliasToUnit;
+  TSStringToOneT<LSString> classToUnit;
+  FSStringToOneT<LSString> funcToUnit;
+  TSStringToOneT<LSString> typeAliasToUnit;
   // If bool is true, then the constant is "dynamic" and has an
   // associated 86cinit function.
-  SStringToOneT<std::pair<SString, bool>> constantToUnit;
+  SStringToOneT<std::pair<LSString, bool>> constantToUnit;
 
   // Maps a class to the classes which it has inherited class
   // constants from.
@@ -1136,9 +1136,9 @@ struct Index::IndexData {
   SStringToOneT<UniquePtrRef<ClassBundle>> bundleRefs;
 
   // Maps entities to the bundle they belong to.
-  TSStringToOneT<SString> classToBundle;
-  FSStringToOneT<SString> funcToBundle;
-  SStringToOneT<SString> unitToBundle;
+  TSStringToOneT<LSString> classToBundle;
+  FSStringToOneT<LSString> funcToBundle;
+  SStringToOneT<LSString> unitToBundle;
 
   // All the units that have type-aliases within them.
   SStringSet unitsWithTypeAliases;
