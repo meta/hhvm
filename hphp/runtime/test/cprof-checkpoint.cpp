@@ -408,7 +408,7 @@ TEST(ContProfCheckpoint, WriteBudgetIncludesManifestAndCompleteRecords) {
   SCOPE_EXIT { budget = saved; };
 
   auto both = first;
-  both.push_back(makeRecord("beta", 2, 11));
+  both.push_back(makeRecord("beta", 2, 1));
   EXPECT_EQ(one, serializeContProfCheckpoint(both, paths, std::nullopt, metadata));
   --budget;
   EXPECT_FALSE(serializeContProfCheckpoint(first, paths, std::nullopt, metadata));
@@ -476,7 +476,7 @@ TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
   auto const checkpoint = readContProfCheckpointFile(path);
   ASSERT_TRUE(checkpoint);
   ASSERT_EQ(1, checkpoint->records.size());
-  EXPECT_EQ(records.front(), checkpoint->records.front());
+  EXPECT_EQ(records.back(), checkpoint->records.front());
   EXPECT_EQ(paths, checkpoint->unitPaths);
   EXPECT_EQ(data, checkpoint->extensionData);
   EXPECT_EQ(byteSkips + 1, ServiceData::exportCounterByKey(
@@ -732,6 +732,65 @@ TEST(ContProfCheckpoint, AtomicallyReplacesFile) {
   EXPECT_EQ(failures + 2, ServiceData::exportCounterByKey(
     "jit.cprof.checkpoint.write_failures"
   ).value_or(-1));
+}
+
+void expectPackedRecords(
+  const std::vector<ContProfProfileRecord>& records,
+  const std::vector<ContProfProfileRecord>& expected
+) {
+  auto const metadata = checkpointMetadata();
+  std::vector<std::string> const paths{"src/dependency.php"};
+  ExtensionRegistry::SerializedExtensions const data{
+    {"apc", {'a'}}, {"servicerouter", {'s'}}
+  };
+  auto const packed = serializeContProfCheckpoint(expected, paths, data, metadata);
+  ASSERT_TRUE(packed);
+  auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
+  auto const saved = std::exchange(budget, packed->size());
+  SCOPE_EXIT { budget = saved; };
+  EXPECT_EQ(packed, serializeContProfCheckpoint(records, paths, data, metadata));
+}
+
+TEST(ContProfCheckpoint, DiscountsLateOptimizationWithoutPickingEarliest) {
+  auto late = makeRecord("a", 1, 100);
+  auto early = makeRecord("b", 2, 10);
+  auto middle = makeRecord("c", 3, 30);
+  late.header.requestsBeforeOptimize = 99;
+  middle.header.requestsBeforeOptimize = 3;
+  // Equal frame sizes and region lengths: 100/10, 10/1, 30/2.
+  expectPackedRecords({late, early, middle}, {middle});
+  expectPackedRecords({late, early, middle}, {late, early, middle});
+}
+
+TEST(ContProfCheckpoint, CompactsPrefixAndAppendsInKeyOrder) {
+  auto const cold = makeRecord("a", 1, 1);
+  auto const first = makeRecord("b", 2, 20);
+  auto const tied = makeRecord("c", 3, 20);
+  auto loop = makeRecord("d", 4, 1);
+  loop.translations.push_back({ContProfStartKind::Bytecode, 1, 3, 500});
+  expectPackedRecords({cold, first, tied, loop}, {first, loop});
+}
+
+TEST(ContProfCheckpoint, PrefersMoreWorkPerFramedByte) {
+  auto const first = makeRecord("b", 2, 10);
+  auto const second = makeRecord("c", 3, 10);
+  auto const frame = serializeContProfProfileRecord(first);
+  ASSERT_TRUE(frame);
+  auto const large = makeRecord(std::string(frame->size() / 3, 'a'), 1, 13);
+  auto const encoded = serializeContProfProfileRecord(large);
+  ASSERT_TRUE(encoded);
+  ASSERT_LT(encoded->size(), 2 * frame->size());
+  expectPackedRecords({large, first, second}, {first, second});
+}
+
+TEST(ContProfCheckpoint, LargeCountsDoNotWrap) {
+  auto a = makeRecord("a", 1, 500);
+  auto b = makeRecord("b", 2, uint64_t{1} << 63);
+  b.header.requestsBeforeOptimize = UINT64_MAX;
+  expectPackedRecords({a, b}, {b});
+  a.header.requestsBeforeOptimize = UINT64_MAX;
+  b = makeRecord("b", 2, 1);
+  expectPackedRecords({a, b}, {b});
 }
 
 TEST(ContProfCheckpoint, RecordLimitUsesFullProfileCounts) {

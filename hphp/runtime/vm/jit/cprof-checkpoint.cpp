@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -153,6 +154,43 @@ auto const s_writerThreadStartFailure =
 auto const s_writerUnexpectedStop =
   ContProfCounter("jit.cprof.writer.unexpected_stop");
 
+struct RecordFrame {
+  const ContProfProfileRecord* record;
+  size_t bytes;
+  bool keep{false};
+};
+
+// Estimate profiled bytecodes per checkpoint byte, favoring functions that
+// reached optimization early without ranking solely by request order.
+double frameScore(const RecordFrame& frame) {
+  __uint128_t work = 0;
+  for (auto const& t : frame.record->translations) {
+    work += __uint128_t{t.executionCount} * t.regionLength;
+  }
+  auto const requests = frame.record->header.requestsBeforeOptimize;
+  return double(work) / frame.bytes / std::sqrt(1.0 + requests);
+}
+
+EncodedRecordCount selectFrames(std::vector<RecordFrame>& frames, size_t budget) {
+  // Sort by descending score, breaking ties by the original key order.
+  std::vector<std::pair<double, size_t>> order;
+  order.reserve(frames.size());
+  for (size_t i = 0; i < frames.size(); ++i) {
+    order.emplace_back(-frameScore(frames[i]), i);
+  }
+  std::sort(order.begin(), order.end());
+
+  EncodedRecordCount kept = 0;
+  for (auto const& [_, i] : order) {
+    auto& frame = frames[i];
+    if (frame.bytes > budget) continue;
+    budget -= frame.bytes;
+    frame.keep = true;
+    ++kept;
+  }
+  return kept;
+}
+
 struct Writer {
   explicit Writer(size_t maxBytes) : m_maxBytes{maxBytes} {}
 
@@ -180,6 +218,37 @@ struct Writer {
     }
 
     std::memcpy(m_bytes.data() + offset, &value, sizeof(value));
+    return true;
+  }
+
+  bool writeRecord(const std::vector<uint8_t>& encoded) {
+    return writeValue(static_cast<EncodedRecordSize>(encoded.size())) &&
+           writeBytes(encoded.data(), encoded.size());
+  }
+
+  // Keep the encoded prefix in place. Only selected records past the first
+  // overflow need a second serialization, and no second file buffer is needed.
+  bool repackRecords(const std::vector<RecordFrame>& frames, size_t prefix) {
+    size_t src = sizeof(EncodedRecordCount);
+    auto dst = src;
+    for (size_t i = 0; i < prefix; ++i) {
+      auto const& frame = frames[i];
+      assertx(src + frame.bytes <= m_bytes.size());
+      if (frame.keep) {
+        if (src != dst) {
+          std::memmove(m_bytes.data() + dst, m_bytes.data() + src, frame.bytes);
+        }
+        dst += frame.bytes;
+      }
+      src += frame.bytes;
+    }
+    assertx(src == m_bytes.size());
+    m_bytes.resize(dst);
+    for (size_t i = prefix; i < frames.size(); ++i) {
+      if (!frames[i].keep) continue;
+      auto const encoded = serializeContProfProfileRecord(*frames[i].record);
+      if (!encoded || !writeRecord(*encoded)) return false;
+    }
     return true;
   }
 
@@ -419,6 +488,9 @@ encodeContProfCheckpoint(
   Writer writer{available - header.extensionBytes};
   if (!writer.writeValue(EncodedRecordCount{0})) return std::nullopt;
 
+  auto const budget = writer.remaining();
+  std::vector<RecordFrame> frames;
+  frames.reserve(selected.size());
   EncodedRecordCount recordCount{};
   for (auto const record : selected) {
     auto const encoded = serializeContProfProfileRecord(*record);
@@ -426,18 +498,25 @@ encodeContProfCheckpoint(
       if (stats) ++stats->invalidRecordSkips;
       continue;
     }
-    if (sizeof(EncodedRecordSize) > writer.remaining() ||
-        encoded->size() > writer.remaining() - sizeof(EncodedRecordSize)) {
+    auto const bytes = sizeof(EncodedRecordSize) + encoded->size();
+    if (bytes > budget) {
       if (stats) ++stats->byteLimitSkips;
       continue;
     }
 
-    if (!writer.writeValue(static_cast<EncodedRecordSize>(encoded->size())) ||
-        !writer.writeBytes(encoded->data(), encoded->size())) {
-      return std::nullopt;
+    // Stream in key order until the first overflow, then only measure frames.
+    if (recordCount == frames.size() && bytes <= writer.remaining()) {
+      if (!writer.writeRecord(*encoded)) return std::nullopt;
+      ++recordCount;
     }
+    frames.push_back({record, bytes});
+  }
 
-    ++recordCount;
+  if (recordCount < frames.size()) {
+    auto const kept = selectFrames(frames, budget);
+    if (stats) stats->byteLimitSkips += frames.size() - kept;
+    if (!writer.repackRecords(frames, recordCount)) return std::nullopt;
+    recordCount = kept;
   }
 
   if (recordCount == 0 ||
