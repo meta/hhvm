@@ -1349,64 +1349,62 @@ struct MethTabEntry {
   MethTabEntry(const php::Func& f, Attr a)
     : MethTabEntry{MethRef{f}, a} {}
   MethTabEntry(MethRef meth, Attr a)
-    : cls{TopLevel, meth.cls}
-    , clsIdx{meth.idx}
+    : cls{meth.cls}
+    , idx{packIdx(meth.idx)}
+    , m_topLevel{true}
     , attrs{a} {}
 
-  MethRef meth() const { return MethRef{cls.ptr(), clsIdx}; }
-  void setMeth(MethRef m) { cls.set(cls.tag(), m.cls); clsIdx = m.idx; }
+  MethRef meth() const {
+    return MethRef{cls, idx == kNoIdx ? kNoMethIdx : idx};
+  }
+  void setMeth(MethRef m) {
+    cls = m.cls;
+    idx = packIdx(m.idx);
+  }
 
   // There's a private method further up the class hierarchy with the
   // same name.
-  bool hasPrivateAncestor() const { return cls.tag() & HasPrivateAncestor; }
+  bool hasPrivateAncestor() const { return m_hasPrivateAncestor; }
   // This method came from the ClassInfo that owns the MethTabEntry,
   // or one of its used traits.
-  bool topLevel() const { return cls.tag() & TopLevel; }
+  bool topLevel() const { return m_topLevel; }
   // This method isn't overridden by methods in any regular classes.
-  bool noOverrideRegular() const { return cls.tag() & NoOverrideRegular; }
+  bool noOverrideRegular() const { return m_noOverrideRegular; }
   // First appearance of a method with this name in the hierarchy.
-  bool firstName() const { return cls.tag() & FirstName; }
+  bool firstName() const { return m_firstName; }
 
-  void setHasPrivateAncestor() {
-    cls.set(Bits(cls.tag() | HasPrivateAncestor), cls.ptr());
-  }
-  void setTopLevel() {
-    cls.set(Bits(cls.tag() | TopLevel), cls.ptr());
-  }
-  void setNoOverrideRegular() {
-    cls.set(Bits(cls.tag() | NoOverrideRegular), cls.ptr());
-  }
-  void setFirstName() {
-    cls.set(Bits(cls.tag() | FirstName), cls.ptr());
-  }
+  void setHasPrivateAncestor() { m_hasPrivateAncestor = true; }
+  void setTopLevel() { m_topLevel = true; }
+  void setNoOverrideRegular() { m_noOverrideRegular = true; }
+  void setFirstName() { m_firstName = true; }
 
-  void clearHasPrivateAncestor() {
-    cls.set(Bits(cls.tag() & ~HasPrivateAncestor), cls.ptr());
-  }
-  void clearTopLevel() {
-    cls.set(Bits(cls.tag() & ~TopLevel), cls.ptr());
-  }
-  void clearNoOverrideRegular() {
-    cls.set(Bits(cls.tag() & ~NoOverrideRegular), cls.ptr());
-  }
-  void clearFirstName() {
-    cls.set(Bits(cls.tag() & ~FirstName), cls.ptr());
-  }
+  void clearHasPrivateAncestor() { m_hasPrivateAncestor = false; }
+  void clearTopLevel() { m_topLevel = false; }
+  void clearNoOverrideRegular() { m_noOverrideRegular = false; }
+  void clearFirstName() { m_firstName = false; }
 
 private:
+  static constexpr uint32_t kNoMethIdx = std::numeric_limits<uint32_t>::max();
+  // MethRef's "no index" value doesn't fit in the 28-bit index, so
+  // it's stored as this instead.
+  static constexpr uint32_t kNoIdx = (1u << 28) - 1;
+
+  static uint32_t packIdx(uint32_t i) {
+    if (i == kNoMethIdx) return kNoIdx;
+    always_assert(i < kNoIdx);
+    return i;
+  }
+
   // Logically, a MethTabEntry stores a MethRef. However doing so
   // makes the MethTabEntry larger, due to alignment. So instead we
-  // store the MethRef fields (which lets the clsIdx and attrs share
-  // the same 64-bits). Moreover, we can store the special bits in the
-  // cls name pointer.
-  enum Bits : uint8_t {
-    HasPrivateAncestor = (1u << 0),
-    TopLevel = (1u << 1),
-    NoOverrideRegular = (1u << 2),
-    FirstName = (1u << 3)
-  };
-  CompactTaggedPtr<const StringData, Bits> cls;
-  uint32_t clsIdx;
+  // store the MethRef fields separately, which lets the flags share
+  // the index's 32 bits.
+  LSString cls;
+  uint32_t idx : 28;
+  bool m_hasPrivateAncestor : 1 = false;
+  bool m_topLevel : 1 = false;
+  bool m_noOverrideRegular : 1 = false;
+  bool m_firstName : 1 = false;
 
 public:
   // A method could be imported from a trait, and its attributes
@@ -1414,19 +1412,17 @@ public:
   Attr attrs;
 
   template <typename SerDe> void serde(SerDe& sd) {
-    if constexpr (SerDe::deserializing) {
-      SString clsname;
-      Bits bits;
-      sd(clsname)(clsIdx)(attrs)(bits);
-      cls.set(bits, clsname);
-    } else {
-      sd(cls.ptr())(clsIdx)(attrs)(cls.tag());
-    }
+    sd(cls)(attrs);
+    SERDE_BITFIELD(idx, sd);
+    SERDE_BITFIELD(m_hasPrivateAncestor, sd);
+    SERDE_BITFIELD(m_topLevel, sd);
+    SERDE_BITFIELD(m_noOverrideRegular, sd);
+    SERDE_BITFIELD(m_firstName, sd);
   }
 };
 
 // Don't indeliberably make this larger
-static_assert(CheckSize<MethTabEntry, 16>(), "");
+static_assert(CheckSize<MethTabEntry, 12>(), "");
 
 //////////////////////////////////////////////////////////////////////
 
@@ -1576,7 +1572,7 @@ struct ClassInfo {
    * hierarchy. There's a lot of these, so we use a sorted_vector_map
    * to minimize wasted space.
    */
-  folly::sorted_vector_map<SString, MethTabEntry> methods;
+  folly::sorted_vector_map<LSString, MethTabEntry> methods;
 
   /*
    * A (case-sensitive) map from class method names to associated
