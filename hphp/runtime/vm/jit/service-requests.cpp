@@ -197,10 +197,8 @@ TCA getOrEmitStub(StubType type, SrcKey sk, SBInvOffset spOff) {
   auto const stub = emitStub(type, sk, spOff);
   if (stub == nullptr) return nullptr;
 
-  auto const pair = s_stubMap.insert({key, stub});
-  if (!pair.second) return pair.first->second;
   s_stubSet.insert({stub, true});
-  return stub;
+  return s_stubMap.insert({key, stub}).first->second;
 }
 
 bool isStub(TCA addr) {
