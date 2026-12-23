@@ -15,10 +15,16 @@
 */
 #pragma once
 
+#include <array>
+#include <atomic>
 #include <memory>
+#include <mutex>
+#include <utility>
 #include <vector>
 
 #include <tbb/concurrent_hash_map.h>
+
+#include <folly/hash/Hash.h>
 
 #include "hphp/hhbbc/class-util.h"
 #include "hphp/hhbbc/index.h"
@@ -72,6 +78,40 @@ using DepMap =
     >,
     DependencyContextHashCompare
   >;
+
+/*
+ * Dependencies recorded by one thread during a parallel analysis
+ * step, waiting to be merged into the DepMap. Keyed by (source,
+ * dependent), and split into shards by source so that each shard can
+ * be merged by a different thread without contention.
+ */
+struct PendingDeps {
+  static constexpr size_t kNumShards = 64;
+
+  using Key = std::pair<DependencyContext, DependencyContext>;
+
+  struct KeyHash {
+    size_t operator()(const Key& k) const {
+      return folly::hash::hash_combine(
+        DependencyContextHash{}(k.first),
+        DependencyContextHash{}(k.second)
+      );
+    }
+  };
+
+  struct KeyEquals {
+    bool operator()(const Key& a, const Key& b) const {
+      return a.first.getOpaque() == b.first.getOpaque() &&
+             a.second.getOpaque() == b.second.getOpaque();
+    }
+  };
+
+  static size_t shardFor(DependencyContext src) {
+    return folly::hash::twang_mix64(DependencyContextHash{}(src)) % kNumShards;
+  }
+
+  std::array<hphp_fast_map<Key, Dep, KeyHash, KeyEquals>, kNumShards> shards;
+};
 
 //////////////////////////////////////////////////////////////////////
 
@@ -1292,6 +1332,15 @@ struct Index::IndexData {
   bool useClassDependencies{};
   bool constantAnalysis{};
   DepMap dependencyMap;
+
+  /*
+   * Id of the active Index::DependencyBatch (0 if none), and its
+   * per-thread buffers of dependencies not yet merged into
+   * dependencyMap.
+   */
+  std::atomic<uint64_t> activeDependencyBatch{0};
+  std::mutex pendingDepsLock;
+  std::vector<std::unique_ptr<PendingDeps>> pendingDeps;
 
   /*
    * If a function is effect-free when called with a particular set of

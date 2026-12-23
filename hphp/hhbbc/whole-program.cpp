@@ -312,6 +312,7 @@ void analyze_iteratively(Index& index, LocalAnalysisMode mode) {
   std::vector<DependencyContextSet> deps_vec{parallel::num_threads};
   auto work = initial_work(index, mode);
   while (!work.empty()) {
+    Index::DependencyBatch dependencyBatch{index};
     auto results = [&] {
       trace_time trace(
         "analyzing",
@@ -341,6 +342,11 @@ void analyze_iteratively(Index& index, LocalAnalysisMode mode) {
         }
       );
     }();
+
+    {
+      trace_time _("flushing dependencies");
+      dependencyBatch.flush();
+    }
 
     ++round;
     trace_time update_time("updating");

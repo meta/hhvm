@@ -1574,6 +1574,30 @@ struct Index {
   bool using_class_dependencies() const;
 
   /*
+   * While a batch is active, dependencies recorded by lookups are
+   * buffered per thread instead of written to the shared dependency
+   * map, where many threads looking up the same popular functions would
+   * contend. flush() merges them into the map, where updates find them,
+   * and ends the batch. A batch must be flushed; it may only be destroyed
+   * without flush() while an exception is propagating, and then its
+   * dependencies are discarded.
+   *
+   * Create, flush and destroy it in single-threaded context, around a
+   * parallel analysis step. Only one batch may be active at a time.
+   */
+  struct DependencyBatch {
+    explicit DependencyBatch(Index&);
+    ~DependencyBatch();
+    DependencyBatch(const DependencyBatch&) = delete;
+    DependencyBatch& operator=(const DependencyBatch&) = delete;
+
+    void flush();
+
+  private:
+    Index& m_index;
+  };
+
+  /*
    * Select the conservative function-resolution behavior used while
    * analyzing constant initializers.
    *

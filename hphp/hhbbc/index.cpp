@@ -23,10 +23,12 @@
 #include <deque>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <ranges>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -343,6 +345,32 @@ DependencyContext dep_context(IndexData& data, const Context& baseCtx) {
   return make_dep(cls);
 }
 
+// Ids of DependencyBatches, never reused, so a thread can tell whether
+// the buffer it cached belongs to the active batch.
+std::atomic<uint64_t> s_nextDependencyBatch{1};
+
+struct ThreadPendingDeps {
+  uint64_t batch{0};
+  PendingDeps* deps{nullptr};
+};
+thread_local ThreadPendingDeps tl_pendingDeps;
+
+// The calling thread's buffer for the active batch.
+PendingDeps& thread_pending_deps(IndexData& data, uint64_t batch) {
+  auto& tl = tl_pendingDeps;
+  if (tl.batch == batch) return *tl.deps;
+  auto deps = std::make_unique<PendingDeps>();
+  auto const raw = deps.get();
+  {
+    std::lock_guard<std::mutex> _{data.pendingDepsLock};
+    data.pendingDeps.emplace_back(std::move(deps));
+  }
+  tl = ThreadPendingDeps{batch, raw};
+  return *raw;
+}
+
+// While an Index::DependencyBatch is active, dependencies go to the
+// calling thread's buffer instead of the shared dependencyMap.
 template <typename T>
 void add_dependency(IndexData& data,
                     T src,
@@ -350,19 +378,29 @@ void add_dependency(IndexData& data,
                     Dep newMask) {
   if (data.frozen) return;
 
-  auto d = dep_context(data, dst);
-  DepMap::accessor acc;
-  data.dependencyMap.insert(acc, make_dep(src));
-  auto& current = acc->second[d];
-  current = current | newMask;
-
+  auto const srcDep = make_dep(src);
   // We should only have a return type dependency on func families.
   assertx(
     IMPLIES(
-      acc->first.tag() == DependencyContextType::FuncFamily,
+      srcDep.tag() == DependencyContextType::FuncFamily,
       newMask == Dep::ReturnTy
     )
   );
+
+  auto const dstDep = dep_context(data, dst);
+  if (auto const batch =
+      data.activeDependencyBatch.load(std::memory_order_relaxed)) {
+    auto& shard =
+      thread_pending_deps(data, batch).shards[PendingDeps::shardFor(srcDep)];
+    auto& current = shard[PendingDeps::Key{srcDep, dstDep}];
+    current = current | newMask;
+    return;
+  }
+
+  DepMap::accessor acc;
+  data.dependencyMap.insert(acc, srcDep);
+  auto& current = acc->second[dstDep];
+  current = current | newMask;
 }
 
 template <typename T>
@@ -379,6 +417,9 @@ void find_deps(IndexData& data,
       mask == Dep::ReturnTy
     )
   );
+
+  // Dependencies buffered by a batch must be flushed first.
+  always_assert(!data.activeDependencyBatch.load(std::memory_order_relaxed));
 
   DepMap::const_accessor acc;
   if (data.dependencyMap.find(acc, srcDep)) {
@@ -3631,6 +3672,53 @@ void Index::use_class_dependencies(bool f) {
     m_data->dependencyMap.clear();
     m_data->useClassDependencies = f;
   }
+}
+
+Index::DependencyBatch::DependencyBatch(Index& index) : m_index{index} {
+  auto& data = *m_index.m_data;
+  always_assert(!data.activeDependencyBatch.load(std::memory_order_relaxed));
+  assertx(data.pendingDeps.empty());
+  data.activeDependencyBatch.store(
+    s_nextDependencyBatch.fetch_add(1, std::memory_order_relaxed),
+    std::memory_order_relaxed
+  );
+}
+
+Index::DependencyBatch::~DependencyBatch() {
+  auto& data = *m_index.m_data;
+  if (!data.activeDependencyBatch.load(std::memory_order_relaxed)) return;
+  always_assert_flog(
+    std::uncaught_exceptions() > 0,
+    "DependencyBatch destroyed without flush()"
+  );
+  data.activeDependencyBatch.store(0, std::memory_order_relaxed);
+  decltype(data.pendingDeps){}.swap(data.pendingDeps);
+}
+
+void Index::DependencyBatch::flush() {
+  auto& data = *m_index.m_data;
+  always_assert(data.activeDependencyBatch.load(std::memory_order_relaxed));
+  data.activeDependencyBatch.store(0, std::memory_order_relaxed);
+  decltype(data.pendingDeps) pending;
+  pending.swap(data.pendingDeps);
+  if (pending.empty()) return;
+
+  auto& dependencyMap = data.dependencyMap;
+  parallel::for_each(
+    std::views::iota(size_t{0}, PendingDeps::kNumShards),
+    [&] (size_t shard) {
+      for (auto const& deps : pending) {
+        auto& entries = deps->shards[shard];
+        for (auto const& [key, mask] : entries) {
+          DepMap::accessor acc;
+          dependencyMap.insert(acc, key.first);
+          auto& current = acc->second[key.second];
+          current = current | mask;
+        }
+        entries = {};
+      }
+    }
+  );
 }
 
 void Index::set_constant_analysis(bool enabled) {
