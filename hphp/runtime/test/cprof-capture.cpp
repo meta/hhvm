@@ -1674,7 +1674,7 @@ TEST_F(ContProfCaptureTest, CountsOnlyEnabledCaptureOpportunities) {
   auto const asyncOpportunitiesBefore = asyncOpportunities.value_or(0);
   auto const inactiveBefore = inactive.value_or(0);
 
-  maybeCaptureContProfProfile(profData, *func(), true /* async */);
+  maybeCaptureContProfProfile(profData, *func(), 0, true /* async */);
   EXPECT_EQ(opportunities, ServiceData::exportCounterByKey(
     "jit.cprof.capture.opportunities"
   ));
@@ -1687,7 +1687,7 @@ TEST_F(ContProfCaptureTest, CountsOnlyEnabledCaptureOpportunities) {
 
   Cfg::Jit::ContProfCaptureEnabled = true;
   ASSERT_FALSE(contProfActive());
-  maybeCaptureContProfProfile(profData, *func());
+  maybeCaptureContProfProfile(profData, *func(), 0, false /* async */);
   EXPECT_EQ(opportunitiesBefore + 1, ServiceData::exportCounterByKey(
     "jit.cprof.capture.opportunities"
   ).value_or(0));
@@ -1697,7 +1697,7 @@ TEST_F(ContProfCaptureTest, CountsOnlyEnabledCaptureOpportunities) {
   EXPECT_EQ(asyncOpportunities, ServiceData::exportCounterByKey(
     "jit.cprof.capture.async_opportunities"
   ));
-  maybeCaptureContProfProfile(profData, *func(), true /* async */);
+  maybeCaptureContProfProfile(profData, *func(), 0, true /* async */);
   EXPECT_EQ(opportunitiesBefore + 2, ServiceData::exportCounterByKey(
     "jit.cprof.capture.opportunities"
   ).value_or(0));
@@ -1986,7 +1986,7 @@ TEST_F(ContProfCaptureTest, ReplacesRetainedRecordAndRewritesCheckpoint) {
   auto const key = makeContProfFuncKey(*refreshFunc());
   ASSERT_TRUE(key);
   ContProfProfileRecord original;
-  original.header = {*key, 1};
+  original.header = {*key, 1, 111};
   original.translations = {{ContProfStartKind::FuncEntry, 0, 2, 41}};
   original.translations.front().targetProfiles = {
     makeContProfDecRefTargetProfile(
@@ -2069,7 +2069,7 @@ TEST_F(ContProfCaptureTest, ReplacesRetainedRecordAndRewritesCheckpoint) {
   auto const transId = addProfileTranslation(
     profData, SrcKey{refreshFunc(), 0, false, SrcKey::FuncEntryTag{}}, 3, 7
   );
-  ASSERT_TRUE(captureContProfProfile(profData, *refreshFunc()));
+  maybeCaptureContProfProfile(profData, *refreshFunc(), 42, true /* async */);
   ++expectedCounters[1];
   EXPECT_EQ(expectedCounters, counters());
   EXPECT_EQ(before.size() + 1, numContProfProfileRecords());
@@ -2079,6 +2079,7 @@ TEST_F(ContProfCaptureTest, ReplacesRetainedRecordAndRewritesCheckpoint) {
     [&](auto const& record) { return record.header.funcKey == *key; }
   );
   ASSERT_NE(fresh.end(), replacement);
+  EXPECT_EQ(42, replacement->header.requestsBeforeOptimize);
   EXPECT_GT(replacement->header.capturedAtMs, original.header.capturedAtMs);
   std::vector<ContProfProfileTranslation> const expected{
     {ContProfStartKind::FuncEntry, 0, 3, 7},

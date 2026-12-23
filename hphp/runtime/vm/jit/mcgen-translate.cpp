@@ -792,7 +792,9 @@ bool retranslateOpt(const Func* func) {
   if (profData()->optimized(func)) return true;
   profData()->setOptimized(func);
 
-  cprof::maybeCaptureContProfProfile(*profData(), *func);
+  cprof::maybeCaptureContProfProfile(
+    *profData(), *func, requestCount(), false /* async */
+  );
 
   tracing::Block _b{"retranslate-opt", [&] { return traceProps(func); }};
   tracing::Pause _p;

@@ -369,6 +369,7 @@ std::vector<std::string> snapshotContProfLoadedUnits() {
 void maybeCaptureContProfProfile(
   const ProfData& profData,
   const Func& func,
+  uint64_t requestsBeforeOptimize,
   bool async
 ) {
   if (!Cfg::Jit::ContProfCaptureEnabled) return;
@@ -378,10 +379,14 @@ void maybeCaptureContProfProfile(
     s_captureSkippedInactive->increment();
     return;
   }
-  captureContProfProfile(profData, func);
+  captureContProfProfile(profData, func, requestsBeforeOptimize);
 }
 
-bool captureContProfProfile(const ProfData& profData, const Func& func) {
+bool captureContProfProfile(
+  const ProfData& profData,
+  const Func& func,
+  uint64_t requestsBeforeOptimize
+) {
   s_captureAttempts->increment();
   ContProfCaptureStats stats;
   std::vector<TransID> sourceTransIds;
@@ -439,6 +444,7 @@ bool captureContProfProfile(const ProfData& profData, const Func& func) {
   }
   s_snapshotSuccesses->increment();
 
+  record->header.requestsBeforeOptimize = requestsBeforeOptimize;
   auto key = record->header.funcKey;
   CapturedRecord captured{
     std::move(*record), std::move(sourceTransIds), func.bclen(), false,

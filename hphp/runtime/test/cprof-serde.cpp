@@ -204,6 +204,7 @@ TEST(ContProfSerde, ProfileRecordRoundTrip) {
   auto expected = exampleProfileRecord();
   auto constexpr max = std::numeric_limits<uint32_t>::max();
   expected.ordering = {max, max - 7};
+  expected.header.requestsBeforeOptimize = (uint64_t{1} << 42) + 17;
   auto const serialized = serializeContProfProfileRecord(expected);
   ASSERT_TRUE(serialized);
 
@@ -230,16 +231,15 @@ TEST(ContProfSerde, RejectsInvalidFunctionOrdering) {
     auto record = original;
     (field == 0 ? record.ordering.size : record.ordering.samples) = 0;
     EXPECT_FALSE(serializeContProfProfileRecord(record));
-    for (uint64_t const invalid : {uint64_t{0}, (uint64_t{1} << 32) + 1}) {
-      auto malformed = *serialized;
-      std::memcpy(
-        malformed.data() + orderingOffset + field * sizeof(uint64_t),
-        &invalid, sizeof(invalid)
-      );
-      EXPECT_FALSE(deserializeContProfProfileRecord(
-        folly::ByteRange{malformed.data(), malformed.size()}
-      ));
-    }
+    auto malformed = *serialized;
+    auto const invalid = uint32_t{0};
+    std::memcpy(
+      malformed.data() + orderingOffset + field * sizeof(uint32_t),
+      &invalid, sizeof(invalid)
+    );
+    EXPECT_FALSE(deserializeContProfProfileRecord(
+      folly::ByteRange{malformed.data(), malformed.size()}
+    ));
   }
 }
 
@@ -357,7 +357,7 @@ TEST(ContProfSerde, PreservesTranslationsWithTheSameStart) {
   ASSERT_TRUE(serialized);
   uint32_t version{};
   std::memcpy(&version, serialized->data(), sizeof(version));
-  EXPECT_EQ(9, version);
+  EXPECT_EQ(10, version);
   auto const decoded = deserializeContProfProfileRecord(
     folly::ByteRange{serialized->data(), serialized->size()}
   );
@@ -443,7 +443,7 @@ TEST(ContProfSerde, RejectsLegacyAndUnknownRecordLayoutsWithSameSchema) {
   EXPECT_FALSE(deserializeContProfProfileRecord(
     folly::ByteRange{unknown.data(), unknown.size()}
   ));
-  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6, 7, 8}) {
+  for (uint32_t const previousVersion : {1, 2, 3, 4, 5, 6, 7, 8, 9}) {
     auto previousLayout = *serialized;
     std::memcpy(previousLayout.data(), &previousVersion, sizeof(previousVersion));
     EXPECT_FALSE(deserializeContProfProfileRecord(

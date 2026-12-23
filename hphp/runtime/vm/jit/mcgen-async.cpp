@@ -332,6 +332,7 @@ struct AsyncPrologueContext {
 struct AsyncOptimizeContext {
   AsyncOptimizeContext(const Func* func): funcToken(func->getFuncToken()) {}
   std::shared_ptr<FuncToken> funcToken;
+  uint64_t requestsBeforeOptimize{requestCount()};
 };
 
 namespace {
@@ -423,7 +424,9 @@ struct AsyncTranslationWorker
 
     profData()->setOptimized(func);
 
-  cprof::maybeCaptureContProfProfile(*profData(), *func, true /* async */);
+    cprof::maybeCaptureContProfProfile(
+      *profData(), *func, ctx.requestsBeforeOptimize, true /* async */
+    );
 
     optimizeFunc(const_cast<Func*>(func));
   }

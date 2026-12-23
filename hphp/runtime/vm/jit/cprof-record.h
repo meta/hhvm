@@ -33,6 +33,9 @@ namespace HPHP::jit::cprof {
 struct ContProfRecordHeader {
   ContProfFuncKey funcKey{};
   uint64_t capturedAtMs{0};
+  // Completed standard requests in the original process when optimization
+  // was requested, before any async queue delay. Zero is the first request.
+  uint64_t requestsBeforeOptimize{0};
 
   bool operator==(const ContProfRecordHeader&) const = default;
 };

@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -41,7 +42,9 @@ namespace HPHP::jit::cprof {
  * active. `async` also records the async-only subset of opportunities.
  * Startup replay deliberately does not call this hook.
  */
-void maybeCaptureContProfProfile(const ProfData&, const Func&, bool async = false);
+void maybeCaptureContProfProfile(
+  const ProfData&, const Func&, uint64_t requestsBeforeOptimize, bool async
+);
 
 /*
  * Snapshot and retain the first valid profile record for `func`.
@@ -49,7 +52,9 @@ void maybeCaptureContProfProfile(const ProfData&, const Func&, bool async = fals
  * the same function are duplicates. Returns true iff the stored record changed.
  * Does not check capture eligibility (the optimization hook does that).
  */
-bool captureContProfProfile(const ProfData&, const Func&);
+bool captureContProfProfile(
+  const ProfData&, const Func&, uint64_t requestsBeforeOptimize = 0
+);
 
 /* Retain a compatible replay record unchanged, unless its key is already stored. */
 bool retainContProfProfileRecord(const ContProfProfileRecord&);
