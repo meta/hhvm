@@ -466,6 +466,7 @@ bool canOptimizeSmashedBranch(TCA target) {
   // Direct branches cannot be resmashed or guarded. Stubs are temporary, and
   // a smashable veneer may itself be retargeted concurrently.
   return Cfg::Repo::Authoritative &&
+         !Cfg::Eval::EnableReusableTC &&
          !svcreq::isStub(target) &&
          !isSmashableVeneer(vixl::Instruction::CastConst(target));
 }
@@ -1141,14 +1142,12 @@ bool optimizeSmashedJcc(TCA inst) {
 
   if (!possiblySmashableJcc(inst)) return false;
 
-  // Notice that this optimization prevents a debugger guard from being
-  // installed later, so we only perform it in repo authoritative mode.
   if (smashLiteralOnly()) return false;
-  if (!Cfg::Repo::Authoritative) return false;
 
   auto const b = Instruction::Cast(inst);
   auto const target = smashableJccTarget(inst);
   assertx(target);
+  if (!canOptimizeSmashedBranch(target)) return false;
   auto offset = (intptr_t)target - (intptr_t)b;
   assertx(!is_int21(offset)); // otherwise smashJcc would have optimized it
 

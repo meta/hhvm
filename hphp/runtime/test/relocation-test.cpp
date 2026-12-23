@@ -2220,8 +2220,16 @@ TEST(Relocation, SmashableTargetsStayIndirectWhenTargetIsVeneer) {
   }
 
   auto const oldRepoAuth = Cfg::Repo::Authoritative;
+  auto const oldReuse = Cfg::Eval::EnableReusableTC;
+  auto const oldLiteralOnly = Cfg::Jit::ArmSmashLiteralOnly;
   Cfg::Repo::Authoritative = true;
-  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepoAuth; };
+  Cfg::Eval::EnableReusableTC = false;
+  Cfg::Jit::ArmSmashLiteralOnly = false;
+  SCOPE_EXIT {
+    Cfg::Repo::Authoritative = oldRepoAuth;
+    Cfg::Eval::EnableReusableTC = oldReuse;
+    Cfg::Jit::ArmSmashLiteralOnly = oldLiteralOnly;
+  };
 
   // Needs a block below 4GB: the veneer address below is written through
   // makeTarget32().  initBlocks() makes no such promise, and the >>32 bail
@@ -2271,49 +2279,43 @@ TEST(Relocation, SmashableTargetsStayIndirectWhenTargetIsVeneer) {
   EXPECT_EQ(smashableCallTargetVeneer(call.branch), target.veneer);
   EXPECT_EQ(smashableJmpTargetVeneer(jmp.branch), target.veneer);
   EXPECT_EQ(smashableJccTarget(jcc.branch), target.veneer);
+  EXPECT_FALSE(optimizeSmashedJcc(jcc.branch));
+  EXPECT_EQ(smashableJccTarget(jcc.branch), target.veneer);
 }
 
-TEST(Relocation, OptimizeSmashedJccRewritesFarVeneer) {
+void checkOptimizeSmashedJcc(bool reusableTC, bool nearTarget) {
   if (!arch::any<arch::ARM>()) {
     SUCCEED();
     return;
   }
 
   auto const oldRepoAuth = Cfg::Repo::Authoritative;
+  auto const oldReuse = Cfg::Eval::EnableReusableTC;
+  auto const oldLiteralOnly = Cfg::Jit::ArmSmashLiteralOnly;
   Cfg::Repo::Authoritative = true;
-  SCOPE_EXIT { Cfg::Repo::Authoritative = oldRepoAuth; };
+  Cfg::Eval::EnableReusableTC = reusableTC;
+  Cfg::Jit::ArmSmashLiteralOnly = false;
+  SCOPE_EXIT {
+    Cfg::Repo::Authoritative = oldRepoAuth;
+    Cfg::Eval::EnableReusableTC = oldReuse;
+    Cfg::Jit::ArmSmashLiteralOnly = oldLiteralOnly;
+  };
 
-  CodeBlock main;
-  DataBlock data;
-  initBlocks(4 * 1024 * 1024, main, data);
-  SCOPE_EXIT { freeBlocks(); };
+  auto const codeLock = tc::lockCode();
+  tc::TransRange sizes;
+  sizes.main = {nullptr, 4 << 20};
+  auto view = tc::code().view(TransKind::Live, &sizes);
+  auto& main = view.main();
+  auto const savedFrontier = main.frontier();
+  SCOPE_EXIT { main.setFrontier(savedFrontier); };
 
   MacroAssembler a { main };
 
-  vixl::Label veneerLabel;
   auto const branch = main.frontier();
   auto const oldTarget = branch + (2 << 20);
-  auto const newTarget = branch + (3 << 20);
-  if (reinterpret_cast<uintptr_t>(newTarget) >> 32) {
-    // Report this rather than SUCCEED()ing: the assertions below never run,
-    // and a silent pass is indistinguishable from coverage.
-    GTEST_SKIP() << "initBlocks() gave a block above 4GB; makeTarget32() "
-                    "cannot encode these targets";
-  }
-
-  a.b(&veneerLabel, lt);
-  a.bind(&veneerLabel);
-  auto const veneer = main.frontier();
-  a.adrp(x17, int64_t{0});
-  auto const ldr = main.frontier();
-  a.ldr(w17, MemOperand(x17, 0));
-  a.Br(x17);
-  auto const literal = main.frontier();
-  main.dword(makeTarget32(oldTarget));
-  patchAdrpLiteralLoadTarget(
-    Instruction::Cast(veneer),
-    Instruction::Cast(ldr),
-    literal
+  auto const newTarget = branch + (nearTarget ? 4096 : (3 << 20));
+  auto const jcc = emitFarVeneer(
+    a, main, oldTarget, [&] (vixl::Label& label) { a.b(&label, lt); }
   );
 
   ASSERT_TRUE(possiblySmashableJcc(branch));
@@ -2321,21 +2323,39 @@ TEST(Relocation, OptimizeSmashedJccRewritesFarVeneer) {
 
   smashJcc(branch, newTarget);
   EXPECT_EQ(
-    *reinterpret_cast<uint32_t*>(literal),
+    *reinterpret_cast<uint32_t*>(jcc.literal),
     makeTarget32(newTarget)
   );
   ASSERT_TRUE(possiblySmashableJcc(branch));
 
+  if (reusableTC) {
+    EXPECT_FALSE(optimizeSmashedJcc(branch));
+    ASSERT_TRUE(possiblySmashableJcc(branch));
+    EXPECT_EQ(smashableJccTarget(branch), newTarget);
+    smashJcc(branch, oldTarget);
+    EXPECT_EQ(smashableJccTarget(branch), oldTarget);
+    return;
+  }
+
   EXPECT_TRUE(optimizeSmashedJcc(branch));
   EXPECT_FALSE(possiblySmashableJcc(branch));
 
-  auto const optimized = Instruction::Cast(veneer);
+  auto const optimized = Instruction::Cast(jcc.veneer);
   EXPECT_EQ(optimized->Mask(UnconditionalBranchMask), B);
   EXPECT_EQ(optimized->ImmPCOffsetTarget(), Instruction::Cast(newTarget));
   EXPECT_TRUE(optimized->GetNextInstruction()->IsNop());
   EXPECT_TRUE(
     optimized->GetNextInstruction()->GetNextInstruction()->IsNop()
   );
+}
+
+TEST(Relocation, OptimizeSmashedJccRewritesFarVeneer) {
+  checkOptimizeSmashedJcc(false, false);
+}
+
+TEST(SmashableArm, ReusableTcKeepsJccSmashable) {
+  checkOptimizeSmashedJcc(true, true);
+  checkOptimizeSmashedJcc(true, false);
 }
 
 void checkBccAdrpLdrBr(MarkedSite marked) {
