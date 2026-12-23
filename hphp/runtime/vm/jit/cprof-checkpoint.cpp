@@ -86,7 +86,7 @@ auto const s_checkpointInvalidRecordSkips =
   ContProfCounter("jit.cprof.checkpoint.invalid_record_skips");
 auto const s_checkpointByteLimitSkips =
   ContProfCounter("jit.cprof.checkpoint.byte_limit_skips");
-// Optional snapshots omitted from file writes: invalid payload or no byte room.
+// Checkpoints rejected because the extension batch was invalid or too large.
 auto const s_checkpointExtensionSkips =
   ContProfCounter("jit.cprof.checkpoint.extension_skips");
 
@@ -347,7 +347,8 @@ std::optional<std::vector<uint8_t>> encodeExtensionData(
     return std::nullopt;
   }
   for (auto const& [name, payload] : extensions) {
-    if (!writer.writeValue(static_cast<uint32_t>(name.size())) ||
+    if (name.empty() || name.find('\0') != std::string::npos ||
+        !writer.writeValue(static_cast<uint32_t>(name.size())) ||
         !writer.writeBytes(name.data(), name.size()) ||
         !writer.writeValue(static_cast<uint32_t>(payload.size())) ||
         !writer.writeBytes(payload.data(), payload.size())) {
@@ -402,11 +403,22 @@ encodeContProfCheckpoint(
   if (!encodedHeader || manifestBytes.size() > maxBytes - encodedHeader->size()) {
     return std::nullopt;
   }
-  Writer writer{maxBytes - encodedHeader->size() - manifestBytes.size()};
-
+  // Only function records compete for space. Never replace a checkpoint with
+  // one missing part of its preload manifest or warmup snapshot.
+  auto const available = maxBytes - encodedHeader->size() - manifestBytes.size();
+  std::optional<std::vector<uint8_t>> encodedExtensions;
+  if (extensionData) {
+    encodedExtensions = encodeExtensionData(*extensionData, available);
+    if (!encodedExtensions) {
+      if (stats) ++stats->extensionSkips;
+      return std::nullopt;
+    }
+    header.extensionCount = static_cast<uint32_t>(extensionData->size());
+    header.extensionBytes = static_cast<uint32_t>(encodedExtensions->size());
+  }
+  Writer writer{available - header.extensionBytes};
   if (!writer.writeValue(EncodedRecordCount{0})) return std::nullopt;
 
-  std::optional<std::vector<uint8_t>> encodedExtensions;
   EncodedRecordCount recordCount{};
   for (auto const record : selected) {
     auto const encoded = serializeContProfProfileRecord(*record);
@@ -414,9 +426,8 @@ encodeContProfCheckpoint(
       if (stats) ++stats->invalidRecordSkips;
       continue;
     }
-    auto const remaining = writer.remaining() - header.extensionBytes;
-    if (sizeof(EncodedRecordSize) > remaining ||
-        encoded->size() > remaining - sizeof(EncodedRecordSize)) {
+    if (sizeof(EncodedRecordSize) > writer.remaining() ||
+        encoded->size() > writer.remaining() - sizeof(EncodedRecordSize)) {
       if (stats) ++stats->byteLimitSkips;
       continue;
     }
@@ -427,17 +438,6 @@ encodeContProfCheckpoint(
     }
 
     ++recordCount;
-    // A checkpoint needs at least one record. Reserve the framed snapshot
-    // before letting additional records consume the rest of the budget.
-    if (recordCount == 1 && extensionData) {
-      encodedExtensions = encodeExtensionData(*extensionData, writer.remaining());
-      if (encodedExtensions) {
-        header.extensionCount = static_cast<uint32_t>(extensionData->size());
-        header.extensionBytes = static_cast<uint32_t>(encodedExtensions->size());
-      } else if (stats) {
-        ++stats->extensionSkips;
-      }
-    }
   }
 
   if (recordCount == 0 ||
@@ -770,7 +770,6 @@ struct ContProfCheckpointWriter {
       return;
     }
 
-    m_extensionData.reset();
     m_stopping = false;
     m_state.store(State::Starting, std::memory_order_release);
     try {
@@ -832,14 +831,13 @@ private:
         return snapshotContProfProfileRecords();
       }();
       auto const unitPaths = snapshotContProfLoadedUnits();
-      {
+      auto const extensionData = [] {
         HphpSession session{Treadmill::SessionKind::ProfData};
-        if (auto data = snapshotExtensionData()) {
-          m_extensionData = std::move(data);
-        }
-      }
+        return snapshotExtensionData();
+      }();
+      if (!extensionData) return;
 
-      if (!writeContProfCheckpointFile(m_path, records, unitPaths, m_extensionData)) {
+      if (!writeContProfCheckpointFile(m_path, records, unitPaths, extensionData)) {
         Logger::Warning(
           "Failed to write cont-prof checkpoint: %s",
           m_path.c_str()
@@ -905,8 +903,6 @@ private:
   }
 
   std::string m_path;
-  // Failed captures preserve the last good extension snapshot.
-  std::optional<ExtensionRegistry::SerializedExtensions> m_extensionData;
   std::thread m_thread;
   std::mutex m_shutdownMutex;
   std::condition_variable m_shutdownCondition;

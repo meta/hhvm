@@ -418,29 +418,35 @@ TEST(ContProfCheckpoint, WriteBudgetIncludesManifestAndCompleteRecords) {
   EXPECT_FALSE(serializeContProfCheckpoint(first));
 }
 
-TEST(ContProfCheckpoint, LowerWriteBudgetOmitsExtensionsButStillReadsThem) {
+TEST(ContProfCheckpoint, ReservesWarmupBeforeTheFirstRecord) {
   folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
   auto const path = temp.path().native() + "/checkpoint.cprof";
-  std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
-  ExtensionRegistry::SerializedExtensions const data{{"apc", {'x'}}};
-  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
+  auto const small = makeRecord("beta", 2, 11);
+  auto const large = makeRecord("alpha", 1, 100);
+  std::vector<std::string> const paths{"src/alpha.php", "src/beta.php"};
+  ExtensionRegistry::SerializedExtensions const data{
+    {"apc", {'a'}}, {"servicerouter", {'s'}}
+  };
+  ASSERT_TRUE(writeContProfCheckpointFile(path, {small}, paths, data));
   auto const size = std::filesystem::file_size(path);
   auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
   auto const saved = std::exchange(budget, size);
   SCOPE_EXIT { budget = saved; };
 
-  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
+  // The first record would fit only by dropping the extension batch.
+  ASSERT_TRUE(writeContProfCheckpointFile(path, {large, small}, paths, data));
+  EXPECT_EQ(size, std::filesystem::file_size(path));
+  auto const link = path + ".previous";
+  std::filesystem::create_hard_link(path, link);
   --budget;
+  EXPECT_FALSE(writeContProfCheckpointFile(path, {small}, paths, data));
+  EXPECT_TRUE(std::filesystem::equivalent(link, path));
+  expectCheckpointCounters(path, 1);
   auto const full = readContProfCheckpointFile(path);
   ASSERT_TRUE(full);
+  EXPECT_EQ(std::vector{small}, full->records);
+  EXPECT_EQ(paths, full->unitPaths);
   EXPECT_EQ(data, full->extensionData);
-
-  ASSERT_TRUE(writeContProfCheckpointFile(path, records, {}, data));
-  EXPECT_LE(std::filesystem::file_size(path), budget);
-  auto const smaller = readContProfCheckpointFile(path);
-  ASSERT_TRUE(smaller);
-  EXPECT_EQ(records, smaller->records);
-  EXPECT_FALSE(smaller->extensionData);
 }
 
 TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
@@ -499,17 +505,7 @@ TEST(ContProfCheckpoint, BoundsTheWholeExtensionBatch) {
   EXPECT_EQ(data, *decoded->extensionData);
   EXPECT_EQ(kMaxContProfExtensionPayloadBytes, decoded->header.extensionBytes);
   data.back().payload.push_back('x');
-  encoded = serializeContProfCheckpoint(records, {}, data);
-  ASSERT_TRUE(encoded);
-  decoded = deserializeContProfCheckpoint(
-    folly::ByteRange{encoded->data(), encoded->size()}
-  );
-  ASSERT_TRUE(decoded);
-  EXPECT_EQ(records, decoded->records);
-  EXPECT_FALSE(decoded->extensionData);
-  EXPECT_EQ(0, decoded->header.extensionCount);
-  EXPECT_EQ(0, decoded->header.extensionOffset);
-  EXPECT_EQ(0, decoded->header.extensionBytes);
+  EXPECT_FALSE(serializeContProfCheckpoint(records, {}, data));
 }
 
 TEST(ContProfCheckpoint, MalformedExtensionDataPreservesRecords) {
@@ -559,12 +555,19 @@ TEST(ContProfCheckpoint, MalformedExtensionDataPreservesRecords) {
   for (auto const& name : std::vector<std::string>{
     "", std::string{"apc\0suffix", 10},
   }) {
-    auto const bytes = serializeContProfCheckpoint(
+    EXPECT_FALSE(serializeContProfCheckpoint(
       records, {}, ExtensionRegistry::SerializedExtensions{{name, payload}}
-    );
-    ASSERT_TRUE(bytes);
+    ));
+
+    auto invalidName = *encoded;
+    auto const offset = withoutExtensions->size() + sizeof(uint32_t);
+    if (name.empty()) {
+      std::fill_n(invalidName.begin() + offset, sizeof(uint32_t), uint8_t{0});
+    } else {
+      invalidName[offset + sizeof(uint32_t)] = '\0';
+    }
     auto const invalid = deserializeContProfCheckpoint(
-      folly::ByteRange{bytes->data(), bytes->size()}
+      folly::ByteRange{invalidName.data(), invalidName.size()}
     );
     ASSERT_TRUE(invalid);
     EXPECT_EQ(records, invalid->records);
@@ -1065,14 +1068,10 @@ TEST(ContProfCheckpoint, WriterPreservesAPCKeysAcrossFailedSnapshots) {
   auto const counter = [](const char* name) {
     return ServiceData::exportCounterByKey(name).value_or(-1);
   };
-  auto const waitForFailedSnapshotWrite = [&] {
+  auto const waitForFailedSnapshot = [&] {
     auto const failures = counter("jit.cprof.extensions.snapshot_failures");
-    if (!waitUntil([&] {
-      return counter("jit.cprof.extensions.snapshot_failures") > failures;
-    })) return false;
-    auto const writes = counter("jit.cprof.checkpoint.write_successes");
     return waitUntil([&] {
-      return counter("jit.cprof.checkpoint.write_successes") > writes;
+      return counter("jit.cprof.extensions.snapshot_failures") > failures;
     });
   };
   auto const payloadFor = [](std::string_view name) {
@@ -1108,7 +1107,7 @@ TEST(ContProfCheckpoint, WriterPreservesAPCKeysAcrossFailedSnapshots) {
   EXPECT_EQ(payloadFor(key.data()), apcSnapshot->payload);
 
   ASSERT_TRUE(HHVM_FN(apc_store)(Variant{oversizedKey}, Variant{1}).toBoolean());
-  ASSERT_TRUE(waitForFailedSnapshotWrite());
+  ASSERT_TRUE(waitForFailedSnapshot());
   ASSERT_TRUE(readSnapshot());
   EXPECT_EQ(payloadFor(key.data()), apcSnapshot->payload);
   prepareContProfStartupCandidates({}, 0, {}, {*apcSnapshot});
@@ -1133,13 +1132,14 @@ TEST(ContProfCheckpoint, WriterPreservesAPCKeysAcrossFailedSnapshots) {
   }));
 
   ASSERT_TRUE(HHVM_FN(apc_store)(Variant{oversizedKey}, Variant{1}).toBoolean());
-  ASSERT_TRUE(waitForFailedSnapshotWrite());
+  ASSERT_TRUE(waitForFailedSnapshot());
   ASSERT_TRUE(readSnapshot());
   EXPECT_EQ(freshPayload, apcSnapshot->payload);
-  auto const beforeFinalFlush = *checkpoint->extensionData;
+  auto const writes = counter("jit.cprof.checkpoint.write_successes");
   stopContProfCheckpointWriter();
+  EXPECT_EQ(writes, counter("jit.cprof.checkpoint.write_successes"));
   ASSERT_TRUE(readSnapshot());
-  EXPECT_EQ(beforeFinalFlush, *checkpoint->extensionData);
+  EXPECT_EQ(freshPayload, apcSnapshot->payload);
   EXPECT_NE(checkpoint->records.end(), std::find(
     checkpoint->records.begin(), checkpoint->records.end(), record
   ));
@@ -1152,13 +1152,7 @@ TEST(ContProfCheckpoint, WriterPreservesAPCKeysAcrossFailedSnapshots) {
   ASSERT_TRUE(contProfActive());
   stopContProfCheckpointWriter();
   EXPECT_EQ(failures + 1, counter("jit.cprof.extensions.snapshot_failures"));
-  auto const nextFiles = directoryEntries(next.path().native());
-  ASSERT_EQ(1, nextFiles.size());
-  auto const nextCheckpoint = readContProfCheckpointFile(
-    (next.path() / nextFiles.front()).native()
-  );
-  ASSERT_TRUE(nextCheckpoint);
-  EXPECT_FALSE(nextCheckpoint->extensionData);
+  EXPECT_TRUE(directoryEntries(next.path()).empty());
 }
 
 }
