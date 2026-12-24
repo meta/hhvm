@@ -30,4 +30,4 @@ parking_lot = { version = "0.13.0", features = ["arc_lock", "send_guard", "serde
 pos = { path = "../../../hackrs/pos/cargo/pos" }
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 shmffi = { path = "../shmffi" }
-zstd = { version = "0.14.5", features = ["experimental", "zstdmt"] }
+zstd = { version = "0.14.6", features = ["experimental", "zstdmt"] }
