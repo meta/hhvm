@@ -27,7 +27,6 @@
 #include <exception>
 #include <filesystem>
 #include <mutex>
-#include <stdexcept>
 #include <string>
 #include <sys/stat.h>
 #include <thread>
@@ -89,7 +88,7 @@ auto const s_checkpointInvalidRecordSkips =
   ContProfCounter("jit.cprof.checkpoint.invalid_record_skips");
 auto const s_checkpointByteLimitSkips =
   ContProfCounter("jit.cprof.checkpoint.byte_limit_skips");
-// Checkpoints rejected because the extension batch was invalid or too large.
+// Rejected snapshots, including those leaving no room for a valid record.
 auto const s_checkpointExtensionSkips =
   ContProfCounter("jit.cprof.checkpoint.extension_skips");
 
@@ -386,17 +385,8 @@ snapshotExtensionData() noexcept {
 
   try {
     auto result = ExtensionRegistry::serialize();
-    auto remaining = kMaxContProfExtensionPayloadBytes - sizeof(uint32_t);
     size_t bytes = 0;
-    for (auto const& [name, payload] : result) {
-      for (auto const size : {2 * sizeof(uint32_t), name.size(), payload.size()}) {
-        if (size > remaining) {
-          throw std::runtime_error("extension batch exceeds checkpoint limits");
-        }
-        remaining -= size;
-      }
-      bytes += payload.size();
-    }
+    for (auto const& ext : result) bytes += ext.payload.size();
     s_snapshotExtensions->setValue(result.size());
     s_snapshotBytes->setValue(bytes);
     return result;
@@ -409,25 +399,29 @@ snapshotExtensionData() noexcept {
   return std::nullopt;
 }
 
-std::optional<std::vector<uint8_t>> encodeExtensionData(
+// Measure and emit the same framing without buffering another payload copy.
+template<class WriteBytes>
+bool writeExtensionData(
   const ExtensionRegistry::SerializedExtensions& extensions,
-  size_t maxBytes
+  WriteBytes writeBytes
 ) {
-  Writer writer{std::min(maxBytes, kMaxContProfExtensionPayloadBytes)};
+  auto const writeSize = [&](size_t size) {
+    if (size > kMaxCheckpointBytes) return false;
+    auto const value = static_cast<uint32_t>(size);
+    return writeBytes(&value, sizeof(value));
+  };
   if (extensions.size() > kMaxCheckpointExtensions ||
-      !writer.writeValue(static_cast<uint32_t>(extensions.size()))) {
-    return std::nullopt;
+      !writeSize(extensions.size())) {
+    return false;
   }
   for (auto const& [name, payload] : extensions) {
     if (name.empty() || name.find('\0') != std::string::npos ||
-        !writer.writeValue(static_cast<uint32_t>(name.size())) ||
-        !writer.writeBytes(name.data(), name.size()) ||
-        !writer.writeValue(static_cast<uint32_t>(payload.size())) ||
-        !writer.writeBytes(payload.data(), payload.size())) {
-      return std::nullopt;
+        !writeSize(name.size()) || !writeBytes(name.data(), name.size()) ||
+        !writeSize(payload.size()) || !writeBytes(payload.data(), payload.size())) {
+      return false;
     }
   }
-  return std::move(writer).takeBytes();
+  return true;
 }
 
 std::optional<EncodedCheckpoint>
@@ -478,15 +472,18 @@ encodeContProfCheckpoint(
   // Only function records compete for space. Never replace a checkpoint with
   // one missing part of its preload manifest or warmup snapshot.
   auto const available = maxBytes - encodedHeader->size() - manifestBytes.size();
-  std::optional<std::vector<uint8_t>> encodedExtensions;
   if (extensionData) {
-    encodedExtensions = encodeExtensionData(*extensionData, available);
-    if (!encodedExtensions) {
+    auto const measure = [&](const void*, size_t size) {
+      if (size > available - header.extensionBytes) return false;
+      header.extensionBytes += size;
+      return true;
+    };
+    if (!writeExtensionData(*extensionData, measure) ||
+        available - header.extensionBytes < sizeof(EncodedRecordCount)) {
       if (stats) ++stats->extensionSkips;
       return std::nullopt;
     }
     header.extensionCount = static_cast<uint32_t>(extensionData->size());
-    header.extensionBytes = static_cast<uint32_t>(encodedExtensions->size());
   }
   Writer writer{available - header.extensionBytes};
   if (!writer.writeValue(EncodedRecordCount{0})) return std::nullopt;
@@ -522,23 +519,33 @@ encodeContProfCheckpoint(
     recordCount = kept;
   }
 
-  if (recordCount == 0 ||
-      !writer.replaceValue(0, recordCount)) {
+  if (!recordCount) {
+    if (stats && extensionData && stats->byteLimitSkips) ++stats->extensionSkips;
     return std::nullopt;
   }
+  if (!writer.replaceValue(0, recordCount)) return std::nullopt;
 
   auto bytes = std::move(writer).takeBytes();
-  bytes.insert(bytes.end(), manifestBytes.begin(), manifestBytes.end());
-  if (encodedExtensions) {
-    header.extensionOffset =
-      static_cast<uint32_t>(encodedHeader->size() + bytes.size());
-    bytes.insert(bytes.end(), encodedExtensions->begin(), encodedExtensions->end());
-  }
+  auto const offset = encodedHeader->size() + bytes.size() + manifestBytes.size();
+  auto const total = offset + header.extensionBytes;
   header.recordCount = recordCount;
-  header.metadata.extraDataOffset = encodedHeader->size() + bytes.size();
+  if (extensionData) header.extensionOffset = static_cast<uint32_t>(offset);
+  header.metadata.extraDataOffset = total;
   encodedHeader = encodeCheckpointHeader(header, maxBytes);
   if (!encodedHeader) return std::nullopt;
+  bytes.reserve(total);
   bytes.insert(bytes.begin(), encodedHeader->begin(), encodedHeader->end());
+  bytes.insert(bytes.end(), manifestBytes.begin(), manifestBytes.end());
+  if (extensionData) {
+    auto const append = [&](const void* data, size_t size) {
+      if (size == 0) return true;
+      auto const ptr = static_cast<const uint8_t*>(data);
+      bytes.insert(bytes.end(), ptr, ptr + size);
+      return true;
+    };
+    if (!writeExtensionData(*extensionData, append)) return std::nullopt;
+  }
+  assertx(bytes.size() == total);
   return EncodedCheckpoint{std::move(bytes), recordCount};
 }
 

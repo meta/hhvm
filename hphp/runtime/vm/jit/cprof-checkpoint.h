@@ -45,9 +45,6 @@ bool contProfActive();
 void startContProfCheckpointWriter();
 void stopContProfCheckpointWriter();
 
-/* Encoded batch limit, not a bound on serializer scans or temporary buffers. */
-constexpr size_t kMaxContProfExtensionPayloadBytes = 32U << 20;
-
 /*
  * Wire prefix: ProfileMetadata followed by the five uint32 fields below.
  * Counts describe the encoded body. The extension offset is absolute and its

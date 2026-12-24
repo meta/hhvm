@@ -2505,9 +2505,10 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - uint32_t Jit.ContProfCheckpointMaxBytes = 256 << 20, jtwarren
 
-  Maximum bytes to write per checkpoint. The writer reserves the full unit
-  manifest and extension snapshot before packing function records. If they
-  cannot fit with at least one record, it leaves the previous file alone.
+  Maximum bytes to write per checkpoint, including framing. The full unit
+  manifest and extension snapshot share this budget with function records.
+  Only records are trimmed. If not even one fits alongside the warmup data,
+  the writer leaves the previous checkpoint alone.
   The writer and reader each enforce a 512 MiB hard limit; the local write
   budget does not limit reading.
 
