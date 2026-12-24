@@ -71,6 +71,8 @@ using EncodedUnitPathSize = uint32_t;
 // Must fit within Jumpstart's cprof transport limit.
 constexpr size_t kMaxCheckpointBytes = 512U << 20;
 constexpr EncodedRecordCount kMaxCheckpointRecords = 100'000;
+// Bound per-entry allocations even for batches of tiny or empty payloads.
+constexpr uint32_t kMaxCheckpointExtensions = 1024;
 
 auto const s_checkpointRecords =
   ContProfCounter("jit.cprof.checkpoint.records");
@@ -412,7 +414,8 @@ std::optional<std::vector<uint8_t>> encodeExtensionData(
   size_t maxBytes
 ) {
   Writer writer{std::min(maxBytes, kMaxContProfExtensionPayloadBytes)};
-  if (!writer.writeValue(static_cast<uint32_t>(extensions.size()))) {
+  if (extensions.size() > kMaxCheckpointExtensions ||
+      !writer.writeValue(static_cast<uint32_t>(extensions.size()))) {
     return std::nullopt;
   }
   for (auto const& [name, payload] : extensions) {
@@ -540,13 +543,12 @@ encodeContProfCheckpoint(
 }
 
 std::optional<ExtensionRegistry::SerializedExtensions>
-readExtensionData(Reader& reader) {
-  if (reader.remaining() > kMaxContProfExtensionPayloadBytes) return std::nullopt;
-
+readExtensionData(Reader& reader, uint32_t expectedCount) {
   ExtensionRegistry::SerializedExtensions extensions;
   uint32_t count{};
   constexpr auto minExtensionBytes = 2 * sizeof(uint32_t) + 1;
-  if (!reader.readValue(count) ||
+  if (!reader.readValue(count) || count != expectedCount ||
+      count > kMaxCheckpointExtensions ||
       count > reader.remaining() / minExtensionBytes) {
     return std::nullopt;
   }
@@ -674,11 +676,7 @@ deserializeContProfCheckpoint(folly::ByteRange encoded) {
       header.extensionOffset || header.extensionBytes) {
     if (header.extensionOffset == encoded.size() - reader.remaining() &&
         header.extensionBytes == reader.remaining()) {
-      checkpoint.extensionData = readExtensionData(reader);
-    }
-    if (checkpoint.extensionData &&
-        header.extensionCount != checkpoint.extensionData->size()) {
-      checkpoint.extensionData.reset();
+      checkpoint.extensionData = readExtensionData(reader, header.extensionCount);
     }
     if (!checkpoint.extensionData) s_readerExtensionSkips->increment();
   }

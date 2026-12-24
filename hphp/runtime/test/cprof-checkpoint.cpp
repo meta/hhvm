@@ -487,6 +487,35 @@ TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
   ).value_or(0));
 }
 
+TEST(ContProfCheckpoint, BoundsExtensionCount) {
+  std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
+  ExtensionRegistry::SerializedExtensions batch(1024, {"a", {}});
+  auto encoded = serializeContProfCheckpoint(records, {}, batch);
+  ASSERT_TRUE(encoded);
+  auto body = folly::ByteRange{encoded->data(), encoded->size()};
+  auto const header = deserializeContProfCheckpointHeader(body);
+  ASSERT_TRUE(header);
+  auto const decoded = deserializeContProfCheckpoint(
+    folly::ByteRange{encoded->data(), encoded->size()}
+  );
+  ASSERT_TRUE(decoded);
+  EXPECT_EQ(batch, decoded->extensionData);
+
+  batch.push_back({"b", {}});
+  EXPECT_FALSE(serializeContProfCheckpoint(records, {}, batch));
+
+  // The header and batch must agree, even if the batch itself is valid.
+  auto const countOffset = encoded->size() - body.size() - 3 * sizeof(uint32_t);
+  auto const count = header->extensionCount - 1;
+  std::memcpy(encoded->data() + countOffset, &count, sizeof(count));
+  auto const mismatch = deserializeContProfCheckpoint(
+    folly::ByteRange{encoded->data(), encoded->size()}
+  );
+  ASSERT_TRUE(mismatch);
+  EXPECT_EQ(records, mismatch->records);
+  EXPECT_FALSE(mismatch->extensionData);
+}
+
 TEST(ContProfCheckpoint, BoundsTheWholeExtensionBatch) {
   std::vector<ContProfProfileRecord> const records{makeRecord("alpha", 1, 7)};
   auto const framingSize = sizeof(uint32_t) +
