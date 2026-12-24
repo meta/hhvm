@@ -24,7 +24,7 @@ regex = "1.13.2"
 relative_path = { path = "../../../rust/relative_path" }
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 syn = { version = "3.0.10", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 
 [dev-dependencies]
 macro_test_util = { path = "../../../test/macro_test_util" }

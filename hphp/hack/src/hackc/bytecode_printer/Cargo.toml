@@ -23,5 +23,5 @@ hhvm_types_ffi = { path = "../hhvm_cxx/hhvm_types" }
 itertools = "0.16.0"
 print_opcode = { path = "print_opcode/cargo/lib" }
 relative_path = { path = "../../utils/rust/relative_path" }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 write_bytes = { path = "../../utils/write_bytes/write_bytes" }

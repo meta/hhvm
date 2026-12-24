@@ -13,4 +13,4 @@ path = "../../error.rs"
 [dependencies]
 hhvm_hhbc_defs_ffi = { path = "../../../hhvm_cxx/hhvm_hhbc_defs" }
 oxidized = { path = "../../../../oxidized" }
-thiserror = "2.0.21"
+thiserror = "2.0.24"

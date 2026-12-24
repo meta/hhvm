@@ -22,5 +22,5 @@ oxidized = { path = "../../../../oxidized" }
 pos = { path = "../../../pos/cargo/pos" }
 shallow_decl_provider = { path = "../../../shallow_decl_provider/cargo/shallow_decl_provider" }
 special_names = { path = "../../../special_names/cargo/special_names" }
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 ty = { path = "../../../ty/cargo/ty" }

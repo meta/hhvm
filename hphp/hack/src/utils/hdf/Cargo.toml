@@ -13,7 +13,7 @@ crate-type = ["lib", "staticlib"]
 
 [dependencies]
 cxx = "1.0.194"
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 
 [build-dependencies]
 cxx-build = "1.0.194"
