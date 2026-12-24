@@ -77,6 +77,20 @@ auto const s_checkpointRecords =
   ContProfCounter("jit.cprof.checkpoint.records");
 auto const s_checkpointBytes =
   ContProfCounter("jit.cprof.checkpoint.bytes");
+// All candidate gauges include the valid records omitted by either limit.
+auto const s_checkpointCandidateRecords =
+  ContProfCounter("jit.cprof.checkpoint.candidate_records");
+// Framed section sizes from the last successful write.
+auto const s_checkpointRecordBytes =
+  ContProfCounter("jit.cprof.checkpoint.record_bytes");
+auto const s_checkpointManifestBytes =
+  ContProfCounter("jit.cprof.checkpoint.manifest_bytes");
+auto const s_checkpointExtensionBytes =
+  ContProfCounter("jit.cprof.checkpoint.extension_bytes");
+auto const s_checkpointCandidateRecordBytes =
+  ContProfCounter("jit.cprof.checkpoint.candidate_record_bytes");
+auto const s_checkpointDroppedRecordBytes =
+  ContProfCounter("jit.cprof.checkpoint.dropped_record_bytes");
 auto const s_checkpointWriteFailures =
   ContProfCounter("jit.cprof.checkpoint.write_failures");
 auto const s_checkpointWriteSuccesses =
@@ -155,6 +169,18 @@ auto const s_writerThreadStartFailure =
 auto const s_writerUnexpectedStop =
   ContProfCounter("jit.cprof.writer.unexpected_stop");
 
+struct CheckpointEncodeStats {
+  EncodedRecordCount recordCount{};
+  size_t recordBytes{};
+  size_t manifestBytes{};
+  size_t extensionBytes{};
+  size_t candidateRecordBytes{sizeof(EncodedRecordCount)};
+  size_t recordLimitSkips{};
+  size_t invalidRecordSkips{};
+  size_t byteLimitSkips{};
+  size_t extensionSkips{};
+};
+
 struct RecordFrame {
   const ContProfProfileRecord* record;
   size_t bytes;
@@ -172,7 +198,11 @@ double frameScore(const RecordFrame& frame) {
   return double(work) / frame.bytes / std::sqrt(1.0 + requests);
 }
 
-EncodedRecordCount selectFrames(std::vector<RecordFrame>& frames, size_t budget) {
+EncodedRecordCount selectFrames(
+  std::vector<RecordFrame>& frames,
+  size_t budget,
+  CheckpointEncodeStats& stats
+) {
   // Sort by descending score, breaking ties by the original key order.
   std::vector<std::pair<double, size_t>> order;
   order.reserve(frames.size());
@@ -184,7 +214,14 @@ EncodedRecordCount selectFrames(std::vector<RecordFrame>& frames, size_t budget)
   EncodedRecordCount kept = 0;
   for (auto const& [_, i] : order) {
     auto& frame = frames[i];
-    if (frame.bytes > budget) continue;
+    if (kept == kMaxCheckpointRecords) {
+      ++stats.recordLimitSkips;
+      continue;
+    }
+    if (frame.bytes > budget) {
+      ++stats.byteLimitSkips;
+      continue;
+    }
     budget -= frame.bytes;
     frame.keep = true;
     ++kept;
@@ -319,56 +356,6 @@ std::optional<std::vector<uint8_t>> encodeCheckpointHeader(
   return std::move(writer).takeBytes();
 }
 
-std::vector<const ContProfProfileRecord*>
-selectContProfCheckpointRecords(
-  const std::vector<ContProfProfileRecord>& records
-) {
-  auto const keyLess = [](auto const lhs, auto const rhs) {
-    return lhs->header.funcKey < rhs->header.funcKey;
-  };
-
-  std::vector<const ContProfProfileRecord*> selected;
-  selected.reserve(records.size());
-
-  for (auto const& record : records) {
-    if (!selected.empty() && !keyLess(selected.back(), &record)) {
-      return {};
-    }
-    selected.push_back(&record);
-  }
-
-  if (selected.size() <= kMaxCheckpointRecords) return selected;
-
-  std::nth_element(
-    selected.begin(),
-    selected.begin() + kMaxCheckpointRecords,
-    selected.end(),
-    [&](auto const lhs, auto const rhs) {
-      auto const lhsSamples = lhs->ordering.samples;
-      auto const rhsSamples = rhs->ordering.samples;
-      if (lhsSamples != rhsSamples) {
-        return lhsSamples > rhsSamples;
-      }
-      return keyLess(lhs, rhs);
-    }
-  );
-  selected.resize(kMaxCheckpointRecords);
-  std::sort(selected.begin(), selected.end(), keyLess);
-  return selected;
-}
-
-struct EncodedCheckpoint {
-  std::vector<uint8_t> bytes;
-  EncodedRecordCount recordCount;
-};
-
-struct CheckpointEncodeStats {
-  size_t recordLimitSkips{};
-  size_t invalidRecordSkips{};
-  size_t byteLimitSkips{};
-  size_t extensionSkips{};
-};
-
 std::optional<ExtensionRegistry::SerializedExtensions>
 snapshotExtensionData() noexcept {
   s_snapshotAttempts->increment();
@@ -424,17 +411,15 @@ bool writeExtensionData(
   return true;
 }
 
-std::optional<EncodedCheckpoint>
+std::optional<std::vector<uint8_t>>
 encodeContProfCheckpoint(
   const std::vector<ContProfProfileRecord>& records,
   const std::vector<std::string>& unitPaths,
   const std::optional<ExtensionRegistry::SerializedExtensions>& extensionData,
   const ProfileMetadata& metadata,
-  CheckpointEncodeStats* stats = nullptr
+  CheckpointEncodeStats& stats
 ) {
-  auto const selected = selectContProfCheckpointRecords(records);
-  if (selected.empty()) return std::nullopt;
-  if (stats) stats->recordLimitSkips = records.size() - selected.size();
+  if (records.empty()) return std::nullopt;
 
   auto const maxBytes = std::min<size_t>(
     Cfg::Jit::ContProfCheckpointMaxBytes, kMaxCheckpointBytes
@@ -480,7 +465,7 @@ encodeContProfCheckpoint(
     };
     if (!writeExtensionData(*extensionData, measure) ||
         available - header.extensionBytes < sizeof(EncodedRecordCount)) {
-      if (stats) ++stats->extensionSkips;
+      ++stats.extensionSkips;
       return std::nullopt;
     }
     header.extensionCount = static_cast<uint32_t>(extensionData->size());
@@ -490,42 +475,51 @@ encodeContProfCheckpoint(
 
   auto const budget = writer.remaining();
   std::vector<RecordFrame> frames;
-  frames.reserve(selected.size());
+  frames.reserve(records.size());
   EncodedRecordCount recordCount{};
-  for (auto const record : selected) {
-    auto const encoded = serializeContProfProfileRecord(*record);
+  for (size_t i = 0; i < records.size(); ++i) {
+    auto const& record = records[i];
+    if (i && !(records[i - 1].header.funcKey < record.header.funcKey)) {
+      return std::nullopt;
+    }
+    auto const encoded = serializeContProfProfileRecord(record);
     if (!encoded) {
-      if (stats) ++stats->invalidRecordSkips;
+      ++stats.invalidRecordSkips;
       continue;
     }
     auto const bytes = sizeof(EncodedRecordSize) + encoded->size();
+    stats.candidateRecordBytes += bytes;
     if (bytes > budget) {
-      if (stats) ++stats->byteLimitSkips;
+      ++stats.byteLimitSkips;
       continue;
     }
 
-    // Stream in key order until the first overflow, then only measure frames.
-    if (recordCount == frames.size() && bytes <= writer.remaining()) {
+    // Stream in key order until either limit is hit, then only measure frames.
+    if (recordCount == frames.size() && recordCount < kMaxCheckpointRecords &&
+        bytes <= writer.remaining()) {
       if (!writer.writeRecord(*encoded)) return std::nullopt;
       ++recordCount;
     }
-    frames.push_back({record, bytes});
+    frames.push_back({&record, bytes});
   }
 
   if (recordCount < frames.size()) {
-    auto const kept = selectFrames(frames, budget);
-    if (stats) stats->byteLimitSkips += frames.size() - kept;
+    auto const kept = selectFrames(frames, budget, stats);
     if (!writer.repackRecords(frames, recordCount)) return std::nullopt;
     recordCount = kept;
   }
 
   if (!recordCount) {
-    if (stats && extensionData && stats->byteLimitSkips) ++stats->extensionSkips;
+    if (extensionData && stats.byteLimitSkips) ++stats.extensionSkips;
     return std::nullopt;
   }
   if (!writer.replaceValue(0, recordCount)) return std::nullopt;
 
   auto bytes = std::move(writer).takeBytes();
+  stats.recordCount = recordCount;
+  stats.recordBytes = bytes.size();
+  stats.manifestBytes = manifestBytes.size();
+  stats.extensionBytes = header.extensionBytes;
   auto const offset = encodedHeader->size() + bytes.size() + manifestBytes.size();
   auto const total = offset + header.extensionBytes;
   header.recordCount = recordCount;
@@ -546,7 +540,7 @@ encodeContProfCheckpoint(
     if (!writeExtensionData(*extensionData, append)) return std::nullopt;
   }
   assertx(bytes.size() == total);
-  return EncodedCheckpoint{std::move(bytes), recordCount};
+  return bytes;
 }
 
 std::optional<ExtensionRegistry::SerializedExtensions>
@@ -589,11 +583,10 @@ serializeContProfCheckpoint(
   const std::optional<ExtensionRegistry::SerializedExtensions>& extensionData,
   const ProfileMetadata& metadata
 ) {
-  auto encoded = encodeContProfCheckpoint(
-    records, unitPaths, extensionData, metadata
+  CheckpointEncodeStats stats;
+  return encodeContProfCheckpoint(
+    records, unitPaths, extensionData, metadata, stats
   );
-  if (!encoded) return std::nullopt;
-  return std::move(encoded->bytes);
 }
 
 std::optional<ContProfCheckpointHeader>
@@ -713,14 +706,13 @@ bool writeContProfCheckpointFile(
     currentProfileMetadata(
       kContProfCheckpointMagic,
       Cfg::Repo::Authoritative ? RepoFile::globalData().Signature : 0
-    ), &stats
+    ), stats
   );
   if (!encoded) return false;
 
-  auto const& bytes = encoded->bytes;
   auto const contents = folly::StringPiece{
-    reinterpret_cast<const char*>(bytes.data()),
-    bytes.size()
+    reinterpret_cast<const char*>(encoded->data()),
+    encoded->size()
   };
 
   if (folly::writeFileAtomicNoThrow(
@@ -729,8 +721,16 @@ bool writeContProfCheckpointFile(
     folly::WriteFileAtomicOptions{}
   ) != 0) return false;
 
-  s_checkpointRecords->setValue(encoded->recordCount);
-  s_checkpointBytes->setValue(bytes.size());
+  s_checkpointRecords->setValue(stats.recordCount);
+  s_checkpointBytes->setValue(encoded->size());
+  s_checkpointCandidateRecords->setValue(records.size() - stats.invalidRecordSkips);
+  s_checkpointRecordBytes->setValue(stats.recordBytes);
+  s_checkpointManifestBytes->setValue(stats.manifestBytes);
+  s_checkpointExtensionBytes->setValue(stats.extensionBytes);
+  s_checkpointCandidateRecordBytes->setValue(stats.candidateRecordBytes);
+  s_checkpointDroppedRecordBytes->setValue(
+    stats.candidateRecordBytes - stats.recordBytes
+  );
   s_checkpointWriteSuccesses->increment();
   onFailure.dismiss();
   return true;

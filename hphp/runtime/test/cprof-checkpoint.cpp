@@ -471,7 +471,11 @@ TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
   ExtensionRegistry::SerializedExtensions const data{
     {"apc", {'x'}}, {"servicerouter", {'y'}}
   };
+  auto const gauge = [](const char* name) {
+    return ServiceData::exportCounterByKey(name).value_or(-1);
+  };
   ASSERT_TRUE(writeContProfCheckpointFile(path, records, paths, data));
+  EXPECT_EQ(0, gauge("jit.cprof.checkpoint.dropped_record_bytes"));
   auto const size = std::filesystem::file_size(path);
   auto& budget = Cfg::Jit::ContProfCheckpointMaxBytes;
   auto const saved = std::exchange(budget, size - 1);
@@ -491,6 +495,26 @@ TEST(ContProfCheckpoint, ReservesExtensionBatchBeforePackingMoreRecords) {
   EXPECT_EQ(records.back(), checkpoint->records.front());
   EXPECT_EQ(paths, checkpoint->unitPaths);
   EXPECT_EQ(data, checkpoint->extensionData);
+
+  // A failed write must not replace the gauges for the file on disk.
+  EXPECT_FALSE(writeContProfCheckpointFile(
+    path + "/missing", {records.back()}, paths, data
+  ));
+  auto const kept = serializeContProfProfileRecord(records.back());
+  auto const dropped = serializeContProfProfileRecord(records.front());
+  ASSERT_TRUE(kept);
+  ASSERT_TRUE(dropped);
+  auto const recordBytes = 2 * sizeof(uint32_t) + kept->size();
+  auto const droppedBytes = sizeof(uint32_t) + dropped->size();
+  EXPECT_EQ(records.size(), gauge("jit.cprof.checkpoint.candidate_records"));
+  EXPECT_EQ(recordBytes, gauge("jit.cprof.checkpoint.record_bytes"));
+  EXPECT_EQ(droppedBytes, gauge("jit.cprof.checkpoint.dropped_record_bytes"));
+  EXPECT_EQ(recordBytes + droppedBytes,
+            gauge("jit.cprof.checkpoint.candidate_record_bytes"));
+  EXPECT_EQ(3 * sizeof(uint32_t) + paths[0].size() + paths[1].size(),
+            gauge("jit.cprof.checkpoint.manifest_bytes"));
+  EXPECT_EQ(checkpoint->header.extensionBytes,
+            gauge("jit.cprof.checkpoint.extension_bytes"));
   EXPECT_EQ(byteSkips + 1, ServiceData::exportCounterByKey(
     "jit.cprof.checkpoint.byte_limit_skips"
   ).value_or(-1));
@@ -839,32 +863,33 @@ TEST(ContProfCheckpoint, LargeCountsDoNotWrap) {
   expectPackedRecords({a, b}, {b});
 }
 
-TEST(ContProfCheckpoint, RecordLimitUsesFullProfileCounts) {
+TEST(ContProfCheckpoint, BothLimitsUseTheSameRanking) {
   folly::test::TemporaryDirectory temp{"cont-prof-checkpoint"};
   auto const path = temp.path().native() + "/checkpoint.cprof";
   constexpr size_t recordLimit = 100'000;
-
   std::vector<ContProfProfileRecord> records;
   records.reserve(recordLimit + 1);
-
   for (size_t i = 0; i <= recordLimit; ++i) {
-    records.push_back(makeRecord(
-      std::to_string(1'000'000 + i),
-      1,
-      i == recordLimit ? 1 : 2
-    ));
-    records.back().ordering.samples = i == recordLimit ? 2 : 1;
+    records.push_back(makeRecord(std::to_string(1'000'000 + i), 1, 2));
+    records.back().ordering.samples = 10;
   }
-
+  // The last record wins on work despite losing on samples. All others tie.
+  records.back().ordering.samples = 1;
+  records.back().translations.front().executionCount = 100;
+  auto const skips = ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.record_limit_skips"
+  ).value_or(0);
   ASSERT_TRUE(writeContProfCheckpointFile(path, records));
   expectCheckpointCounters(path, recordLimit);
+  EXPECT_EQ(skips + 1, ServiceData::exportCounterByKey(
+    "jit.cprof.checkpoint.record_limit_skips"
+  ).value_or(-1));
+  expectPackedRecords(records, {records.back()});
 
   auto const decoded = readContProfCheckpointFile(path);
   ASSERT_TRUE(decoded);
-
   records.erase(records.end() - 2);
   EXPECT_EQ(records, decoded->records);
-  EXPECT_EQ(recordLimit, decoded->header.recordCount);
 }
 
 void writeRetainedCheckpointGeneration(
