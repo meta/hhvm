@@ -21,7 +21,6 @@ use hhbc::Targets;
 use instruction_sequence::InstrSeq;
 use priority_queue::PriorityQueue;
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 struct Block<'b> {
     id: usize,
@@ -52,7 +51,7 @@ impl<'b> Block<'b> {
     }
 }
 
-type LocalVec = SmallVec<[Local; 3]>;
+type LocalVec = SmallVec<Local, 3>;
 
 /// LocalAnalysis for an instruction indicates which actions the instruction
 /// performs on locals. The may_read set is an upper bound on the locations
@@ -79,16 +78,16 @@ fn analyze_locals(inst: &Instruct) -> LocalAnalysis {
     match &inst {
         Instruct::Pseudo(_) => LocalAnalysis::default(),
         Instruct::Opcode(Opcode::PushL(loc)) => LocalAnalysis {
-            must_unset: smallvec![*loc],
-            may_read: smallvec![*loc],
+            must_unset: LocalVec::from([*loc]),
+            may_read: LocalVec::from([*loc]),
             ..Default::default()
         },
         Instruct::Opcode(Opcode::PopL(loc) | Opcode::SetL(loc)) => LocalAnalysis {
-            must_write: smallvec![*loc],
+            must_write: LocalVec::from([*loc]),
             ..Default::default()
         },
         Instruct::Opcode(Opcode::UnsetL(loc)) => LocalAnalysis {
-            must_unset: smallvec![*loc],
+            must_unset: LocalVec::from([*loc]),
             ..Default::default()
         },
         Instruct::Opcode(
@@ -98,14 +97,14 @@ fn analyze_locals(inst: &Instruct) -> LocalAnalysis {
             | Opcode::GetMemoKeyL(loc)
             | Opcode::IncDecL(loc, _),
         ) => LocalAnalysis {
-            may_read: smallvec![*loc],
-            must_read: smallvec![*loc],
+            may_read: LocalVec::from([*loc]),
+            must_read: LocalVec::from([*loc]),
             ..Default::default()
         },
         Instruct::Opcode(Opcode::BaseL(loc, mode, _ro)) if *mode == MOpMode::Warn => {
             LocalAnalysis {
-                may_read: smallvec![*loc],
-                must_read: smallvec![*loc],
+                may_read: LocalVec::from([*loc]),
+                must_read: LocalVec::from([*loc]),
                 ..Default::default()
             }
         }
@@ -117,8 +116,8 @@ fn analyze_locals(inst: &Instruct) -> LocalAnalysis {
             | Opcode::SetOpM(_, _, MemberKey::EL(loc, _) | MemberKey::PL(loc, _))
             | Opcode::UnsetM(_, MemberKey::EL(loc, _) | MemberKey::PL(loc, _)),
         ) => LocalAnalysis {
-            may_read: smallvec![*loc],
-            must_read: smallvec![*loc],
+            may_read: LocalVec::from([*loc]),
+            must_read: LocalVec::from([*loc]),
             ..Default::default()
         },
         Instruct::Opcode(op @ Opcode::SetRangeM(..)) => {

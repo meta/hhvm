@@ -105,7 +105,7 @@ impl std::fmt::Display for PathId {
 impl std::cmp::Ord for PathId {
     /// Compare the linearized components of self to other in top-down order.
     fn cmp(&self, other: &Self) -> Ordering {
-        type LinearPath = smallvec::SmallVec<[PathComponentId; 20]>;
+        type LinearPath = smallvec::SmallVec<PathComponentId, 20>;
         fn linearize(mut p: PathId) -> LinearPath {
             let mut v: LinearPath = Default::default();
             v.push(p.name);
@@ -212,6 +212,14 @@ mod tests {
             PathId::from("a/b").cmp(&PathId::from("a.b")),
             Ordering::Less
         );
+    }
+
+    #[test]
+    fn test_cmp_deep_path() {
+        let lower = PathId::from(format!("a{}", "/segment".repeat(20)));
+        let higher = PathId::from(format!("b{}", "/segment".repeat(20)));
+        assert_eq!(lower.cmp(&higher), Ordering::Less);
+        assert_eq!(higher.cmp(&lower), Ordering::Greater);
     }
 
     #[test]

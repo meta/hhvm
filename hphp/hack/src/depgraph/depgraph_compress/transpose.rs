@@ -78,7 +78,7 @@ pub(crate) fn transpose(g: &MemDepGraph) -> TransposedMemDepGraph {
     // atomic operations on the `in_edges` values any more.
 
     // Bucket identical docs together.
-    let canonical_doc: DashMap<Box<[u32]>, SmallVec<[HashIndex; 4]>> = DashMap::default();
+    let canonical_doc: DashMap<Box<[u32]>, SmallVec<HashIndex, 4>> = DashMap::default();
 
     next_index
         .vec
@@ -155,4 +155,43 @@ pub(crate) fn transpose(g: &MemDepGraph) -> TransposedMemDepGraph {
     log::info!("Graph transpose done");
 
     TransposedMemDepGraph { docs, dups }
+}
+
+#[cfg(test)]
+mod tests {
+    use depgraph_writer::Dep;
+    use depgraph_writer::HashListIndex;
+
+    use super::*;
+
+    #[test]
+    fn transpose_groups_more_than_four_identical_docs() {
+        let edge_lists: [Box<[HashIndex]>; 3] = [
+            Box::new([]),
+            Box::new([HashIndex(0)]),
+            (2..=6).map(HashIndex).collect(),
+        ];
+        let graph = MemDepGraph {
+            hashes: (0..7).map(Dep::new).collect(),
+            edge_list_indices: [2, 1, 0, 0, 0, 0, 0]
+                .into_iter()
+                .map(HashListIndex)
+                .collect(),
+            edge_lists: edge_lists.into_iter().collect(),
+        };
+        let transposed = transpose(&graph);
+        assert_eq!(transposed.docs.len(), 2);
+        let duplicate_group = &transposed.docs[1];
+        assert_eq!(duplicate_group.weight, 5);
+        assert_eq!(
+            transposed.get_hash_indexes(duplicate_group),
+            &[
+                HashIndex(2),
+                HashIndex(3),
+                HashIndex(4),
+                HashIndex(5),
+                HashIndex(6)
+            ],
+        );
+    }
 }

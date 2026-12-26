@@ -601,7 +601,7 @@ where
         let (if_header_left_paren, if_header_expr, if_header_right_paren, if_header_stmt) =
             self.parse_if_body_helper();
 
-        let mut parts = SmallVec::<[ElseIfClause<S::Output>; 8]>::new();
+        let mut parts = SmallVec::<ElseIfClause<S::Output>, 8>::new();
 
         // parse else-if-clauses and else-footer-opt:
         let else_footer_opt = loop {
