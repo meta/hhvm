@@ -2041,7 +2041,14 @@ static void add_xml_array_elements(xmlNodePtr xmlParam,
     Array arr = data.toArray();
     ArrayIter iter(arr);
     for (int j=0; j<dims[0]; j++) {
-      Variant zdata = iter.second(); ++iter;
+      // dims[] comes from the WSDL or from the first row, so a row may be
+      // shorter than the declared size. Once its elements run out, encode the
+      // remaining positions as empty items, as for null values.
+      Variant zdata;
+      if (iter) {
+        zdata = iter.second();
+        ++iter;
+      }
       if (dimension == 1) {
         xmlNodePtr xparam;
         if (!zdata.isNull()) {
@@ -2198,6 +2205,7 @@ xmlNodePtr to_xml_array(encodeType* type, const Variant& data_, int style,
       dims[0] = i;
       Array el = data.toArray();
       for (i = 1; i < dimension; i++) {
+        dims[i] = 0;
         if (!el.empty()) {
           ArrayIter iter(el);
           Variant tmp = iter.second();

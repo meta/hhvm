@@ -1,0 +1,83 @@
+<?xml version="1.0" ?>
+<definitions
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+    xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/"
+    xmlns:enc12="http://www.w3.org/2003/05/soap-encoding"
+    xmlns:tns="urn:soap-array-dims"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns="http://schemas.xmlsoap.org/wsdl/"
+    targetNamespace="urn:soap-array-dims">
+
+  <types>
+    <xsd:schema targetNamespace="urn:soap-array-dims">
+      <xsd:import namespace="http://schemas.xmlsoap.org/soap/encoding/" />
+      <xsd:import namespace="http://schemas.xmlsoap.org/wsdl/" />
+      <xsd:complexType name="Matrix">
+        <xsd:complexContent>
+          <xsd:restriction base="SOAP-ENC:Array">
+            <xsd:attribute ref="SOAP-ENC:arrayType" wsdl:arrayType="xsd:int[,]" />
+          </xsd:restriction>
+        </xsd:complexContent>
+      </xsd:complexType>
+      <xsd:complexType name="Vec4">
+        <xsd:complexContent>
+          <xsd:restriction base="enc12:Array">
+            <xsd:attribute ref="enc12:arraySize" wsdl:arraySize="4" />
+          </xsd:restriction>
+        </xsd:complexContent>
+      </xsd:complexType>
+    </xsd:schema>
+  </types>
+
+  <message name="MatrixRequest">
+    <part name="m" type="tns:Matrix" />
+  </message>
+  <message name="Vec4Request">
+    <part name="v" type="tns:Vec4" />
+  </message>
+  <message name="EmptyResponse" />
+
+  <portType name="ArrayDimsPortType">
+    <operation name="sendMatrix">
+      <input message="tns:MatrixRequest" />
+      <output message="tns:EmptyResponse" />
+    </operation>
+    <operation name="sendVec4">
+      <input message="tns:Vec4Request" />
+      <output message="tns:EmptyResponse" />
+    </operation>
+  </portType>
+
+  <binding name="ArrayDimsBinding" type="tns:ArrayDimsPortType">
+    <soap:binding style="rpc" transport="http://schemas.xmlsoap.org/soap/http" />
+    <operation name="sendMatrix">
+      <soap:operation soapAction="sendMatrix" style="rpc" />
+      <input>
+        <soap:body use="encoded" namespace="urn:soap-array-dims"
+                   encodingStyle="http://schemas.xmlsoap.org/soap/encoding/" />
+      </input>
+      <output>
+        <soap:body use="encoded" namespace="urn:soap-array-dims"
+                   encodingStyle="http://schemas.xmlsoap.org/soap/encoding/" />
+      </output>
+    </operation>
+    <operation name="sendVec4">
+      <soap:operation soapAction="sendVec4" style="rpc" />
+      <input>
+        <soap:body use="encoded" namespace="urn:soap-array-dims"
+                   encodingStyle="http://schemas.xmlsoap.org/soap/encoding/" />
+      </input>
+      <output>
+        <soap:body use="encoded" namespace="urn:soap-array-dims"
+                   encodingStyle="http://schemas.xmlsoap.org/soap/encoding/" />
+      </output>
+    </operation>
+  </binding>
+
+  <service name="ArrayDimsService">
+    <port name="ArrayDimsPort" binding="tns:ArrayDimsBinding">
+      <soap:address location="http://127.0.0.1:1/" />
+    </port>
+  </service>
+</definitions>
