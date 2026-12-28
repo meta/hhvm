@@ -37,6 +37,7 @@
 #include <vector>
 
 #include <folly/Conv.h>
+#include <fmt/format.h>
 #include <folly/portability/Sockets.h>
 
 using namespace HPHP;
@@ -268,13 +269,16 @@ bool TestServer::RunTests(const std::string &which) {
   s_server_port = find_server_port(m_serverType);
   s_admin_port = find_server_port(m_serverType);
   s_rpc_port = find_server_port(m_serverType);
-  snprintf(s_pidfile, MAXPATHLEN, "/tmp/test_server.hhvm.pid_XXXXXX");
+  *fmt::format_to_n(s_pidfile, sizeof(s_pidfile) - 1, "/tmp/test_server.hhvm.pid_XXXXXX")
+       .out = '\0';
   int tmpfd = mkstemp(s_pidfile);
   close(tmpfd);
-  snprintf(s_repoFile, MAXPATHLEN, "/tmp/test_server.hhvm.hhbc_XXXXXX");
+  *fmt::format_to_n(s_repoFile, sizeof(s_repoFile) - 1, "/tmp/test_server.hhvm.hhbc_XXXXXX")
+       .out = '\0';
   tmpfd = mkstemp(s_repoFile);
   close(tmpfd);
-  snprintf(s_logFile, MAXPATHLEN, "/tmp/test_server.hhvm.log_XXXXXX");
+  *fmt::format_to_n(s_logFile, sizeof(s_logFile) - 1, "/tmp/test_server.hhvm.log_XXXXXX")
+       .out = '\0';
   tmpfd = mkstemp(s_logFile);
   close(tmpfd);
 
