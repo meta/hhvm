@@ -799,7 +799,8 @@ static struct SQLite3Extension final : Extension {
     HHVM_ME(SQLite3, openblob);
     HHVM_STATIC_ME(SQLite3, version);
     HHVM_STATIC_ME(SQLite3, escapestring);
-    Native::registerNativeDataInfo<SQLite3>();
+    // A SQLite3 owns its sqlite3 handle: a copy would close it twice.
+    Native::registerNativeDataInfo<SQLite3>(Native::NDIFlags::NO_COPY);
 
     HHVM_ME(SQLite3Stmt, __construct);
     HHVM_ME(SQLite3Stmt, paramcount);
