@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <fmt/format.h>
 #include <folly/portability/GTest.h>
 #include <string>
 #include "watchman/watchman_string.h"
@@ -92,18 +93,16 @@ TEST(String, strings) {
 
 TEST(String, pointers) {
   bool foo = true;
-  char lowerBuf[20];
-
   auto str = w_string::build(fmt::ptr(&foo));
-  snprintf(
-      lowerBuf, sizeof(lowerBuf), "0x%" PRIx64, (uint64_t)(uintptr_t)(&foo));
-  EXPECT_EQ(str.size(), strlen_uint32(lowerBuf))
+  const auto lowerBuf = fmt::format(
+      "0x{:x}", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&foo)));
+  EXPECT_EQ(str.size(), lowerBuf.size())
       << "reasonable seeming bool pointer len, got " << str.size()
-      << " vs expected " << strlen_uint32(lowerBuf);
+      << " vs expected " << lowerBuf.size();
   EXPECT_EQ(str.size(), strlen_uint32(str.c_str()))
       << "string is really nul terminated, size " << str.size()
       << " strlen of c_str " << strlen_uint32(str.c_str());
-  EXPECT_TRUE(!strcmp(lowerBuf, str.c_str()))
+  EXPECT_TRUE(!strcmp(lowerBuf.c_str(), str.c_str()))
       << "bool pointer rendered right hex value sprintf->" << lowerBuf
       << " str->" << str.c_str();
 

@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#include <fmt/core.h>
+#include <fmt/format.h>
 #include <folly/logging/xlog.h>
 #include <folly/portability/GTest.h>
 #include <stdio.h>
@@ -17,22 +17,18 @@
 
 static FILE* open_test_file(const char* name) {
   FILE* f = fopen(name, "r");
-  char altname[1024];
-
   if (f) {
     return f;
   }
 
 #ifdef WATCHMAN_TEST_SRC_DIR
-  snprintf(altname, sizeof(altname), "%s/%s", WATCHMAN_TEST_SRC_DIR, name);
-  f = fopen(altname, "r");
+  f = fopen(fmt::format("{}/{}", WATCHMAN_TEST_SRC_DIR, name).c_str(), "r");
   if (f) {
     return f;
   }
 #endif
 
-  snprintf(altname, sizeof(altname), "watchman/%s", name);
-  f = fopen(altname, "r");
+  f = fopen(fmt::format("watchman/{}", name).c_str(), "r");
   if (f) {
     return f;
   }
