@@ -69,6 +69,9 @@ FileDescriptor::FileDescriptor(FileDescriptor&& other) noexcept
     : fd_(other.release()), fdType_(other.fdType_) {}
 
 FileDescriptor& FileDescriptor::operator=(FileDescriptor&& other) noexcept {
+  if (this == &other) {
+    return *this;
+  }
   close();
   fd_ = other.fd_;
   fdType_ = other.fdType_;

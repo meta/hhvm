@@ -783,6 +783,7 @@ t_test(cache watchman/test/CacheTest.cpp)
 t_test(childproc watchman/test/ChildProcTest.cpp)
 t_test(clockspec watchman/test/ClockSpecTest.cpp)
 t_test(eden_sha1 watchman/test/EdenSha1Test.cpp)
+t_test(file_descriptor watchman/test/FileDescriptorTest.cpp)
 t_test(fsdetect watchman/test/FSDetectTest.cpp)
 t_test(ignore watchman/test/IgnoreTest.cpp)
 # Linking this test needs the targets graph to be cleaned up.
