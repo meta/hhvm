@@ -14,6 +14,6 @@ doctest = false
 proc-macro = true
 
 [dependencies]
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 synstructure = "0.14.0"

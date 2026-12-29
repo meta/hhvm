@@ -18,7 +18,7 @@ aast_parser = { path = "../../../../parser/cargo/aast_parser" }
 naming_special_names_rust = { path = "../../../../naming" }
 oxidized = { path = "../../../../oxidized" }
 parser_core_types = { path = "../../../../parser/cargo/core_types" }
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 regex = "1.13.2"
 relative_path = { path = "../../../rust/relative_path" }

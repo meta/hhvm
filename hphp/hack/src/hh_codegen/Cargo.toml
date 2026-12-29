@@ -15,7 +15,7 @@ path = "hh_codegen.rs"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "env", "string", "unicode", "wrap_help"] }
 hash = { path = "../utils/hash" }
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 signed_source = { path = "../utils/rust/signed_source" }
 syn = { version = "3.0.10", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }

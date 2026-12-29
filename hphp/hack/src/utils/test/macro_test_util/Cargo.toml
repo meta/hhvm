@@ -11,4 +11,4 @@ license = "MIT"
 path = "../macro_test_util.rs"
 
 [dependencies]
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }

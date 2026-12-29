@@ -14,7 +14,7 @@ path = "../../print_opcode_impl.rs"
 convert_case = "0.12"
 hash = { path = "../../../../../utils/hash" }
 hhbc-gen = { path = "../../../../../../../tools/hhbc-gen" }
-proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro2 = { version = "1.0.113", features = ["span-locations"] }
 quote = "1.0.47"
 syn = { version = "3.0.10", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 
