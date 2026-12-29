@@ -1,5 +1,5 @@
 <?hh
-// RUN: %hackc compile -v Hack.Lang.OptimizeIsTypeChecks=true %s | FileCheck %s
+// RUN: %hackc compile %s | FileCheck %s
 
 function test() {
   $int is int;

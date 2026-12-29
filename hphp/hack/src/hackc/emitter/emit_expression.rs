@@ -3388,13 +3388,9 @@ fn emit_is_shallow<'a>(
     emit_is_with_kind(e, env, pos, h, hhbc::TypeStructEnforceKind::Shallow)
 }
 
-fn hint_to_type_op(e: &Emitter, h: &ast::Hint) -> Option<IsTypeOp> {
+fn hint_to_type_op(h: &ast::Hint) -> Option<IsTypeOp> {
     use aast_defs::Hint_::*;
     use aast_defs::Tprim;
-
-    if !e.options().hhbc.optimize_is_type_checks {
-        return None;
-    }
 
     let ast::Hint(_, inner) = h;
     match inner.as_ref() {
@@ -3424,7 +3420,7 @@ fn emit_is_with_kind<'a>(
     h: &ast::Hint,
     kind: hhbc::TypeStructEnforceKind,
 ) -> Result<InstrSeq> {
-    if let Some(op) = hint_to_type_op(e, h) {
+    if let Some(op) = hint_to_type_op(h) {
         return Ok(instr::is_type_c(op));
     }
 
@@ -5337,7 +5333,7 @@ fn emit_as<'a>(e: &mut Emitter, env: &Env<'a>, pos: &Pos, as_: &ast::As_) -> Res
     };
     let done_label = e.label_gen_mut().next_regular();
 
-    if let Some(op) = hint_to_type_op(e, hint) {
+    if let Some(op) = hint_to_type_op(hint) {
         return Ok(InstrSeq::gather(vec![
             emit_expr(e, env, expr)?,
             instr::dup(),
