@@ -974,7 +974,7 @@ void make_local(IndexData& index) {
   // Rate-limit downloads to avoid memory blowups
   folly::fibers::Semaphore semaphore{100};
 
-  auto const run = [&] (std::vector<SString> chunks) -> coro::Task<void> {
+  auto const run = [&] (std::vector<SString> chunks) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (chunks.empty()) co_return;
@@ -1375,7 +1375,7 @@ std::vector<MaterializeChunk> make_materialize_chunks(Index::Input input) {
   return chunks;
 }
 
-coro::Task<LoadedMaterializeChunk> load_materialize_chunk(
+coro::movable_task<LoadedMaterializeChunk> load_materialize_chunk(
     Client& client,
     MaterializeChunk chunk) {
   co_await coro::co_reschedule_on_current_executor;
@@ -1435,7 +1435,7 @@ void add_materialize_chunk(
   );
 }
 
-folly::coro::Task<php::Program> materialize_index_input_impl(
+folly::coro::movable_task<php::Program> materialize_index_input_impl(
     Index::Input input,
     TicketExecutor& executor,
     Client& client,
@@ -1452,7 +1452,7 @@ folly::coro::Task<php::Program> materialize_index_input_impl(
 
   php::Program program;
 
-  std::vector<coro::TaskWithExecutor<LoadedMaterializeChunk>> tasks;
+  std::vector<coro::movable_task_with_executor<LoadedMaterializeChunk>> tasks;
   tasks.reserve(chunks.size());
   for (auto& chunk : chunks) {
     tasks.emplace_back(
@@ -1492,7 +1492,7 @@ folly::coro::Task<php::Program> materialize_index_input_impl(
 
 }
 
-folly::coro::Task<php::Program> materialize_index_input(
+folly::coro::movable_task<php::Program> materialize_index_input(
     Index::Input input,
     std::unique_ptr<TicketExecutor> executor,
     std::unique_ptr<Client> client,

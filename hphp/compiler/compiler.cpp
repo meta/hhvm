@@ -1084,7 +1084,7 @@ std::unique_ptr<UnitIndex> computeIndex(
   }
 
   auto index = std::make_unique<UnitIndex>();
-  auto const indexFiles = [&] (size_t begin, size_t end) -> coro::Task<void> {
+  auto const indexFiles = [&] (size_t begin, size_t end) -> coro::movable_task<void> {
     for (auto i = begin; i < end; ++i) {
       auto const& meta = files[i]->parseMeta;
       auto const path =
@@ -1107,7 +1107,7 @@ std::unique_ptr<UnitIndex> computeIndex(
   };
 
   constexpr size_t kChunkSize = 10000;
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   for (size_t i = 0; i < files.size(); i += kChunkSize) {
     tasks.emplace_back(co_withExecutor(
       executor.sticky(),
@@ -1510,7 +1510,7 @@ bool process(CompilerOptions &po) {
   auto parsedFiles = std::make_unique<ParsedFiles>();
 
   // Process unit-emitters produced locally (usually systemlib stuff).
-  auto const emitLocalUnit = [&] (Package::UEVec ues) -> coro::Task<void> {
+  auto const emitLocalUnit = [&] (Package::UEVec ues) -> coro::movable_task<void> {
     if (Cfg::Eval::UseHHBBC) {
       // If we're using HHBBC, turn them into WholeProgramInput
       // key/values (after checking uniqueness), upload the values,
@@ -1548,7 +1548,7 @@ bool process(CompilerOptions &po) {
                                     Ref<Package::FileMetaVec> fileMetas,
                                     std::vector<Package::FileData> files,
                                     Client::ExecMetadata metadata)
-    -> coro::Task<void> {
+    -> coro::movable_task<void> {
     if (Cfg::Eval::UseHHBBC) {
       // Run the HHBBC parse job, which produces WholeProgramInput
       // key/values.
@@ -1707,7 +1707,7 @@ bool process(CompilerOptions &po) {
   auto const emitRemoteUnit = [&] (
       const std::vector<std::filesystem::path>& rpaths,
       EmitPass emitPass
-  ) -> coro::Task<Package::EmitCallBackResult> {
+  ) -> coro::movable_task<Package::EmitCallBackResult> {
     Package::ParseMetaVec parseMetas;
     std::vector<FileInBuildReason> reasons;
     Package::ParseMetaItemsToSkipSet itemsToSkip;

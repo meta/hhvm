@@ -365,7 +365,7 @@ inline bool Client::supportsOptimistic() const {
 // Run the given callable, retrying if Throttle is thrown, until the
 // configured retry limit is reached.
 template <typename T, typename F>
-folly::coro::Task<T> Client::tryWithThrottling(const F& f) {
+folly::coro::movable_task<T> Client::tryWithThrottling(const F& f) {
   co_return co_await
     Impl::tryWithThrottling<T>(
       m_options.m_throttleRetries,
@@ -376,7 +376,7 @@ folly::coro::Task<T> Client::tryWithThrottling(const F& f) {
 }
 
 template <typename T>
-folly::coro::Task<T> Client::load(Ref<T> r) {
+folly::coro::movable_task<T> Client::load(Ref<T> r) {
   RequestId requestId{"load blob"};
 
   ++m_stats->loadCalls;
@@ -400,7 +400,7 @@ folly::coro::Task<T> Client::load(Ref<T> r) {
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::tuple<T, Ts...>> Client::load(Ref<T> r, Ref<Ts>... rs) {
+folly::coro::movable_task<std::tuple<T, Ts...>> Client::load(Ref<T> r, Ref<Ts>... rs) {
   using namespace detail;
 
   RequestId requestId{"load blobs"};
@@ -447,7 +447,7 @@ folly::coro::Task<std::tuple<T, Ts...>> Client::load(Ref<T> r, Ref<Ts>... rs) {
 }
 
 template <typename T>
-folly::coro::Task<std::vector<T>> Client::load(std::vector<Ref<T>> rs) {
+folly::coro::movable_task<std::vector<T>> Client::load(std::vector<Ref<T>> rs) {
   using namespace folly::gen;
 
   RequestId requestId{"load blobs"};
@@ -492,7 +492,7 @@ folly::coro::Task<std::vector<T>> Client::load(std::vector<Ref<T>> rs) {
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::vector<std::tuple<T, Ts...>>>
+folly::coro::movable_task<std::vector<std::tuple<T, Ts...>>>
 Client::load(std::vector<std::tuple<Ref<T>, Ref<Ts>...>> rs) {
   using namespace detail;
   using namespace folly::gen;
@@ -564,7 +564,7 @@ Client::load(std::vector<std::tuple<Ref<T>, Ref<Ts>...>> rs) {
 // output RefIds into Refs with the appropriate types.
 
 template <typename T>
-folly::coro::Task<Ref<T>> Client::storeImpl(bool optimistic, T t) {
+folly::coro::movable_task<Ref<T>> Client::storeImpl(bool optimistic, T t) {
   RequestId requestId{"store blob"};
 
   ++m_stats->blobs;
@@ -592,7 +592,7 @@ folly::coro::Task<Ref<T>> Client::storeImpl(bool optimistic, T t) {
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::tuple<Ref<T>, Ref<Ts>...>>
+folly::coro::movable_task<std::tuple<Ref<T>, Ref<Ts>...>>
 Client::storeImpl(bool optimistic,
                   T t,
                   Ts... ts) {
@@ -638,30 +638,30 @@ Client::storeImpl(bool optimistic,
 }
 
 template <typename T>
-folly::coro::Task<Ref<T>> Client::store(T t) {
+folly::coro::movable_task<Ref<T>> Client::store(T t) {
   return storeImpl(false, std::move(t));
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::tuple<Ref<T>, Ref<Ts>...>> Client::store(T t,
+folly::coro::movable_task<std::tuple<Ref<T>, Ref<Ts>...>> Client::store(T t,
                                                                 Ts... ts) {
   return storeImpl(false, std::move(t), std::move(ts)...);
 }
 
 template <typename T>
-folly::coro::Task<Ref<T>> Client::storeOptimistically(T t) {
+folly::coro::movable_task<Ref<T>> Client::storeOptimistically(T t) {
   return storeImpl(true, std::move(t));
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::tuple<Ref<T>, Ref<Ts>...>>
+folly::coro::movable_task<std::tuple<Ref<T>, Ref<Ts>...>>
 Client::storeOptimistically(T t,
                             Ts... ts) {
   return storeImpl(true, std::move(t), std::move(ts)...);
 }
 
 template <typename T>
-folly::coro::Task<std::vector<Ref<T>>> Client::storeMulti(std::vector<T> ts,
+folly::coro::movable_task<std::vector<Ref<T>>> Client::storeMulti(std::vector<T> ts,
                                                           bool optimistic) {
   using namespace folly::gen;
 
@@ -709,7 +709,7 @@ folly::coro::Task<std::vector<Ref<T>>> Client::storeMulti(std::vector<T> ts,
 }
 
 template <typename T, typename... Ts>
-folly::coro::Task<std::vector<std::tuple<Ref<T>, Ref<Ts>...>>>
+folly::coro::movable_task<std::vector<std::tuple<Ref<T>, Ref<Ts>...>>>
 Client::storeMultiTuple(std::vector<std::tuple<T, Ts...>> ts,
                         bool optimistic) {
   using namespace folly::gen;
@@ -784,7 +784,7 @@ Client::storeMultiTuple(std::vector<std::tuple<T, Ts...>> ts,
   co_return out;
 }
 
-template <typename C> folly::coro::Task<typename Job<C>::ExecT>
+template <typename C> folly::coro::movable_task<typename Job<C>::ExecT>
 Client::exec(const Job<C>& job,
              typename Job<C>::ConfigT config,
              std::vector<typename Job<C>::InputsT> inputs,
@@ -892,9 +892,9 @@ Client::exec(const Job<C>& job,
   // outputs as RefVals (with the format prescribed by the
   // OutputTypes).
   auto outputs = co_await folly::coro::co_invoke(
-    [&] () -> folly::coro::Task<std::vector<RefValVec>> {
+    [&] () -> folly::coro::movable_task<std::vector<RefValVec>> {
       co_return co_await tryWithThrottling<std::vector<RefValVec>>(
-          [&]() -> folly::coro::Task<std::vector<RefValVec>> {
+          [&]() -> folly::coro::movable_task<std::vector<RefValVec>> {
             // Note we calculate the RefVals here within the
             // lambda. This lets us move them into the exec call
             // (so we don't need to copy in the common case where
@@ -1038,7 +1038,7 @@ template <typename T> std::string Client::blobify(const T& t) {
 // amount of time, then retry. Repeat the process until the max number
 // of retries is reached. Each retry will sleep longer.
 template <typename T, typename F>
-folly::coro::Task<T>
+folly::coro::movable_task<T>
 Client::Impl::tryWithThrottling(size_t retries,
                                 std::chrono::milliseconds wait,
                                 std::atomic<size_t>& throttles,
@@ -1075,7 +1075,7 @@ RefCache<K, V>::RefCache(Client& client)
   : m_client{client} {}
 
 template <typename K, typename V>
-folly::coro::Task<Ref<V>> RefCache<K, V>::get(const K& key,
+folly::coro::movable_task<Ref<V>> RefCache<K, V>::get(const K& key,
                                               const V& val,
                                               folly::Executor::KeepAlive<> e) {
   // This indirection avoids copying val unless we actually need to.

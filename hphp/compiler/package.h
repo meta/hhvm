@@ -309,14 +309,14 @@ struct Package {
   using FileData = std::tuple<extern_worker::Ref<std::string>,
                               extern_worker::Ref<RepoOptionsFlags>>;
 
-  using ParseCallback = std::function<folly::coro::Task<void>(
+  using ParseCallback = std::function<folly::coro::movable_task<void>(
     const extern_worker::Ref<Config>&,
     extern_worker::Ref<FileMetaVec>,
     std::vector<FileData>,
     extern_worker::Client::ExecMetadata
   )>;
 
-  folly::coro::Task<bool> parse(const ParseCallback&);
+  folly::coro::movable_task<bool> parse(const ParseCallback&);
 
   // A file to be parsed in this process rather than by an extern-worker
   // job.
@@ -364,7 +364,7 @@ struct Package {
   static ParseResult parseFile(const FileMeta&, const std::string& content,
                                const RepoOptionsFlags&);
 
-  using LocalCallback = std::function<folly::coro::Task<void>(UEVec)>;
+  using LocalCallback = std::function<folly::coro::movable_task<void>(UEVec)>;
   using ParseMetaItemsToSkipSet = hphp_fast_set<size_t>;
   struct EmitCallBackResult {
     ParseMetaVec parseMetas;
@@ -372,13 +372,13 @@ struct Package {
     ParseMetaItemsToSkipSet itemsToSkip;
   };
   using EmitCallback = std::function<
-    folly::coro::Task<EmitCallBackResult>(const std::vector<std::filesystem::path>&, EmitPass)
+    folly::coro::movable_task<EmitCallBackResult>(const std::vector<std::filesystem::path>&, EmitPass)
   >;
   // Emit the files making up the build: the package's input files, and
   // the files they reference or package rules include. parsedFiles holds
   // the paths of every file parse() parsed, which emit() selects these
   // from rather than walking the directories again.
-  folly::coro::Task<bool> emit(const UnitIndex&,
+  folly::coro::movable_task<bool> emit(const UnitIndex&,
                                const std::vector<const StringData*>&
                                  parsedFiles,
                                const EmitCallback&,
@@ -426,9 +426,9 @@ private:
   // Partition all files specified for this package into groups.
   // If filterFiles/Dirs==true, ignore excluded files and/or directories
   // according to options.
-  folly::coro::Task<Groups> groupAll(std::set<std::string>& directoires,
+  folly::coro::movable_task<Groups> groupAll(std::set<std::string>& directoires,
       bool filterFiles, bool filterDirs, bool failHard = true);
-  folly::coro::Task<GroupResult> groupDirectories(std::string,
+  folly::coro::movable_task<GroupResult> groupDirectories(std::string,
       bool filterFiles, bool filterDirs, bool failHard = true);
   void groupFiles(Groups&, FileAndSizeVec);
   bool openEdenMount();
@@ -438,35 +438,35 @@ private:
     const std::vector<std::string>& dirs);
   Optional<Groups> globInputGroups();
   void groupListedFiles(Groups&);
-  folly::coro::Task<Groups> groupParsedFiles(
+  folly::coro::movable_task<Groups> groupParsedFiles(
     const std::vector<const StringData*>&,
     const std::set<std::string>& dirs,
     bool filterDirs);
 
-  folly::coro::Task<void> prepareInputs(Group,
+  folly::coro::movable_task<void> prepareInputs(Group,
     std::vector<std::filesystem::path>& paths,
     std::vector<FileMeta>& metas,
-    std::vector<folly::coro::Task<extern_worker::Ref<RepoOptionsFlags>>>& options
+    std::vector<folly::coro::movable_task<extern_worker::Ref<RepoOptionsFlags>>>& options
   );
 
-  folly::coro::Task<void> parseAll(const ParseCallback&);
-  folly::coro::Task<void> parseGroups(Groups, const ParseCallback&);
-  folly::coro::Task<void> parseGroup(Group, const ParseCallback&);
+  folly::coro::movable_task<void> parseAll(const ParseCallback&);
+  folly::coro::movable_task<void> parseGroups(Groups, const ParseCallback&);
+  folly::coro::movable_task<void> parseGroup(Group, const ParseCallback&);
   void parseGroupLocally(Group, const LocalParseCallback&);
   void readFromEden(LocalFiles&);
 
   void logBuildInfo(std::vector<SymbolRefEdge>&, std::vector<FileInBuildInfo>&,
                     const Package::EmitInfo&, bool, bool);
-  folly::coro::Task<void> emitAll(const EmitCallback&, const UnitIndex&,
+  folly::coro::movable_task<void> emitAll(const EmitCallback&, const UnitIndex&,
                                   const std::vector<const StringData*>&,
                                   const std::filesystem::path&,
                                   const std::filesystem::path&,
                                   bool);
 
 
-  folly::coro::Task<EmitInfo>
+  folly::coro::movable_task<EmitInfo>
   emitGroups(Groups, const EmitCallback&, const UnitIndex&, const EmitPass, bool);
-  folly::coro::Task<EmitInfo>
+  folly::coro::movable_task<EmitInfo>
   emitGroup(Group, const EmitCallback&, const UnitIndex&, const EmitPass, bool);
 
   void resolveOnDemand(OndemandInfo&, const StringData* fromFile,

@@ -325,7 +325,7 @@ std::pair<WholeProgramInput, Config> load_repo(TicketExecutor& executor,
 
   auto const load = [&] (size_t bucketIdx,
                          std::vector<const StringData*> units)
-    -> coro::Task<void> {
+    -> coro::movable_task<void> {
     assertx(!units.empty());
 
     // Load the UnitEmitters from disk (deferring this until here cuts
@@ -402,7 +402,7 @@ std::pair<WholeProgramInput, Config> load_repo(TicketExecutor& executor,
     co_return;
   };
 
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   for (size_t i = 0; i < groups.size(); ++i) {
     auto& group = groups[i];
     if (group.empty()) continue;

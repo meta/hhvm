@@ -1762,7 +1762,7 @@ private:
  * Download an Index::Input and restore its separately stored bytecode.
  * The executor and client are passed to the disposal callback before return.
  */
-folly::coro::Task<php::Program> materialize_index_input(
+folly::coro::movable_task<php::Program> materialize_index_input(
   Index::Input,
   std::unique_ptr<TicketExecutor>,
   std::unique_ptr<extern_worker::Client>,

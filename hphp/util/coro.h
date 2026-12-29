@@ -60,7 +60,7 @@ template <typename T> struct CoroAsyncValue {
   template <typename F>
   CoroAsyncValue(F f, folly::Executor::KeepAlive<> executor) {
     auto work = folly::coro::co_invoke(
-      [this, f = std::move(f)] () mutable -> folly::coro::Task<void> {
+      [this, f = std::move(f)] () mutable -> folly::coro::movable_task<void> {
         try {
           m_try.emplace(co_await f());
         } catch (...) {
@@ -91,12 +91,12 @@ template <typename T> struct CoroAsyncValue {
   // of the value. If the calculation resulted in an exception, that
   // exception will be thrown.
 
-  folly::coro::Task<const T*> operator*() const {
+  folly::coro::movable_task<const T*> operator*() const {
     co_await m_baton;
     co_return &*m_try;
   }
 
-  folly::coro::Task<T> getCopy() const {
+  folly::coro::movable_task<T> getCopy() const {
     co_await m_baton;
     co_return *m_try;
   }
@@ -119,7 +119,7 @@ struct CoroAsyncMap {
   // returned representing that calculation. Any other concurrent (or
   // later) calls will wait on the same value.
   template <typename F>
-  folly::coro::Task<V> get(const K& key,
+  folly::coro::movable_task<V> get(const K& key,
                            F&& f,
                            folly::Executor::KeepAlive<> executor) {
     // AsyncValue is responsible for doing the actual async
@@ -160,7 +160,7 @@ private:
 // Block coro task until the latch has been signalled N times.
 struct CoroLatch {
   explicit CoroLatch(uint64_t c) : m_count{c} {}
-  folly::coro::Task<void> wait() { co_await m_baton; }
+  folly::coro::movable_task<void> wait() { co_await m_baton; }
   void count_down() {
     if (!--m_count) m_baton.post();
   }

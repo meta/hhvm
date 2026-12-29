@@ -3370,7 +3370,7 @@ flatten_classes(Index::IndexData& index, IndexFlattenMetadata meta) {
     string_data_hash_tsame
   > ifaceConflicts;
 
-  auto const run = [&] (FlattenClassesWork work) -> coro::Task<UpdateVec> {
+  auto const run = [&] (FlattenClassesWork work) -> coro::movable_task<UpdateVec> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (work.classes.empty() &&

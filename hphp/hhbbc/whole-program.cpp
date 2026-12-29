@@ -732,7 +732,7 @@ AnalysisScheduler analyze_full(Index& index) {
     );
   }
 
-  auto const run = [&] (AnalysisInput input, size_t round) -> coro::Task<void> {
+  auto const run = [&] (AnalysisInput input, size_t round) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (input.empty()) co_return;
@@ -960,7 +960,7 @@ UnitEmitterRefs final_pass(Index& index,
   trace_time tracer{"final-pass", index.sample()};
   tracer.ignore_client_stats();
 
-  auto const run = [&] (AnalysisInput input) -> coro::Task<UnitEmitterRef> {
+  auto const run = [&] (AnalysisInput input) -> coro::movable_task<UnitEmitterRef> {
     co_await coro::co_reschedule_on_current_executor;
 
     always_assert(!input.empty());
@@ -1038,7 +1038,7 @@ void emit_units(Index& index,
   };
 
   std::atomic<uint64_t> next{0};
-  auto const run = [&] (UnitEmitterRef r) -> coro::Task<void> {
+  auto const run = [&] (UnitEmitterRef r) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     auto output = co_await index.client().load(std::move(r));

@@ -3200,7 +3200,7 @@ void build_subclass_lists(Index::IndexData& index,
   };
 
   auto const run = [&] (SubclassWork::Bucket bucket, size_t round)
-    -> coro::Task<Updates> {
+    -> coro::movable_task<Updates> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (bucket.classes.empty() &&
@@ -4068,7 +4068,7 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta) {
   // until all tasks have passed the point of reading their inputs.
   CoroLatch typesLatch{typeBuckets.size()};
 
-  auto const runTypes = [&] (std::vector<SString> work) -> coro::Task<void> {
+  auto const runTypes = [&] (std::vector<SString> work) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (work.empty()) {
@@ -4220,7 +4220,7 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta) {
     co_return;
   };
 
-  auto const runFixups = [&] (std::vector<SString> units) -> coro::Task<void> {
+  auto const runFixups = [&] (std::vector<SString> units) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (units.empty()) co_return;
@@ -4277,7 +4277,7 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta) {
   };
 
   auto const runAggregate = [&] (std::vector<SString> names)
-    -> coro::Task<AggregateUpdates> {
+    -> coro::movable_task<AggregateUpdates> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (names.empty()) co_return AggregateUpdates{};
@@ -4361,7 +4361,7 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta) {
     co_return updates;
   };
 
-  auto const runAggregateCombine = [&] (auto tasks) -> coro::Task<void> {
+  auto const runAggregateCombine = [&] (auto tasks) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     auto const updates = co_await coro::collectAllRange(std::move(tasks));
@@ -4390,7 +4390,7 @@ void init_types(Index::IndexData& index, InitTypesMetadata meta) {
 
   using namespace folly::gen;
 
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   tasks.reserve(typeBuckets.size() + fixupBuckets.size() + 1);
 
   // Temporarily suppress case collision logging

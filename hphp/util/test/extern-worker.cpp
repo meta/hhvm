@@ -913,7 +913,7 @@ TEST(ExternWorker, RefCache) {
 
   RefCache<int, std::string> cache{client};
 
-  std::vector<coro::Task<Ref<std::string>>> tasks;
+  std::vector<coro::movable_task<Ref<std::string>>> tasks;
   tasks.emplace_back(cache.get(1, "1", folly::getGlobalCPUExecutor()));
   tasks.emplace_back(cache.get(2, "2", folly::getGlobalCPUExecutor()));
   tasks.emplace_back(cache.get(3, "3", folly::getGlobalCPUExecutor()));

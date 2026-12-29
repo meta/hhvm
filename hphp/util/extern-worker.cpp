@@ -1308,10 +1308,10 @@ struct SubprocessImpl : public Client::Impl {
   bool isSubprocess() const override { return true; }
   bool supportsOptimistic() const override { return false; }
 
-  coro::Task<BlobVec> load(const RequestId&, IdVec) override;
-  coro::Task<IdVec> store(const RequestId&, PathVec, BlobVec,
+  coro::movable_task<BlobVec> load(const RequestId&, IdVec) override;
+  coro::movable_task<IdVec> store(const RequestId&, PathVec, BlobVec,
                           bool) override;
-  coro::Task<std::vector<RefValVec>>
+  coro::movable_task<std::vector<RefValVec>>
   exec(const RequestId&,
        const std::string&,
        RefValVec,
@@ -1364,7 +1364,7 @@ private:
 
   static fs::path newRoot(const Options&);
 
-  coro::Task<std::string> doSubprocess(const RequestId&,
+  coro::movable_task<std::string> doSubprocess(const RequestId&,
                                        const std::string&,
                                        std::string,
                                        const fs::path&,
@@ -1465,7 +1465,7 @@ fs::path SubprocessImpl::newRoot(const Options& opts) {
   return fs::canonical(full);
 }
 
-coro::Task<BlobVec> SubprocessImpl::load(const RequestId& requestId,
+coro::movable_task<BlobVec> SubprocessImpl::load(const RequestId& requestId,
                                          IdVec ids) {
   // Read every file corresponding to the id and return their
   // contents.
@@ -1499,7 +1499,7 @@ coro::Task<BlobVec> SubprocessImpl::load(const RequestId& requestId,
   co_return out;
 }
 
-coro::Task<IdVec> SubprocessImpl::store(const RequestId& requestId,
+coro::movable_task<IdVec> SubprocessImpl::store(const RequestId& requestId,
                                         PathVec paths,
                                         BlobVec blobs,
                                         bool) {
@@ -1559,7 +1559,7 @@ coro::Task<IdVec> SubprocessImpl::store(const RequestId& requestId,
   co_return out;
 }
 
-coro::Task<std::vector<RefValVec>>
+coro::movable_task<std::vector<RefValVec>>
 SubprocessImpl::exec(const RequestId& requestId,
                      const std::string& command,
                      RefValVec config,
@@ -1666,7 +1666,7 @@ SubprocessImpl::exec(const RequestId& requestId,
   co_return out;
 }
 
-coro::Task<std::string>
+coro::movable_task<std::string>
 SubprocessImpl::doSubprocess(const RequestId& requestId,
                              const std::string& command,
                              std::string inputBlob,
@@ -1961,7 +1961,7 @@ Client::~Client() {
   m_impl.reset();
 }
 
-coro::Task<Ref<std::string>> Client::storeFile(fs::path path,
+coro::movable_task<Ref<std::string>> Client::storeFile(fs::path path,
                                                bool optimistic) {
   RequestId requestId{"store file"};
 
@@ -1994,7 +1994,7 @@ coro::Task<Ref<std::string>> Client::storeFile(fs::path path,
   co_return ref;
 }
 
-coro::Task<std::vector<Ref<std::string>>>
+coro::movable_task<std::vector<Ref<std::string>>>
 Client::storeFile(std::vector<fs::path> paths,
                   bool optimistic) {
   RequestId requestId{"store files"};

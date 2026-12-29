@@ -33,24 +33,24 @@ bool always_true() {
   return std::chrono::steady_clock::now().time_since_epoch().count() > 0;
 }
 
-coro::Task<int> make_task(int x) {
+coro::movable_task<int> make_task(int x) {
   co_return x;
 }
 
-coro::Task<int> make_task_throws(int x) {
+coro::movable_task<int> make_task_throws(int x) {
   if (always_true()) throw Error{};
   co_return x;
 }
 
-coro::Task<std::string> make_task(std::string x) {
+coro::movable_task<std::string> make_task(std::string x) {
   co_return x;
 }
 
-coro::Task<void> make_task() {
+coro::movable_task<void> make_task() {
   co_return;
 }
 
-coro::Task<void> make_task_throws() {
+coro::movable_task<void> make_task_throws() {
   if (always_true()) throw Error{};
   co_return;
 }
@@ -64,7 +64,7 @@ struct C {
   int m_int{0};
 };
 
-coro::Task<C> make_task_move(int x) {
+coro::movable_task<C> make_task_move(int x) {
   C c;
   c.m_int = x;
   co_return c;
@@ -74,38 +74,38 @@ coro::Task<C> make_task_move(int x) {
 
 TEST(Coro, AsyncValue) {
   CoroAsyncValue<int> a1{
-    [] () -> coro::Task<int> {
+    [] () -> coro::movable_task<int> {
       co_await coro::sleep(250ms);
       co_return co_await make_task(123);
     },
     folly::getGlobalCPUExecutor()
   };
-  coro::Task<const int*> t1 = *a1;
+  coro::movable_task<const int*> t1 = *a1;
   EXPECT_EQ(*coro::blockingWait(std::move(t1)), 123);
 
   CoroAsyncValue<int> a2{
-    [] () -> coro::Task<int> {
+    [] () -> coro::movable_task<int> {
       co_await coro::sleep(250ms);
       co_return co_await make_task(456);
     },
     folly::getGlobalCPUExecutor()
   };
-  coro::Task<int> t2 = a2.getCopy();
+  coro::movable_task<int> t2 = a2.getCopy();
   EXPECT_EQ(coro::blockingWait(std::move(t2)), 456);
 
   CoroAsyncValue<C> a3{
-    [] () -> coro::Task<C> {
+    [] () -> coro::movable_task<C> {
       co_await coro::sleep(250ms);
       co_return co_await make_task_move(605);
     },
     folly::getGlobalCPUExecutor()
   };
-  coro::Task<const C*> t3 = *a3;
+  coro::movable_task<const C*> t3 = *a3;
   const C* c1 = coro::blockingWait(std::move(t3));
   EXPECT_EQ(c1->m_int, 605);
 
   CoroAsyncValue<int> a4{
-    [] () -> coro::Task<int> {
+    [] () -> coro::movable_task<int> {
       co_await coro::sleep(250ms);
       co_return co_await make_task_throws(1);
     },
@@ -113,7 +113,7 @@ TEST(Coro, AsyncValue) {
   };
 
   try {
-    coro::Task<const int*> t = *a4;
+    coro::movable_task<const int*> t = *a4;
     coro::blockingWait(std::move(t));
     ADD_FAILURE();
   } catch (const Error&) {
@@ -121,7 +121,7 @@ TEST(Coro, AsyncValue) {
   }
 
   CoroAsyncValue<int> a5{
-    [] () -> coro::Task<int> {
+    [] () -> coro::movable_task<int> {
       co_await coro::sleep(250ms);
       co_return co_await make_task_throws(1);
     },
@@ -129,7 +129,7 @@ TEST(Coro, AsyncValue) {
   };
 
   try {
-    coro::Task<int> t = a5.getCopy();
+    coro::movable_task<int> t = a5.getCopy();
     coro::blockingWait(std::move(t));
     ADD_FAILURE();
   } catch (const Error&) {
@@ -139,10 +139,10 @@ TEST(Coro, AsyncValue) {
 
 TEST(Coro, AsyncMap) {
   CoroAsyncMap<std::string, int> map;
-  coro::Task<int> t1 = map.get(
+  coro::movable_task<int> t1 = map.get(
     "123",
     [&] {
-      return [] () -> coro::Task<int> {
+      return [] () -> coro::movable_task<int> {
         co_await coro::sleep(250ms);
         co_return co_await make_task(123);
       };
@@ -151,10 +151,10 @@ TEST(Coro, AsyncMap) {
   );
   EXPECT_EQ(coro::blockingWait(std::move(t1)), 123);
 
-  coro::Task<int> t2 = map.get(
+  coro::movable_task<int> t2 = map.get(
     "123",
     [&] {
-      return [] () -> coro::Task<int> {
+      return [] () -> coro::movable_task<int> {
         ADD_FAILURE();
         co_return co_await make_task(456);
       };
@@ -163,10 +163,10 @@ TEST(Coro, AsyncMap) {
   );
   EXPECT_EQ(coro::blockingWait(std::move(t2)), 123);
 
-  coro::Task<int> t3 = map.get(
+  coro::movable_task<int> t3 = map.get(
     "456",
     [&] {
-      return [] () -> coro::Task<int> {
+      return [] () -> coro::movable_task<int> {
         co_await coro::sleep(250ms);
         co_return co_await make_task(456);
       };
@@ -176,10 +176,10 @@ TEST(Coro, AsyncMap) {
   EXPECT_EQ(coro::blockingWait(std::move(t3)), 456);
 
   try {
-    coro::Task<int> t4 = map.get(
+    coro::movable_task<int> t4 = map.get(
       "789",
       [&] {
-        return [] () -> coro::Task<int> {
+        return [] () -> coro::movable_task<int> {
           co_await coro::sleep(250ms);
           co_return co_await make_task_throws(789);
         };
@@ -193,10 +193,10 @@ TEST(Coro, AsyncMap) {
   }
 
   try {
-    coro::Task<int> t5 = map.get(
+    coro::movable_task<int> t5 = map.get(
       "789",
       [&] {
-        return [] () -> coro::Task<int> {
+        return [] () -> coro::movable_task<int> {
           ADD_FAILURE();
           co_return co_await make_task(789);
         };
@@ -221,7 +221,7 @@ TEST(Coro, TicketExecutor) {
   EXPECT_EQ(exec.numThreads(), 0);
 
   std::vector<int> order;
-  auto const async = [&] (int i1, int i2) -> coro::Task<void> {
+  auto const async = [&] (int i1, int i2) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
     order.emplace_back(i1);
     co_await coro::co_reschedule_on_current_executor;
@@ -259,7 +259,7 @@ TEST(Coro, Latch) {
   CoroLatch latch2{1};
 
   std::atomic<int> sum{0};
-  auto const worker = [&] (int x) -> coro::Task<void> {
+  auto const worker = [&] (int x) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
     sum += x;
     latch1.count_down();

@@ -283,14 +283,14 @@ dynamic encodeStatus(const ScmStatus& status) {
       "entryPaths", std::move(entryPaths))("errorPaths", std::move(errorPaths));
 }
 
-folly::coro::Task<dynamic> rawPosition(
+folly::coro::movable_task<dynamic> rawPosition(
     std::string socketPath, std::string mountRoot) {
   validateMountPoint(mountRoot);
   EdenNotificationsClient client{socketPath};
   co_return encodePosition(co_await client.getJournalPosition(std::move(mountRoot)));
 }
 
-folly::coro::Task<dynamic> rawChanges(
+folly::coro::movable_task<dynamic> rawChanges(
     std::string socketPath, std::string mountRoot, dynamic position, dynamic options) {
   auto params = queryParams(std::move(mountRoot), position, options);
   EdenNotificationsClient client{socketPath};
@@ -298,7 +298,7 @@ folly::coro::Task<dynamic> rawChanges(
   co_return encodeEdenChangesSinceV2Result(result);
 }
 
-folly::coro::Task<dynamic> rawStatusBetweenRevisions(
+folly::coro::movable_task<dynamic> rawStatusBetweenRevisions(
     std::string socketPath, std::string mountRoot, std::string oldCommit,
     std::string newCommit) {
   validateMountPoint(mountRoot);
@@ -307,7 +307,7 @@ folly::coro::Task<dynamic> rawStatusBetweenRevisions(
       std::move(mountRoot), std::move(oldCommit), std::move(newCommit)));
 }
 
-folly::coro::Task<dynamic> rawWorkingCopyStatus(
+folly::coro::movable_task<dynamic> rawWorkingCopyStatus(
     std::string socketPath, std::string mountRoot, std::string parentCommit) {
   validateMountPoint(mountRoot);
   EdenNotificationsClient client{socketPath};
@@ -315,7 +315,7 @@ folly::coro::Task<dynamic> rawWorkingCopyStatus(
       std::move(mountRoot), std::move(parentCommit)));
 }
 
-folly::coro::Task<dynamic> captureReply(folly::coro::Task<dynamic> task) {
+folly::coro::movable_task<dynamic> captureReply(folly::coro::movable_task<dynamic> task) {
   try {
     co_return dynamic::object("result", co_await std::move(task));
   } catch (...) {
@@ -326,7 +326,7 @@ folly::coro::Task<dynamic> captureReply(folly::coro::Task<dynamic> task) {
 
 }  // namespace
 
-folly::coro::Task<folly::dynamic> edenGetPosition(std::string socketPath,
+folly::coro::movable_task<folly::dynamic> edenGetPosition(std::string socketPath,
                                                   std::string mountRoot) {
   auto root = resolveMountRoot(mountRoot);
   EdenNotificationsClient client{socketPath};
@@ -334,7 +334,7 @@ folly::coro::Task<folly::dynamic> edenGetPosition(std::string socketPath,
       encodeClock(co_await client.getJournalPosition(std::move(root)))};
 }
 
-folly::coro::Task<folly::dynamic> edenChangesSince(std::string socketPath,
+folly::coro::movable_task<folly::dynamic> edenChangesSince(std::string socketPath,
                                                    std::string mountRoot,
                                                    std::string clock) {
   ChangesSinceV2Params params;
@@ -397,25 +397,25 @@ folly::dynamic encodeEdenWatcherError(const folly::exception_wrapper& error) {
   return result;
 }
 
-folly::coro::Task<folly::dynamic> edenGetJournalPosition(
+folly::coro::movable_task<folly::dynamic> edenGetJournalPosition(
     std::string socketPath, std::string mountRoot) {
   return captureReply(rawPosition(std::move(socketPath), std::move(mountRoot)));
 }
 
-folly::coro::Task<folly::dynamic> edenChangesSinceV2(
+folly::coro::movable_task<folly::dynamic> edenChangesSinceV2(
     std::string socketPath, std::string mountRoot, dynamic fromPosition, dynamic options) {
   return captureReply(rawChanges(std::move(socketPath), std::move(mountRoot),
                                 std::move(fromPosition), std::move(options)));
 }
 
-folly::coro::Task<folly::dynamic> edenScmStatusBetweenRevisions(
+folly::coro::movable_task<folly::dynamic> edenScmStatusBetweenRevisions(
     std::string socketPath, std::string mountRoot, std::string oldCommit,
     std::string newCommit) {
   return captureReply(rawStatusBetweenRevisions(
       std::move(socketPath), std::move(mountRoot), std::move(oldCommit), std::move(newCommit)));
 }
 
-folly::coro::Task<folly::dynamic> edenWorkingCopyScmStatus(
+folly::coro::movable_task<folly::dynamic> edenWorkingCopyScmStatus(
     std::string socketPath, std::string mountRoot, std::string parentCommit) {
   return captureReply(rawWorkingCopyStatus(
       std::move(socketPath), std::move(mountRoot), std::move(parentCommit)));

@@ -407,13 +407,13 @@ bool copyEdenValue(const TypedValue& tv, folly::dynamic& out, size_t depth = 0) 
   return false;
 }
 
-folly::coro::Task<folly::dynamic> edenArgumentError() {
+folly::coro::movable_task<folly::dynamic> edenArgumentError() {
   co_return folly::dynamic::object("error", folly::dynamic::object(
     "category", "argument")(
     "message", "Expected null, bool, int, string, vec, or dict EdenFS arguments"));
 }
 
-Object edenWaitHandle(folly::coro::Task<folly::dynamic> task) {
+Object edenWaitHandle(folly::coro::movable_task<folly::dynamic> task) {
   auto executor = folly::getGlobalCPUExecutor();
   auto future = folly::coro::co_withExecutor(executor, std::move(task))
     .start().via(std::move(executor));

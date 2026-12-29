@@ -348,7 +348,7 @@ void check_invariants(const Index::IndexData& index) {
 
   using namespace folly::gen;
 
-  auto const runCInfo = [&] (std::vector<SString> work) -> coro::Task<void> {
+  auto const runCInfo = [&] (std::vector<SString> work) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (work.empty()) co_return;
@@ -378,7 +378,7 @@ void check_invariants(const Index::IndexData& index) {
     co_return;
   };
 
-  auto const runFF = [&] (std::vector<SString> work) -> coro::Task<void> {
+  auto const runFF = [&] (std::vector<SString> work) -> coro::movable_task<void> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (work.empty()) co_return;
@@ -405,7 +405,7 @@ void check_invariants(const Index::IndexData& index) {
     co_return;
   };
 
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   for (auto& work : cinfoBuckets) {
     tasks.emplace_back(
       co_withExecutor(index.executor->sticky(), runCInfo(std::move(work)))

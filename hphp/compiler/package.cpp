@@ -703,7 +703,7 @@ bool Package::markFileSeen(const std::string& path) {
 
 // Given the path of a directory, find all (relevant) files in that
 // directory (and sub-directories), and attempt to group them.
-coro::Task<Package::GroupResult> Package::groupDirectories(
+coro::movable_task<Package::GroupResult> Package::groupDirectories(
   std::string path, bool filterFiles, bool filterDirs, bool failHard
 ) {
   // We're not going to be blocking on I/O here, so make sure we're
@@ -711,7 +711,7 @@ coro::Task<Package::GroupResult> Package::groupDirectories(
   co_await coro::co_reschedule_on_current_executor;
 
   GroupResult result;
-  std::vector<coro::Task<GroupResult>> dirs;
+  std::vector<coro::movable_task<GroupResult>> dirs;
 
   FileUtil::find(
     m_root, path, /* php */ true, failHard,
@@ -1007,13 +1007,13 @@ void Package::groupListedFiles(Groups& groups) {
 // Parse-time discovery deliberately ignores Option::PackageExcludeDirs so
 // files in those directories remain available for on-demand or package
 // inclusion. Apply it here only when selecting the initial SymbolRefs inputs.
-coro::Task<Package::Groups> Package::groupParsedFiles(
+coro::movable_task<Package::Groups> Package::groupParsedFiles(
     const std::vector<const StringData*>& files,
     const std::set<std::string>& dirs,
     bool filterDirs
 ) {
   auto const select = [&] (size_t begin, size_t end)
-    -> coro::Task<FileAndSizeVec> {
+    -> coro::movable_task<FileAndSizeVec> {
     FileAndSizeVec selected;
     for (auto i = begin; i < end; ++i) {
       auto const path = files[i]->slice();
@@ -1030,7 +1030,7 @@ coro::Task<Package::Groups> Package::groupParsedFiles(
   };
 
   constexpr size_t kChunkSize = 10000;
-  std::vector<coro::TaskWithExecutor<FileAndSizeVec>> tasks;
+  std::vector<coro::movable_task_with_executor<FileAndSizeVec>> tasks;
   for (size_t i = 0; i < files.size(); i += kChunkSize) {
     tasks.emplace_back(co_withExecutor(
       m_executor.sticky(),
@@ -1051,7 +1051,7 @@ coro::Task<Package::Groups> Package::groupParsedFiles(
 }
 
 // Parse all of the files in the given group
-coro::Task<void> Package::parseGroups(
+coro::movable_task<void> Package::parseGroups(
   Groups groups,
   const ParseCallback& callback
 ) {
@@ -1059,7 +1059,7 @@ coro::Task<void> Package::parseGroups(
 
   // Kick off the parsing. Each group gets its own sticky ticket (so
   // earlier groups will get scheduling priority over later ones).
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   for (auto& group : groups) {
     tasks.emplace_back(
       co_withExecutor(m_executor.sticky(), parseGroup(std::move(group), callback))
@@ -1070,11 +1070,11 @@ coro::Task<void> Package::parseGroups(
   co_return;
 }
 
-coro::Task<Package::Groups>
+coro::movable_task<Package::Groups>
 Package::groupAll(std::set<std::string>& directories,
     bool filterFiles, bool filterDirs, bool failHard) {
   Timer timer{Timer::WallTime, "finding inputs"};
-  std::vector<coro::Task<GroupResult>> tasks;
+  std::vector<coro::movable_task<GroupResult>> tasks;
   for (auto& dir : directories) {
     tasks.emplace_back(
       groupDirectories(std::move(dir), filterFiles, filterDirs, failHard)
@@ -1120,7 +1120,7 @@ Package::groupAll(std::set<std::string>& directories,
   co_return std::move(top.m_grouped);
 }
 
-coro::Task<void>
+coro::movable_task<void>
 Package::parseAll(const ParseCallback& callback) {
   // Find the initial set of groups.
   auto groups = co_await groupAll(m_directories, true, false);
@@ -1132,7 +1132,7 @@ Package::parseAll(const ParseCallback& callback) {
   co_return;
 }
 
-coro::Task<bool> Package::parse(const ParseCallback& callback) {
+coro::movable_task<bool> Package::parse(const ParseCallback& callback) {
   assertx(callback);
 
   Logger::FInfo(
@@ -1225,7 +1225,7 @@ bool statFile(const std::filesystem::path& fileName, const std::string& root,
   return true;
 }
 
-coro::Task<std::tuple<
+coro::movable_task<std::tuple<
   const Ref<Package::Config>*,
   Ref<std::vector<Package::FileMeta>>,
   std::vector<Ref<std::string>>,
@@ -1235,7 +1235,7 @@ storeInputs(
   bool optimistic,
   std::vector<std::filesystem::path>& paths,
   std::vector<Package::FileMeta>& metas,
-  std::vector<coro::Task<Ref<RepoOptionsFlags>>>& options,
+  std::vector<coro::movable_task<Ref<RepoOptionsFlags>>>& options,
   Optional<std::vector<Ref<RepoOptionsFlags>>>& storedOptions,
   extern_worker::Client& client,
   const CoroAsyncValue<extern_worker::Ref<Package::Config>>& config
@@ -1276,11 +1276,11 @@ storeInputs(
 
 }
 
-coro::Task<void> Package::prepareInputs(
+coro::movable_task<void> Package::prepareInputs(
   Group group,
   std::vector<std::filesystem::path>& paths,
   std::vector<Package::FileMeta>& metas,
-  std::vector<coro::Task<Ref<RepoOptionsFlags>>>& options
+  std::vector<coro::movable_task<Ref<RepoOptionsFlags>>>& options
 ) {
   paths.reserve(group.m_files.size());
   metas.reserve(group.m_files.size());
@@ -1313,7 +1313,7 @@ coro::Task<void> Package::prepareInputs(
 
 // Parse a group using extern-worker and hand off the UnitEmitter or
 // WPI::Key/Values obtained.
-coro::Task<void> Package::parseGroup(
+coro::movable_task<void> Package::parseGroup(
     Group group,
     const ParseCallback& callback
 ) {
@@ -1326,7 +1326,7 @@ coro::Task<void> Package::parseGroup(
     // First build the inputs for the job
     std::vector<std::filesystem::path> paths;
     std::vector<FileMeta> metas;
-    std::vector<coro::Task<Ref<RepoOptionsFlags>>> options;
+    std::vector<coro::movable_task<Ref<RepoOptionsFlags>>> options;
     co_await prepareInputs(std::move(group), paths, metas, options);
 
     if (paths.empty()) {
@@ -1574,7 +1574,7 @@ void Package::resolveOnDemand(OndemandInfo& out,
 
 ///////////////////////////////////////////////////////////////////////////////
 
-coro::Task<bool> Package::emit(const UnitIndex& index,
+coro::movable_task<bool> Package::emit(const UnitIndex& index,
                                const std::vector<const StringData*>&
                                  parsedFiles,
                                const EmitCallback& callback,
@@ -1611,7 +1611,7 @@ coro::Task<bool> Package::emit(const UnitIndex& index,
     localUEs.emplace_back(std::move(ue));
   }
 
-  std::vector<coro::TaskWithExecutor<void>> tasks;
+  std::vector<coro::movable_task_with_executor<void>> tasks;
   if (!localUEs.empty()) {
     auto task = localCallback(std::move(localUEs));
     tasks.emplace_back(co_withExecutor(m_executor.sticky(), std::move(task)));
@@ -1784,7 +1784,7 @@ void Package::logBuildInfo(std::vector<SymbolRefEdge>& edges,
 // (eg. files pulled into prod from flib/intern) are included in the build.
 // File and pattern exclusions apply during discovery and on-demand resolution,
 // regardless of build mode. Explicitly listed input files bypass these filters.
-coro::Task<void>
+coro::movable_task<void>
 Package::emitAll(const EmitCallback& callback, const UnitIndex& index,
                  const std::vector<const StringData*>& parsedFiles,
                  const std::filesystem::path& edgesPath,
@@ -1908,7 +1908,7 @@ Package::emitAll(const EmitCallback& callback, const UnitIndex& index,
 
 // Emit all of the files in the given group, returning a vector of
 // ondemand files obtained from that group.
-coro::Task<Package::EmitInfo> Package::emitGroups(
+coro::movable_task<Package::EmitInfo> Package::emitGroups(
   Groups groups,
   const EmitCallback& callback,
   const UnitIndex& index,
@@ -1919,7 +1919,7 @@ coro::Task<Package::EmitInfo> Package::emitGroups(
 
   // Kick off emitting. Each group gets its own sticky ticket (so
   // earlier groups will get scheduling priority over later ones).
-  std::vector<coro::TaskWithExecutor<EmitInfo>> tasks;
+  std::vector<coro::movable_task_with_executor<EmitInfo>> tasks;
   for (auto& group : groups) {
     tasks.emplace_back(
 		  co_withExecutor(m_executor.sticky(),
@@ -1952,7 +1952,7 @@ coro::Task<Package::EmitInfo> Package::emitGroups(
 
 // Emit a group, hand off the UnitEmitter or WPI::Key/Value obtained,
 // and return any on-demand files found.
-coro::Task<Package::EmitInfo> Package::emitGroup(
+coro::movable_task<Package::EmitInfo> Package::emitGroup(
     Group group,
     const EmitCallback& callback,
     const UnitIndex& index,

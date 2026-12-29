@@ -971,7 +971,7 @@ void bundle_classes(Index::IndexData& index) {
   };
 
   auto const run =
-    [&] (std::vector<SString> bucket) -> coro::Task<std::vector<Update>> {
+    [&] (std::vector<SString> bucket) -> coro::movable_task<std::vector<Update>> {
     co_await coro::co_reschedule_on_current_executor;
 
     if (bucket.empty()) co_return {};
