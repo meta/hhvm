@@ -2299,6 +2299,9 @@ fn p_inclusion_expr<'a>(
 }
 
 fn p_pre_post_unary_decorated_expr<'a>(node: S<'a>, env: &mut Env<'a>, pos: Pos) -> Result<Expr_> {
+    if node.is_int64_min_literal(env.source_text()) {
+        return Ok(Expr_::Int(i64::MIN.to_string()));
+    }
     let (operand, op, postfix) = match &node.children {
         PrefixUnaryExpression(c) => (&c.operand, &c.operator, false),
         PostfixUnaryExpression(c) => (&c.operand, &c.operator, true),

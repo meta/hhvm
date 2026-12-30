@@ -3630,17 +3630,15 @@ impl<'a, State: 'a + Clone> ParserErrors<'a, State> {
             }
             LiteralExpression(x) => {
                 if let Token(token) = &x.expression.children {
-                    if token.kind() == TokenKind::DecimalLiteral
-                        || token.kind() == TokenKind::DecimalLiteral
-                    {
+                    if token.kind() == TokenKind::DecimalLiteral {
                         let text = self.text(&x.expression);
-                        if text.parse::<i64>().is_err() {
-                            let error_text = if token.kind() == TokenKind::DecimalLiteral {
-                                errors::error2071(text)
-                            } else {
-                                errors::error2072(text)
-                            };
-                            self.errors.push(make_error_from_node(node, error_text))
+                        if text.parse::<i64>().is_err()
+                            && !self.parents.last().is_some_and(|parent| {
+                                parent.is_int64_min_literal(self.env.syntax_tree.text())
+                            })
+                        {
+                            self.errors
+                                .push(make_error_from_node(node, errors::error2071(text)))
                         }
                     }
                 }

@@ -605,9 +605,6 @@ pub fn error2070(open_tag: &str, close_tag: &str) -> Error {
 pub fn error2071(s: &str) -> Error {
     Cow::Owned(format!("Decimal number is too big: `{}`", s))
 }
-pub fn error2072(s: &str) -> Error {
-    Cow::Owned(format!("Hexadecimal number is too big: `{}`", s))
-}
 pub const error2073: Error = Cow::Borrowed(concat!(
     "A variadic parameter `...` cannot have a modifier ",
     "that changes the calling convention, like `inout`.",
