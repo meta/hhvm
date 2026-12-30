@@ -9,14 +9,13 @@
 
 #include <fmt/chrono.h>
 
+#include <folly/Conv.h>
 #include <folly/String.h>
-#include <folly/chrono/Conv.h>
 #include <folly/system/Shell.h>
 
 #include "watchman/Client.h"
 #include "watchman/InMemoryView.h"
 #include "watchman/LRUCache.h"
-#include "watchman/Logging.h"
 #include "watchman/Poison.h"
 #include "watchman/QueryableView.h"
 #include "watchman/root/Root.h"
@@ -190,32 +189,20 @@ W_CMD_REG(
     CMD_DAEMON,
     nullptr);
 
-static json_ref getDebugSubscriptionInfo(Root* root) {
+static json_ref getDebugSubscriptionInfo(const json_ref& subscribers) {
   std::vector<json_ref> subscriptions;
-  for (const auto& user_client : UserClient::getAllClients()) {
-    for (const auto& sub : user_client->subscriptions) {
-      if (root == sub.second->root.get()) {
-        std::vector<json_ref> last_responses;
-        for (auto& response : sub.second->lastResponses) {
-          char timebuf[64];
-          last_responses.push_back(json_object({
-              {"written_time",
-               typed_string_to_json(
-                   Log::timeString(
-                       timebuf,
-                       std::size(timebuf),
-                       folly::to<timeval>(response.written)))},
-              {"response", response.response},
-          }));
-        }
-
-        subscriptions.push_back(json_object({
-            {"name", w_string_to_json(sub.first)},
-            {"client_id", json_integer(user_client->unique_id)},
-            {"last_responses", json_array(std::move(last_responses))},
-        }));
-      }
+  for (const auto& subscriber : subscribers.array()) {
+    auto info = subscriber.get_optional("info");
+    if (!info) {
+      // Triggers also subscribe to the root.
+      continue;
     }
+    subscriptions.push_back(json_object({
+        {"name", info->get("name")},
+        {"client_id",
+         json_integer(folly::to<json_int_t>(info->get("client").asCString()))},
+        {"last_responses", json_array({})},
+    }));
   }
   return json_array(std::move(subscriptions));
 }
@@ -232,8 +219,9 @@ static UntypedResponse cmd_debug_get_subscriptions(
   // copy over all the key-value pairs from debug_info
   resp.insert(debug_info.object().begin(), debug_info.object().end());
 
-  auto subscriptions = getDebugSubscriptionInfo(root.get());
-  resp.emplace("subscriptions", subscriptions);
+  // Client subscription maps belong to their respective client threads.
+  resp.emplace(
+      "subscriptions", getDebugSubscriptionInfo(debug_info.get("subscribers")));
 
   return resp;
 }

@@ -10,7 +10,7 @@
 import json
 import os
 import os.path
-import signal
+import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -664,9 +664,11 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
         # happen to return the publisher's sequence.
         self.watchmanCommand("subscribe", root, "shared", {})
         other.query("subscribe", root, "shared", {})
+        self.watchmanCommand("trigger", root, "trigger", "*.txt", "--", sys.executable)
         self.watchmanCommand("subscribe", root, "another", {})
 
         out = self.watchmanCommand("debug-get-subscriptions", root)
+        self.assertEqual(4, len(out["subscribers"]))
         expected = [
             {
                 "name": sub["info"]["name"],
@@ -674,16 +676,13 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
                 "last_responses": [],
             }
             for sub in out["subscribers"]
+            if "info" in sub
         ]
-        self.assertEqual(len(expected), 3)
-        self.assertCountEqual(out["subscriptions"], expected)
-        # FIXME: Assert equality once both lists come from the same snapshot.
-        self.assertNotEqual(out["subscriptions"], expected)
+        self.assertEqual(3, len(expected))
+        self.assertEqual(expected, out["subscriptions"])
 
     def test_debug_subscriptions_during_churn(self) -> None:
-        cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "0"))
-        if not cycles:
-            self.skipTest("Opt in to reproducing a daemon crash")
+        cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "100"))
 
         # Separate roots isolate the cross-client map access. The publisher
         # being inspected never gains or loses a subscriber.
@@ -708,21 +707,16 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
                 writer.getSubscription("changing", root=other)
 
         snapshots = 0
-        try:
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                worker = pool.submit(churn)
-                while not worker.done():
-                    out = reader.query("debug-get-subscriptions", root)
-                    self.assertEqual([], out["subscriptions"])
-                    snapshots += 1
-                worker.result()
-        except (pywatchman.WatchmanError, ConnectionError):
-            assert inst.proc is not None
-            # FIXME: All snapshots should succeed and the daemon should survive.
-            self.assertEqual(-signal.SIGSEGV, inst.proc.wait(timeout=5))
-            print(f"SIGSEGV after {snapshots} snapshots")
-            return
-        self.fail(f"No crash in {snapshots} snapshots")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = pool.submit(churn)
+            while True:
+                out = reader.query("debug-get-subscriptions", root)
+                self.assertEqual([], out["subscriptions"])
+                snapshots += 1
+                if worker.done():
+                    break
+            worker.result()
+        print(f"{cycles} cycles, {snapshots} snapshots")
 
     def test_subscription_cleanup(self) -> None:
         """Verify that subscriptions get cleaned up from internal state on

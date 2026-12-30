@@ -7,7 +7,6 @@
 
 #include "watchman/Client.h"
 
-#include <folly/MapUtil.h>
 #include <folly/stop_watch.h>
 
 #include "eden/common/utils/ProcessInfoCache.h"
@@ -28,8 +27,6 @@
 namespace watchman {
 
 namespace {
-
-constexpr size_t kResponseLogLimit = 0;
 
 folly::Synchronized<std::unordered_set<UserClient*>> clients;
 
@@ -478,22 +475,6 @@ void UserClient::clientThread() noexcept {
           writer.pduEncodeToStream(this->format, response_to_send, stm.get());
       client_alive = encodeResult.hasValue();
       stm->setNonBlock(true);
-
-      std::optional<json_ref> subscriptionValue =
-          response_to_send.get_optional("subscription");
-      if (kResponseLogLimit && subscriptionValue &&
-          subscriptionValue->isString() &&
-          json_string_value(*subscriptionValue)) {
-        auto subscriptionName = json_to_w_string(*subscriptionValue);
-        if (auto* sub = folly::get_ptr(subscriptions, subscriptionName)) {
-          if ((*sub)->lastResponses.size() >= kResponseLogLimit) {
-            (*sub)->lastResponses.pop_front();
-          }
-          (*sub)->lastResponses.push_back(
-              ClientSubscription::LoggedResponse{
-                  std::chrono::system_clock::now(), response_to_send});
-        }
-      }
 
       responses.pop_front();
     }

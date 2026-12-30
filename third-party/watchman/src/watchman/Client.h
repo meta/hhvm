@@ -107,13 +107,6 @@ class ClientSubscription
       ClockSpec& position,
       OnStateTransition onStateTransition);
 
- public:
-  struct LoggedResponse {
-    // TODO: also track the time when the response was enqueued
-    std::chrono::system_clock::time_point written;
-    json_ref response;
-  };
-
   std::shared_ptr<Root> root;
   w_string name;
   /* whether this subscription is paused */
@@ -125,8 +118,6 @@ class ClientSubscription
   // map of statename => bool.  If true, policy is drop, else defer
   std::unordered_map<w_string, bool> drop_or_defer;
   std::weak_ptr<Client> weakClient;
-
-  std::deque<LoggedResponse> lastResponses;
 
  private:
   ClockSpec runSubscriptionRules(
