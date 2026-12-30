@@ -2,7 +2,7 @@
 function test() :mixed{
   for ($i = 0; $i < 4000; $i++) {
     try {
-      call_user_func(bar<>);
+      bar();
     }
     catch (Exception $e) {
     }

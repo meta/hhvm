@@ -9,7 +9,7 @@ class Foo {
 <<__EntryPoint>>
 function main_23() :mixed{
 $x = 0;
-if (!call_user_func(vec['Foo', 'add'], $x, 0)) {
+if (!Foo::add($x, 0)) {
   echo 'foo';
 }
 }

@@ -18,7 +18,6 @@ class B extends A {
 function main_1885() :mixed{
 $array = vec['foo'];
 array_map('B::foo', $array);
-call_user_func('B::foo');
-call_user_func(vec['B', 'foo']);
+B::foo();
 A::bar();
 }

@@ -4,7 +4,7 @@
 <<__DynamicallyCallable>> function baz($_1, $_2, inout $_3) :mixed{ return shape('value' => null); }
 
 function test($f, $x) :mixed{
-  call_user_func_array(HH\dynamic_fun($f), vec[$x]);
+  HH\dynamic_fun($f)($x);
   baz(null, null, inout $f);
 }
 

@@ -25,7 +25,7 @@ function bar($a) :mixed{
 
 function foo2($a) :mixed{
   try {
-    call_user_func(bar<>, $a);
+    bar($a);
   } catch (Ex1 $e) {
     print "caught 1\n";
   }
@@ -70,7 +70,7 @@ class A {
 
 function main2() :mixed{
   try {
-    call_user_func(hphp_create_object<>, "A", NULL);
+    hphp_create_object("A", NULL);
   } catch (Exception $e) {
     print "caught exception\n";
   }

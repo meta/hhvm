@@ -16,6 +16,6 @@ function baz($a) :mixed{
 $a = vec[1, 2];
 array_map(foo<>, $a);
 
-$a = call_user_func(baz<>, $a);
+$a = baz($a);
 var_dump($a);
 }

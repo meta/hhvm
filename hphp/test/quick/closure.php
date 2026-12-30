@@ -23,7 +23,6 @@ function main() :mixed{
   }
 
   $c(777);
-  call_user_func($c, 888);
   var_dump($c);
   var_dump($use_by_val);
   $debuginfo = $c->__debugInfo();

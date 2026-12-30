@@ -26,11 +26,9 @@ function test_standard_function() :mixed{
   // Intercept a function
   fb_intercept2('frap', HH\dynamic_fun('handler'));
   frap('claptrap');
-  call_user_func(frap<>, 'callfunc');
 
   fb_intercept2('frap', HH\dynamic_fun('passthrough_handler'));
   frap('claptrap');
-  call_user_func(frap<>, 'callfunc');
 
   // Replace with closure
   fb_intercept2('frap', mkh(function () { echo "Closure! wooooo\n"; }));
@@ -54,11 +52,9 @@ function test_variadic_function() :mixed{
   // Intercept a function
   fb_intercept2('var_frap', HH\dynamic_fun('handler'));
   var_frap('claptrap', 'blah');
-  call_user_func(var_frap<>, 'callfunc');
 
   fb_intercept2('var_frap', HH\dynamic_fun('passthrough_handler'));
   var_frap('claptrap', 'blah');
-  call_user_func(var_frap<>, 'callfunc');
 
   // Replace with closure
   fb_intercept2('var_frap', mkh(function () { echo "Closure! wooooo\n"; }));
@@ -87,33 +83,24 @@ function test_methods() :mixed{
   // Intercept static method
   fb_intercept2('SubBlark2::sfrap', HH\dynamic_fun('handler'));
   Blark::sfrap();
-  call_user_func(vec['Blark', 'sfrap']);
   SubBlark::sfrap();
-  call_user_func(vec['SubBlark', 'sfrap']);
   SubBlark2::sfrap();
-  call_user_func(vec['SubBlark2', 'sfrap']);
 
   fb_intercept2('Blark::sfrap', HH\dynamic_fun('handler'));
   Blark::sfrap();
-  call_user_func(vec['Blark', 'sfrap']);
   SubBlark::sfrap();
-  call_user_func(vec['SubBlark', 'sfrap']);
   SubBlark2::sfrap();
-  call_user_func(vec['SubBlark2', 'sfrap']);
 
   fb_intercept2('Blark::sfrap', HH\dynamic_fun('passthrough_handler'));
   Blark::sfrap();
-  call_user_func(vec['Blark', 'sfrap']);
 
   // Intercept non-static method
   $b = new Blark();
   fb_intercept2('Blark::frap', HH\dynamic_fun('handler'));
   $b->frap();
-  call_user_func(vec[$b, 'frap']);
 
   fb_intercept2('Blark::frap', HH\dynamic_fun('passthrough_handler'));
   $b->frap();
-  call_user_func(vec[$b, 'frap']);
 
   // MULTI-INTERCEPT!
   fb_intercept2('frap', HH\dynamic_fun('handler'));

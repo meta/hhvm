@@ -24,9 +24,6 @@ fb_intercept2('A::foo', function($_1, $called_on, inout $_3) {
 A::foo();
 B::foo();
 
-// Trigger run_intercept_handler_for_invokefunc codepath
-$class = 'B';
-$c = 'call_user_fun';
-$c .= 'c';
-HH\dynamic_fun($c)(vec[$class, 'foo']);
+// Trigger the intercept handler through invokeFunc, with B as the called class.
+(new ReflectionMethod(B::class, 'foo'))->invoke(null);
 }

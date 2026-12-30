@@ -3,12 +3,6 @@ Args: 777 500
 #0  funk() called at [%s:15]
 #1  Closure$main() called at [%s:25]
 #2  main()
-Use: 246
-Args: 888 500
-#0  funk() called at [%s:15]
-#1  Closure$main()
-#2  call_user_func() called at [%s:26]
-#3  main()
 object(Closure%s) (0) {
 }
 int(123)

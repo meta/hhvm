@@ -4,7 +4,7 @@ function array_map_recursive($callback, $array) {
     if (is_array($array[$key])) {
       $array[$key] = array_map_recursive($callback, $array[$key]);
     } else {
-      $array[$key] = call_user_func($callback, $array[$key]);
+      $array[$key] = $callback($array[$key]);
     }
   }
   return $array;

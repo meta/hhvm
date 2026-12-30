@@ -4,18 +4,13 @@
 <<__EntryPoint>>
 function main_1930() :mixed{
 $v=5;
-call_user_func(  function() use($v)   {
+(function() use($v)   {
  echo $v;
- }
-);
+ })();
 $f = function() use($v) {
  echo $v;
  }
 ;
-call_user_func($f);
-call_user_func_array(  function() use($v)   {
- echo $v;
- }
-, vec[]);
-call_user_func($f, vec[]);
+$f();
+$f(vec[]);
 }

@@ -83,10 +83,10 @@ function testInvalidKeys() :mixed{
   testApc(vec["sv0", "sv1"]);
   testApc(dict["sk0" => "sv0", "sk1" => "sv1"]);
 
-  // Also check that foreign arrays work for indirect calls
+  // Also check that foreign arrays work for argument unpacking
   apc_store('foo', vec["a"]);
   $a = __hhvm_intrinsics\apc_fetch_no_check('foo');
-  $b = call_user_func_array(strtoupper<>, $a);
+  $b = strtoupper(...$a);
   var_dump($b);
 
   testKeyTypes();

@@ -31,7 +31,4 @@ function main_728() :mixed{
   $b = 'b1b';
   $b1->$f(1);
   HH\dynamic_class_meth(B1::class, $b)(1);
-  $f = 'b2f';
-  $b = 'b2b';
-  call_user_func(vec[$b1, 'b1f'], 1);
 }

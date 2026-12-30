@@ -13,5 +13,4 @@ return $closure;
 function main_1932() :mixed{
 $x = f();
 $x(2);
-call_user_func($x, 2);
 }

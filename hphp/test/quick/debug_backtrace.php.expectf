@@ -1,4 +1,4 @@
-vec(7) {
+vec(6) {
   dict(6) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
@@ -39,23 +39,15 @@ vec(7) {
       }
     }
   }
-  dict(2) {
-    ["function"]=>
-    string(3) "bar"
-    ["args"]=>
-    vec(0) {
-    }
-  }
   dict(4) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
     ["line"]=>
     int(20)
     ["function"]=>
-    string(14) "call_user_func"
+    string(3) "bar"
     ["args"]=>
-    vec(1) {
-      function(bar)
+    vec(0) {
     }
   }
   dict(4) {
@@ -88,7 +80,7 @@ vec(7) {
     }
   }
 }
-vec(7) {
+vec(6) {
   dict(6) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
@@ -121,23 +113,15 @@ vec(7) {
       NULL
     }
   }
-  dict(2) {
-    ["function"]=>
-    string(3) "bar"
-    ["args"]=>
-    vec(0) {
-    }
-  }
   dict(4) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
     ["line"]=>
     int(20)
     ["function"]=>
-    string(14) "call_user_func"
+    string(3) "bar"
     ["args"]=>
-    vec(1) {
-      function(bar)
+    vec(0) {
     }
   }
   dict(4) {
@@ -170,7 +154,7 @@ vec(7) {
     }
   }
 }
-vec(7) {
+vec(6) {
   dict(6) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
@@ -203,23 +187,15 @@ vec(7) {
       NULL
     }
   }
-  dict(2) {
-    ["function"]=>
-    string(3) "bar"
-    ["args"]=>
-    vec(0) {
-    }
-  }
   dict(4) {
     ["file"]=>
     string(%d) "%s/test/quick/debug_backtrace.php"
     ["line"]=>
     int(20)
     ["function"]=>
-    string(14) "call_user_func"
+    string(3) "bar"
     ["args"]=>
-    vec(1) {
-      function(bar)
+    vec(0) {
     }
   }
   dict(4) {

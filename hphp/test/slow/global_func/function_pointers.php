@@ -43,7 +43,7 @@ class C {
 <<__EntryPoint>>
 function main_entry(): void {
 
-  call_user_func(var_dump<>, 1);
+  (var_dump<>)(1);
 
   $f = foo<>;
   $x = 0;

@@ -1,9 +1,10 @@
 <?hh
 
+<<__NEVER_INLINE>>
 function bar($name) :mixed{
   echo "calling bar($name)\n";
   // do something silly to force existence of bar() frame
-  call_user_func(debug_backtrace<>);
+  debug_backtrace();
 }
 
 function foo(string $name) :mixed{

@@ -32,7 +32,7 @@ function main_entry(): void {
   // Intercept a function
   fb_intercept2('frap', HH\dynamic_fun('handler'));
   try {
-    call_user_func(frap<>, 'callfunc');
+    frap('callfunc');
   } catch (Exception $e) {
     echo "caught call user func 1\n";
   }
@@ -43,7 +43,7 @@ function main_entry(): void {
     throw new Exception;
   });
   try {
-    call_user_func(frap<>, 'claptrap');
+    frap('claptrap');
   } catch (Exception $e) {
     echo "caught closure 1\n";
   }
@@ -51,7 +51,7 @@ function main_entry(): void {
   // Intercept static method
   fb_intercept2('Blark::sfrap', HH\dynamic_fun('handler'));
   try {
-    call_user_func(vec['Blark', 'sfrap']);
+    Blark::sfrap();
   } catch (Exception $e) {
     echo "caught static call 1\n";
   }
@@ -60,7 +60,7 @@ function main_entry(): void {
   $b = new Blark();
   fb_intercept2('Blark::frap', HH\dynamic_fun('handler'));
   try {
-    call_user_func(vec[$b, 'frap']);
+    $b->frap();
   } catch (Exception $e) {
     echo "caught non-static call 1\n";
   }
@@ -69,7 +69,7 @@ function main_entry(): void {
   fb_intercept2('frap', HH\dynamic_fun('handler'));
   fb_intercept2('handler', HH\dynamic_fun('another_handler'));
   try {
-    call_user_func(frap<>, 'claptrap');
+    frap('claptrap');
   } catch (Exception $e) {
     echo "caught double intercept 1\n";
   }

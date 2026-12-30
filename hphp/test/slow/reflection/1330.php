@@ -9,6 +9,5 @@ function test($a): mixed {
 function main_1330() :mixed{
   var_dump(function_exists('test'));
   var_dump(is_callable('test'));
-  var_dump(call_user_func(test<>, 'blah'));
-  var_dump(call_user_func_array(test<>, vec['blah']));
+  var_dump(test('blah'));
 }

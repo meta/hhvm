@@ -5,7 +5,6 @@ Warning: Method a::foo not marked dynamic in %s/redeclared_classes/1462.php on l
 int(1)
 int(1)
 int(1)
-int(1)
 string(6) "firstA"
 int(0)
 bool(true)
