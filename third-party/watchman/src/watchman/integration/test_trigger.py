@@ -37,11 +37,11 @@ class TestTrigger(WatchmanTestCase.WatchmanTestCase):
                 self.assertTrue(client.query("trigger-del", root, "test")["deleted"])
             self.assertEqual([], client.query("trigger-list", root)["triggers"])
 
-        # FIXME: Deleting a trigger should never report a data race under TSan.
-        if os.getenv("WATCHMAN_EXPECT_TRIGGER_RACE"):
-            log = inst.getServerLogContents()
-            self.assertIn("WARNING: ThreadSanitizer: data race", log)
-            self.assertIn("TriggerCommand::stop(", log)
+        reports = inst.getServerLogContents().split(
+            "WARNING: ThreadSanitizer: data race"
+        )
+        for report in reports[1:]:
+            self.assertNotIn("TriggerCommand::stop(", report)
 
     def hasTriggerInLogs(self, root, triggerName) -> bool:
         pat = "%s.*posix_spawnp: %s" % (re.escape(root), triggerName)

@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <thread>
 
 #include "watchman/ChildProcess.h"
@@ -65,7 +66,7 @@ struct TriggerCommand {
   std::thread triggerThread_;
   std::shared_ptr<Publisher::Subscriber> subscriber_;
   std::unique_ptr<Event> ping_;
-  bool stopTrigger_{false};
+  std::atomic<bool> stopTrigger_{false};
 };
 
 } // namespace watchman
