@@ -22,7 +22,9 @@
 
 #pragma once
 
+#include <condition_variable>
 #include <mutex>
+#include <thread>
 
 #include "squangle/mysql_client/Operation.h"
 
@@ -31,9 +33,7 @@ namespace facebook::common::mysql_client {
 class OperationBatch {
  public:
   explicit OperationBatch()
-      : mutex_(new std::mutex),
-        currently_idle_(new std::condition_variable),
-        num_living_operations_(0),
+      : num_living_operations_(0),
         creator_thread_id_(std::this_thread::get_id()),
         successful_(true) {}
 
@@ -41,10 +41,13 @@ class OperationBatch {
   OperationBatch(const OperationBatch& other) = delete;
   OperationBatch& operator=(const OperationBatch& other) = delete;
 
-  // movable
-  OperationBatch(OperationBatch&& other) = default;
-  OperationBatch& operator=(OperationBatch&& other) = default;
+  // not movable: the observer callbacks installed by add() point at this batch
+  OperationBatch(OperationBatch&& other) = delete;
+  OperationBatch& operator=(OperationBatch&& other) = delete;
 
+  // Deliberately unguarded.  The observer callbacks, and often the caller's own
+  // callbacks, point at this batch.  If the drain fails, terminating is safer
+  // than destroying the batch while operations are still running.
   ~OperationBatch() {
     drain();
   }
@@ -65,8 +68,8 @@ class OperationBatch {
  private:
   // mutex_ is  used by currently_idle_ condition variable and to protect
   // num_living_operations_ and successful_ variables
-  std::unique_ptr<std::mutex> mutex_;
-  std::unique_ptr<std::condition_variable> currently_idle_;
+  std::mutex mutex_;
+  std::condition_variable currently_idle_;
 
   // Counter for the number of living operations
   // This is used for draining ;
