@@ -10,7 +10,7 @@ class foo {
 }
 
 namespace foo;
-use \RegexIterator;
+use \SplPriorityQueue;
 
 const C = "foo\\C\n";
 const I = 11;
@@ -23,7 +23,7 @@ class foo {
     const C3 = foo\foo::C;
     const C4 = \foo\C;
     const C5 = \foo\foo::C;
-    const C6 = RegexIterator::GET_MATCH;
+    const C6 = SplPriorityQueue::EXTR_DATA;
     const C7 = \E_ERROR;
 }
 
@@ -33,7 +33,7 @@ class bar1 {
     public static $a3 = dict[foo\foo::I => 0];
     public static $a4 = dict[\foo\I => 0];
     public static $a5 = dict[\foo\foo::I => 0];
-    public static $a6 = dict[RegexIterator::GET_MATCH => 0];
+    public static $a6 = dict[SplPriorityQueue::EXTR_DATA => 0];
     public static $a7 = dict[\E_ERROR => 0];
 }
 
@@ -43,7 +43,7 @@ class bar2 {
     public static $a3 = dict[foo\foo::I => I];
     public static $a4 = dict[\foo\I => I];
     public static $a5 = dict[\foo\foo::I => I];
-    public static $a6 = dict[RegexIterator::GET_MATCH => I];
+    public static $a6 = dict[SplPriorityQueue::EXTR_DATA => I];
     public static $a7 = dict[\E_ERROR => I];
 }
 
@@ -53,18 +53,18 @@ class bar3 {
     public static $a3 = dict[foo\foo::I => foo\I];
     public static $a4 = dict[\foo\I => foo\I];
     public static $a5 = dict[\foo\foo::I => foo\I];
-    public static $a6 = dict[RegexIterator::GET_MATCH => foo\I];
+    public static $a6 = dict[SplPriorityQueue::EXTR_DATA => foo\I];
     public static $a7 = dict[\E_ERROR => foo\I];
 }
 
 class bar4 {
-    public static $a1 = dict[I => RegexIterator::GET_MATCH];
-    public static $a2 = dict[foo\I => RegexIterator::GET_MATCH];
-    public static $a3 = dict[foo\foo::I => RegexIterator::GET_MATCH];
-    public static $a4 = dict[\foo\I => RegexIterator::GET_MATCH];
-    public static $a5 = dict[\foo\foo::I => RegexIterator::GET_MATCH];
-    public static $a6 = dict[RegexIterator::GET_MATCH => RegexIterator::GET_MATCH];
-    public static $a7 = dict[\E_ERROR => RegexIterator::GET_MATCH];
+    public static $a1 = dict[I => SplPriorityQueue::EXTR_DATA];
+    public static $a2 = dict[foo\I => SplPriorityQueue::EXTR_DATA];
+    public static $a3 = dict[foo\foo::I => SplPriorityQueue::EXTR_DATA];
+    public static $a4 = dict[\foo\I => SplPriorityQueue::EXTR_DATA];
+    public static $a5 = dict[\foo\foo::I => SplPriorityQueue::EXTR_DATA];
+    public static $a6 = dict[SplPriorityQueue::EXTR_DATA => SplPriorityQueue::EXTR_DATA];
+    public static $a7 = dict[\E_ERROR => SplPriorityQueue::EXTR_DATA];
 }
 
 class bar5 {
@@ -73,7 +73,7 @@ class bar5 {
     public static $a3 = dict[foo\foo::I => \E_ERROR];
     public static $a4 = dict[\foo\I => \E_ERROR];
     public static $a5 = dict[\foo\foo::I => \E_ERROR];
-    public static $a6 = dict[RegexIterator::GET_MATCH => \E_ERROR];
+    public static $a6 = dict[SplPriorityQueue::EXTR_DATA => \E_ERROR];
     public static $a7 = dict[\E_ERROR => \E_ERROR];
 }
 
@@ -86,7 +86,7 @@ echo foo\C;
 echo foo\foo::C;
 echo foo::C;
 echo \foo\foo::C;
-echo RegexIterator::GET_MATCH . "\n";
+echo SplPriorityQueue::EXTR_DATA . "\n";
 echo \E_ERROR . "\n";
 echo "second\n";
 echo \foo\foo::C1;

@@ -1,26 +1,26 @@
 <?hh
 namespace A;
 use A as B;
-class RegexIterator {
-    const GET_MATCH = 2;
+class SplPriorityQueue {
+    const EXTR_DATA = 2;
 }
-function f1($x = RegexIterator::GET_MATCH) :mixed{
+function f1($x = SplPriorityQueue::EXTR_DATA) :mixed{
     \var_dump($x);
 }
-function f2($x = \RegexIterator::GET_MATCH) :mixed{
+function f2($x = \SplPriorityQueue::EXTR_DATA) :mixed{
     \var_dump($x);
 }
-function f3($x = \A\RegexIterator::GET_MATCH) :mixed{
+function f3($x = \A\SplPriorityQueue::EXTR_DATA) :mixed{
     \var_dump($x);
 }
-function f4($x = B\RegexIterator::GET_MATCH) :mixed{
+function f4($x = B\SplPriorityQueue::EXTR_DATA) :mixed{
     \var_dump($x);
 }
 <<__EntryPoint>> function main(): void {
-\var_dump(RegexIterator::GET_MATCH);
-\var_dump(\RegexIterator::GET_MATCH);
-\var_dump(B\RegexIterator::GET_MATCH);
-\var_dump(\A\RegexIterator::GET_MATCH);
+\var_dump(SplPriorityQueue::EXTR_DATA);
+\var_dump(\SplPriorityQueue::EXTR_DATA);
+\var_dump(B\SplPriorityQueue::EXTR_DATA);
+\var_dump(\A\SplPriorityQueue::EXTR_DATA);
 f1();
 f2();
 f3();

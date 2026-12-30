@@ -24,8 +24,6 @@ function spl_classes(): darray<classname<mixed>, classname<mixed>> {
     /* HH_FIXME[2049] */
     nameof FilesystemIterator => FilesystemIterator::class,
     /* HH_FIXME[2049] */
-    nameof FilterIterator => FilterIterator::class,
-    /* HH_FIXME[2049] */
     nameof GlobIterator => GlobIterator::class,
     /* HH_FIXME[2049] */
     nameof InfiniteIterator => InfiniteIterator::class,
@@ -52,15 +50,9 @@ function spl_classes(): darray<classname<mixed>, classname<mixed>> {
     /* HH_FIXME[2049] */
     nameof RecursiveDirectoryIterator => RecursiveDirectoryIterator::class,
     /* HH_FIXME[2049] */
-    nameof RecursiveFilterIterator => RecursiveFilterIterator::class,
-    /* HH_FIXME[2049] */
     nameof RecursiveIterator => RecursiveIterator::class,
     /* HH_FIXME[2049] */
     nameof RecursiveIteratorIterator => RecursiveIteratorIterator::class,
-    /* HH_FIXME[2049] */
-    nameof RecursiveRegexIterator => RecursiveRegexIterator::class,
-    /* HH_FIXME[2049] */
-    nameof RegexIterator => RegexIterator::class,
     /* HH_FIXME[2049] */
     nameof RuntimeException => RuntimeException::class,
     /* HH_FIXME[2049] */

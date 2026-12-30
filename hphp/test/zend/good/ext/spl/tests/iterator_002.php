@@ -13,13 +13,8 @@ class RecursiceArrayIterator extends ArrayIterator implements RecursiveIterator
     }
 }
 
-class CrashIterator extends FilterIterator implements RecursiveIterator
+class CrashIterator extends IteratorIterator implements RecursiveIterator
 {
-    function accept()
-:mixed    {
-        return true;
-    }
-
     function hasChildren()
 :mixed    {
         return $this->getInnerIterator()->hasChildren();
