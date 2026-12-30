@@ -1,0 +1,7 @@
+<?hh
+<<__EntryPoint>> function main(): void {
+  // OpenSSL 3.4 added the "codesign" X509 purpose.
+  if (OPENSSL_VERSION_NUMBER < 0x30400000) {
+    exit("skip requires OpenSSL >= 3.4");
+  }
+}
