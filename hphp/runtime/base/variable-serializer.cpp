@@ -423,9 +423,10 @@ void VariableSerializerImpl<Buffer>::write(double v) {
       bool isExport = m_type == Type::VarExport || m_type == Type::PHPOutput;
       vspprintf(&buf, 0, isExport ? "%.*H" : "%.*G", precision, v);
       m_buf->append(buf);
-      // In PHPOutput mode, we always want doubles to parse as
+      // In export modes, we always want finite doubles to parse as
       // doubles, so make sure there's a decimal point.
-      if (m_type == Type::PHPOutput && strpbrk(buf, ".E") == nullptr) {
+      if (isExport && !std::isinf(v) && !std::isnan(v) &&
+          strpbrk(buf, ".E") == nullptr) {
         m_buf->append(".0");
       }
       free(buf);
