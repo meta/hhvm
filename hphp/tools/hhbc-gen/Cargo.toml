@@ -11,7 +11,7 @@ license = "MIT"
 path = "hhbc.rs"
 
 [dependencies]
-bitflags = { version = "2.13.2", features = ["serde", "std"], default-features = false }
+bitflags = { version = "2.13.3", features = ["serde", "std"], default-features = false }
 maplit = "1.0"
 
 [build-dependencies]
