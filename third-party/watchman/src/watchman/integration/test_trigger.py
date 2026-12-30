@@ -13,7 +13,7 @@ import os.path
 import re
 import sys
 
-from watchman.integration.lib import HELPER_ROOT, WatchmanTestCase
+from watchman.integration.lib import HELPER_ROOT, WatchmanInstance, WatchmanTestCase
 
 
 @WatchmanTestCase.expand_matrix
@@ -21,6 +21,27 @@ class TestTrigger(WatchmanTestCase.WatchmanTestCase):
     def requiresPersistentSession(self) -> bool:
         # cli transport has no log subscriptions
         return True
+
+    def test_delete_new_trigger(self) -> None:
+        # Use a private daemon so the sanitizer report belongs to this test.
+        inst = WatchmanInstance.Instance()
+        self.addCleanup(inst.stop)
+        inst.start()
+        root = self.mkdtemp()
+        with self.getClient(inst) as client:
+            client.query("watch", root)
+            for _ in range(20):
+                client.query(
+                    "trigger", root, "test", "*.txt", "--", sys.executable, "-V"
+                )
+                self.assertTrue(client.query("trigger-del", root, "test")["deleted"])
+            self.assertEqual([], client.query("trigger-list", root)["triggers"])
+
+        # FIXME: Deleting a trigger should never report a data race under TSan.
+        if os.getenv("WATCHMAN_EXPECT_TRIGGER_RACE"):
+            log = inst.getServerLogContents()
+            self.assertIn("WARNING: ThreadSanitizer: data race", log)
+            self.assertIn("TriggerCommand::stop(", log)
 
     def hasTriggerInLogs(self, root, triggerName) -> bool:
         pat = "%s.*posix_spawnp: %s" % (re.escape(root), triggerName)
