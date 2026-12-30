@@ -122,10 +122,6 @@ class IteratorIterator implements OuterIterator {
     return;
   }
 
-  public function call__($func, $params) {
-    return call_user_func_array(vec[$this->iterator, $func], $params);
-  }
-
   /**
    * This function appears in the php source in spl_iterators.c as
    * spl_dual_it_fetch. Apparently, all iterators that store other

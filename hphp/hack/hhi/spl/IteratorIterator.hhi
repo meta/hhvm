@@ -19,10 +19,6 @@ class IteratorIterator<Tv>
   public function current(): ~Tv;
   public function next(): void;
   public function rewind(): void;
-  public function call__(
-    HH\FIXME\MISSING_PARAM_TYPE $func,
-    HH\FIXME\MISSING_PARAM_TYPE $params,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   protected function _fetch(
     HH\FIXME\MISSING_PARAM_TYPE $check,
   ): HH\FIXME\MISSING_RETURN_TYPE;

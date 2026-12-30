@@ -165,10 +165,6 @@ class SoapClient {
     mixed $input_headers = null,
   ): mixed;
 
-  public function call__(mixed $name, mixed $args): mixed {
-    return $this->__soapcall($name, $args);
-  }
-
   public function __soapcall(
     string $name,
     varray<mixed> $args,

@@ -5,9 +5,8 @@ object(SoapClient) (0) {
 Warning: Attempted to serialize unserializable builtin class SoapClient in %s/builtin_extensions.inc on line 8
 string(2) "N;"
 NULL
-vec(13) {
+vec(12) {
   string(11) "__construct"
-  string(6) "call__"
   string(10) "__soapcall"
   string(16) "__getlastrequest"
   string(17) "__getlastresponse"
@@ -30,9 +29,8 @@ object(A_SoapClient) (1) {
 Warning: Attempted to serialize unserializable builtin class A_SoapClient in %s/builtin_extensions.inc on line 26
 string(2) "N;"
 NULL
-vec(13) {
+vec(12) {
   string(11) "__construct"
-  string(6) "call__"
   string(10) "__soapcall"
   string(16) "__getlastrequest"
   string(17) "__getlastresponse"

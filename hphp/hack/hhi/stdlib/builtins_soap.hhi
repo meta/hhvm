@@ -135,10 +135,6 @@ class SoapClient {
     HH\FIXME\MISSING_PARAM_TYPE $wsdl,
     HH\FIXME\MISSING_PARAM_TYPE $options = null,
   );
-  public function call__(
-    HH\FIXME\MISSING_PARAM_TYPE $name,
-    HH\FIXME\MISSING_PARAM_TYPE $args,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
   public function __soapcall(
     string $name,
     HH\FIXME\MISSING_PARAM_TYPE $args,

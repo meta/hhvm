@@ -402,14 +402,4 @@ class RecursiveIteratorIterator implements OuterIterator {
   private function setInnerIteratorState($state) {
     $this->iterators[count($this->iterators)-1][1] = $state;
   }
-
-  /**
-   * Undocumented behavior but Zend does it and frameworks rely on it, so..
-   */
-  public function call__($func, $params) {
-    return call_user_func_array(
-      vec[$this->getInnerIterator(), $func],
-      $params
-    );
-  }
 }

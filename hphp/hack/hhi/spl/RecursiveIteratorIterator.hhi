@@ -50,9 +50,5 @@ class RecursiveIteratorIterator<Tv> implements OuterIterator<Tv> {
   public function setMaxDepth(
     HH\FIXME\MISSING_PARAM_TYPE $max_depth = -1,
   ): HH\FIXME\MISSING_RETURN_TYPE;
-  public function call__(
-    HH\FIXME\MISSING_PARAM_TYPE $func,
-    HH\FIXME\MISSING_PARAM_TYPE $params,
-  ): HH\FIXME\MISSING_RETURN_TYPE;
 
 }
