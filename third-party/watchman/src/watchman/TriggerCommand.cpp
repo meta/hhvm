@@ -448,8 +448,9 @@ void TriggerCommand::stop() {
 }
 
 void TriggerCommand::start(const std::shared_ptr<Root>& root) {
+  // The publisher can retain the notifier after the trigger is deleted.
   subscriber_ =
-      root->unilateralResponses->subscribe([this] { ping_->notify(); });
+      root->unilateralResponses->subscribe([ping = ping_] { ping->notify(); });
   triggerThread_ = std::thread([this, root] {
     try {
       run(root);

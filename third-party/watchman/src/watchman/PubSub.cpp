@@ -181,13 +181,18 @@ bool Publisher::enqueue(json_ref&& payload) {
 json_ref Publisher::getDebugInfo() const {
   auto ret = json_object();
 
-  auto rlock = state_.rlock();
-  ret.set("next_serial", json_integer(rlock->nextSerial));
+  // ~Subscriber takes the write lock. Keep the references until after unlock
+  // in case a client unsubscribes while we're taking the snapshot.
+  std::vector<std::shared_ptr<Subscriber>> keepAlive;
+  // getPending updates serial_ under a shared lock.
+  auto wlock = state_.wlock();
+  keepAlive.reserve(wlock->subscribers.size());
+  ret.set("next_serial", json_integer(wlock->nextSerial));
 
   std::vector<json_ref> subscribers_arr;
 
-  for (auto& sub_ref : rlock->subscribers) {
-    auto sub = sub_ref.lock();
+  for (auto& sub_ref : wlock->subscribers) {
+    const auto& sub = keepAlive.emplace_back(sub_ref.lock());
     if (sub) {
       auto sub_json = json_object({
           {"serial", json_integer(sub->getSerial())},
@@ -206,7 +211,7 @@ json_ref Publisher::getDebugInfo() const {
 
   std::vector<json_ref> items_arr;
 
-  for (auto& item : rlock->items) {
+  for (auto& item : wlock->items) {
     auto item_json = json_object(
         {{"serial", json_integer(item->serial)}, {"payload", item->payload}});
     items_arr.emplace_back(item_json);

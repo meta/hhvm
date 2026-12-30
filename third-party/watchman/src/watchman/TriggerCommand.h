@@ -65,7 +65,7 @@ struct TriggerCommand {
   const SavedStateFactory savedStateFactory_;
   std::thread triggerThread_;
   std::shared_ptr<Publisher::Subscriber> subscriber_;
-  std::unique_ptr<Event> ping_;
+  std::shared_ptr<Event> ping_;
   std::atomic<bool> stopTrigger_{false};
 };
 

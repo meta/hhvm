@@ -687,15 +687,8 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
         self.checkDebugSubscriptions(self.mkdtemp(), self.mkdtemp())
 
     def test_debug_subscriptions_during_unsubscribe(self) -> None:
-        if not os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES"):
-            self.skipTest("Opt in to reproducing a daemon deadlock")
         root = self.mkdtemp()
-        # FIXME: Taking a snapshot while the last subscriber reference is
-        # released should finish without timing out.
-        with self.assertRaises(pywatchman.SocketTimeout) as ctx:
-            self.checkDebugSubscriptions(root, root)
-        print(ctx.exception)
-        self.assertEqual("debug-get-subscriptions", ctx.exception.cmd[0])
+        self.checkDebugSubscriptions(root, root)
 
     def checkDebugSubscriptions(self, root, writer_root) -> None:
         cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "100"))
@@ -710,8 +703,6 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
         reader.query("watch", root)
         writer.query("watch", writer_root)
         writer.query("subscribe", writer_root, "stable", {})
-        reader.setTimeout(5)
-        writer.setTimeout(10)
 
         def churn() -> None:
             for _ in range(cycles):
