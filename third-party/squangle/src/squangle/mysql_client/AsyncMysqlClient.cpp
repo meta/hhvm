@@ -329,6 +329,11 @@ AsyncConnection::~AsyncConnection() {
     auto connHolder = stealConnectionHolder(true);
     auto conn = std::make_unique<AsyncConnection>(
         client(), getKey(), std::move(connHolder));
+    // The clone already holds a live connection, so mark it initialized
+    // without creating another one. Otherwise a timed-out or cancelled reset
+    // leaves the connection open and it is recycled with the reset's reply
+    // still outstanding.
+    conn->initialize(false);
     conn->needToCloneConnection_ = false;
     conn->setConnectionOptions(getConnectionOptions());
     conn->setConnectionDyingCallback(std::move(conn_dying_callback_));
