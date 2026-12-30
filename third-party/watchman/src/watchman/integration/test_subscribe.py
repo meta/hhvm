@@ -682,12 +682,23 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
         self.assertEqual(expected, out["subscriptions"])
 
     def test_debug_subscriptions_during_churn(self) -> None:
-        cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "100"))
-
         # Separate roots isolate the cross-client map access. The publisher
         # being inspected never gains or loses a subscriber.
+        self.checkDebugSubscriptions(self.mkdtemp(), self.mkdtemp())
+
+    def test_debug_subscriptions_during_unsubscribe(self) -> None:
+        if not os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES"):
+            self.skipTest("Opt in to reproducing a daemon deadlock")
         root = self.mkdtemp()
-        other = self.mkdtemp()
+        # FIXME: Taking a snapshot while the last subscriber reference is
+        # released should finish without timing out.
+        with self.assertRaises(pywatchman.SocketTimeout) as ctx:
+            self.checkDebugSubscriptions(root, root)
+        print(ctx.exception)
+        self.assertEqual("debug-get-subscriptions", ctx.exception.cmd[0])
+
+    def checkDebugSubscriptions(self, root, writer_root) -> None:
+        cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "100"))
         inst = WatchmanInstance.Instance()
         self.addCleanup(inst.stop)
         print(f"{inst.watchmanBinary()} in {os.getcwd()}, log {inst.log_file_name}")
@@ -697,21 +708,30 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
         writer = self.getClient(inst)
         self.addCleanup(writer.close)
         reader.query("watch", root)
-        writer.query("watch", other)
-        writer.query("subscribe", other, "stable", {})
+        writer.query("watch", writer_root)
+        writer.query("subscribe", writer_root, "stable", {})
+        reader.setTimeout(5)
+        writer.setTimeout(10)
 
         def churn() -> None:
             for _ in range(cycles):
-                writer.query("subscribe", other, "changing", {})
-                writer.query("unsubscribe", other, "changing")
-                writer.getSubscription("changing", root=other)
+                writer.query("subscribe", writer_root, "changing", {})
+                writer.query("unsubscribe", writer_root, "changing")
+                writer.getSubscription("changing", root=writer_root)
 
         snapshots = 0
         with ThreadPoolExecutor(max_workers=1) as pool:
             worker = pool.submit(churn)
             while True:
                 out = reader.query("debug-get-subscriptions", root)
-                self.assertEqual([], out["subscriptions"])
+                names = [s["name"] for s in out["subscriptions"]]
+                if root == writer_root:
+                    self.assertIn("stable", names)
+                    self.assertEqual(
+                        [s["info"]["name"] for s in out["subscribers"]], names
+                    )
+                else:
+                    self.assertEqual([], names)
                 snapshots += 1
                 if worker.done():
                     break
