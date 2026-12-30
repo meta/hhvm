@@ -571,13 +571,13 @@ TEST(RefcountOpts, RetainPayloadAfterPendingMove) {
     optimizeRefcounts(unit);
 
     // With extra credit, the retain can cancel against the final decrement.
-    // Otherwise owner releases the payload before the replacement increment.
-    // FIXME[CRASH]: Keep the early retain when extra is false.
-    EXPECT_EQ(Nop, retain->op());
+    // Otherwise owner may release the payload, so the retain must stay before
+    // the release instead of sinking into the counted path.
+    EXPECT_EQ(extra ? Nop : IncRef, retain->op());
     EXPECT_EQ(DecRef, release->op());
     EXPECT_EQ(Nop, inc->op());
     EXPECT_EQ(Nop, dec->op());
-    EXPECT_EQ(IncRef, counted->front().op());
+    EXPECT_EQ(extra ? IncRef : Nop, counted->front().op());
     EXPECT_TRUE(checkCfg(unit));
   }
 }
@@ -1740,6 +1740,63 @@ TEST(RefcountOpts, TransferPhiMemorySupport) {
  * Only q has local 0 on every incoming edge. Vary column order and traversal
  * order: p must not take the left edge's memory credit away from q.
  */
+/*
+ *                      a: owned array
+ *                    /                \
+ *                 (a)                (b: Int)
+ *                    \                /
+ *                       p = phi
+ *                  owner = NewPair(a, null)
+ *                       IncRef p
+ *                       DecRef owner
+ *                  CheckType<Vec> p
+ *                     /             \
+ *                 (counted)          (nothing)
+ *                     \             /
+ *                      DecRefNZ p
+ *                      StLoc 3, p
+ *
+ * p takes a's supported credit, but a dominates the join and still names the
+ * same reference. NewPair moves that reference into the pair, so releasing the
+ * pair may free p: the IncRef must not sink past the release into the counted
+ * path.
+ */
+TEST(RefcountOpts, RetainPhiAfterSourceMove) {
+  for (auto const reverse : {false, true}) {
+    SCOPED_TRACE(reverse);
+    PhiEnv env{reverse};
+    auto const fp = env.unit.entry()->front().dst();
+    auto const a = env.array(env.unit.entry());
+    auto const b = env.unit.gen(Conjure, env.bcctx, TInt);
+    env.right->push_back(b);
+    auto const p = env.phi(a, b->dst());
+    auto const owner =
+      env.unit.gen(NewPair, env.bcctx, a, env.unit.cns(TInitNull));
+    auto const retain = env.unit.gen(IncRef, env.bcctx, p);
+    auto const release =
+      env.unit.gen(DecRef, env.bcctx, DecRefData{}, owner->dst());
+    auto const counted = env.unit.defBlock();
+    auto const after = env.unit.defBlock();
+    auto const check = env.unit.gen(CheckType, env.bcctx, TVec, after, p);
+    check->setNext(counted);
+    env.join->push_back({owner, retain, release, check});
+    counted->push_back(env.unit.gen(Jmp, env.bcctx, after));
+    after->push_back({
+      env.unit.gen(DecRefNZ, env.bcctx, DecRefData{}, p),
+      env.unit.gen(StLoc, env.bcctx, LocalId{3}, fp, p),
+      env.unit.gen(Unreachable, env.bcctx, ASSERT_REASON)
+    });
+
+    optimizeRefcounts(env.unit);
+
+    // Without independent credit, the retain must stay ahead of the release.
+    EXPECT_EQ(IncRef, retain->op());
+    EXPECT_EQ(DecRef, release->op());
+    EXPECT_FALSE(counted->front().is(IncRef));
+    EXPECT_TRUE(checkCfg(env.unit));
+  }
+}
+
 TEST(RefcountOpts, SharePhiMemorySupportAcrossColumns) {
   for (auto const reverse : {false, true}) {
     for (auto const first : {false, true}) {
