@@ -1933,15 +1933,15 @@ The format can be found in hphp/tools/configs/generate_configs.rs
   users, unless you really explicitly want to set them differently for
   some reason.
 
-- uint64_t Hack.Lang.Phpism.DisableCallUserFunc = 0, UNKNOWN
+- uint64_t Hack.Lang.Phpism.DisableCallUserFunc = 2, UNKNOWN
 
   Disables PHP's call_user_func function.
-  Valid values are 0 => enabled (default), 1 => warning, 2 => error.
+  Valid values are 0 => enabled, 1 => warning, 2 => error (default).
 
-- uint64_t Hack.Lang.Phpism.DisableCallUserFuncArray = 0, UNKNOWN
+- uint64_t Hack.Lang.Phpism.DisableCallUserFuncArray = 2, UNKNOWN
 
   Disables PHP's call_user_func_array function.
-  Valid values are 0 => enabled (default), 1 => warning, 2 => error.
+  Valid values are 0 => enabled, 1 => warning, 2 => error (default).
 
 - uint64_t Hack.Lang.Phpism.DisableConstant = 0, UNKNOWN
 
