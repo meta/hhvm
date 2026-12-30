@@ -10,10 +10,12 @@
 import json
 import os
 import os.path
+import signal
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import pywatchman
-from watchman.integration.lib import WatchmanTestCase
+from watchman.integration.lib import WatchmanInstance, WatchmanTestCase
 from watchman.integration.lib.path_utils import norm_relative_path
 
 
@@ -651,6 +653,76 @@ class TestSubscribe(WatchmanTestCase.WatchmanTestCase):
                 clients.append(client)
             for client in clients:
                 client.close()
+
+    def test_debug_subscriptions_snapshot(self) -> None:
+        root = self.mkdtemp()
+        self.watchmanCommand("watch", root)
+        other = self.getClient(no_cache=True)
+        self.addCleanup(other.close)
+
+        # Interleave clients so a second traversal grouped by client cannot
+        # happen to return the publisher's sequence.
+        self.watchmanCommand("subscribe", root, "shared", {})
+        other.query("subscribe", root, "shared", {})
+        self.watchmanCommand("subscribe", root, "another", {})
+
+        out = self.watchmanCommand("debug-get-subscriptions", root)
+        expected = [
+            {
+                "name": sub["info"]["name"],
+                "client_id": int(sub["info"]["client"]),
+                "last_responses": [],
+            }
+            for sub in out["subscribers"]
+        ]
+        self.assertEqual(len(expected), 3)
+        self.assertCountEqual(out["subscriptions"], expected)
+        # FIXME: Assert equality once both lists come from the same snapshot.
+        self.assertNotEqual(out["subscriptions"], expected)
+
+    def test_debug_subscriptions_during_churn(self) -> None:
+        cycles = int(os.getenv("WATCHMAN_SUBSCRIPTION_CYCLES", "0"))
+        if not cycles:
+            self.skipTest("Opt in to reproducing a daemon crash")
+
+        # Separate roots isolate the cross-client map access. The publisher
+        # being inspected never gains or loses a subscriber.
+        root = self.mkdtemp()
+        other = self.mkdtemp()
+        inst = WatchmanInstance.Instance()
+        self.addCleanup(inst.stop)
+        print(f"{inst.watchmanBinary()} in {os.getcwd()}, log {inst.log_file_name}")
+        inst.start()
+        reader = self.getClient(inst)
+        self.addCleanup(reader.close)
+        writer = self.getClient(inst)
+        self.addCleanup(writer.close)
+        reader.query("watch", root)
+        writer.query("watch", other)
+        writer.query("subscribe", other, "stable", {})
+
+        def churn() -> None:
+            for _ in range(cycles):
+                writer.query("subscribe", other, "changing", {})
+                writer.query("unsubscribe", other, "changing")
+                writer.getSubscription("changing", root=other)
+
+        snapshots = 0
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                worker = pool.submit(churn)
+                while not worker.done():
+                    out = reader.query("debug-get-subscriptions", root)
+                    self.assertEqual([], out["subscriptions"])
+                    snapshots += 1
+                worker.result()
+        except (pywatchman.WatchmanError, ConnectionError):
+            assert inst.proc is not None
+            # FIXME: All snapshots should succeed and the daemon should survive.
+            self.assertEqual(-signal.SIGSEGV, inst.proc.wait(timeout=5))
+            print(f"SIGSEGV after {snapshots} snapshots")
+            return
+        self.fail(f"No crash in {snapshots} snapshots")
 
     def test_subscription_cleanup(self) -> None:
         """Verify that subscriptions get cleaned up from internal state on
