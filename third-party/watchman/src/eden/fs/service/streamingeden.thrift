@@ -165,7 +165,7 @@ service StreamingEdenService extends eden.EdenService {
   stream<FsEvent> traceFsEvents(
     1: eden.PathString mountPoint,
     2: i64 eventCategoryMask,
-  );
+  ) throws (1: eden.EdenError ex);
 
   /**
    * Returns, in order, a stream of Thrift requests for the given mount.
