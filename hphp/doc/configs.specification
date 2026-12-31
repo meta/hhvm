@@ -1178,7 +1178,15 @@ The format can be found in hphp/tools/configs/generate_configs.rs
 
 - uint64_t Eval.FuncCountHint = 10000, UNKNOWN
 
+  Initial size hint for function-indexed data structures such as function
+  coverage links and JIT translation tracking. Lowering it reduces memory use
+  on small sites; the data structures grow dynamically if the hint is exceeded.
+
 - uint64_t Eval.PGOFuncCountHint = 1000, UNKNOWN
+
+  Initial size hint for PGO data structures indexed by functions and
+  translations. Lowering it reduces memory use on small sites; the data
+  structures grow dynamically if the hint is exceeded.
 
 - bool Eval.RegionRelaxGuards = true, UNKNOWN
 

@@ -679,6 +679,7 @@ The [hacker's guide](https://github.com/facebook/hhvm/blob/master/hphp/doc/hacke
 
 | Setting | Type | Default | Description
 |---------|------|---------|------------
+| `hhvm.func_count_hint` | `int` | `10000` | Initial size hint for function-indexed data structures such as function coverage links and JIT translation tracking. Lowering it reduces memory use on small sites; the data structures grow dynamically if the hint is exceeded.
 | `hhvm.jit` | `bool` | `true` | Enables the JIT compiler. This is turned on by default for all supported distributions. Times when you might want to turn this off is for a [short running script](/hhvm/faq#why-is-my-code-slow-at-startup) that may not make use of the JIT.
 | `hhvm.jit_always_interp_one` | `bool` | `false` |
 | `hhvm.jit_disabled_by_hphpd` | `bool` | `false` | If enabled, the JIT is disabled in the debugger.
@@ -726,6 +727,7 @@ These are settings of the JIT for [Profile Guided Optimizations](https://en.wiki
 | `hhvm.jit_pgo_release_vv_min_percent` | `int` | `10` | The minimum percentage of extra args, varenvs and locals that will be released.
 | `hhvm.jit_pgo_threshold` | `int` | `2` or `5000` | The maximum amount of PGO translations. For the defaults, `2` when HHVM is compiled in debug mode; `5000` otherwise.
 | `hhvm.jit_pgo_use_post_conditions` | `bool` | `true` | For profiling translations, grab the postconditions to be used for region selection whenever we decide to retranslate.
+| `hhvm.pgo_func_count_hint` | `int` | `1000` | Initial size hint for PGO data structures indexed by functions and translations. Lowering it reduces memory use on small sites; the data structures grow dynamically if the hint is exceeded.
 
 ## Garbage Collector Settings
 
