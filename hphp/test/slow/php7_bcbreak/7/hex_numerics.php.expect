@@ -1,29 +1,29 @@
 # is_numeric tests
 #    input, isnum,     int,   float
-       100,  true,     100,     100
-      0100,  true,     100,     100
-     0x100, false,       0,       0
-    0x0100, false,       0,       0
-      -100,  true,    -100,    -100
-     -0100,  true,    -100,    -100
-    -0x100, false,       0,      -0
-   -0x0100, false,       0,      -0
-      +100,  true,     100,     100
-     +0100,  true,     100,     100
-    +0x100, false,       0,       0
-   +0x0100, false,       0,       0
+       100,  true,     100,   100.0
+      0100,  true,     100,   100.0
+     0x100, false,       0,     0.0
+    0x0100, false,       0,     0.0
+      -100,  true,    -100,  -100.0
+     -0100,  true,    -100,  -100.0
+    -0x100, false,       0,    -0.0
+   -0x0100, false,       0,    -0.0
+      +100,  true,     100,   100.0
+     +0100,  true,     100,   100.0
+    +0x100, false,       0,     0.0
+   +0x0100, false,       0,     0.0
      100.5,  true,     100,   100.5
     0100.5,  true,     100,   100.5
-   0x100.5, false,       0,       0
-  0x0100.5, false,       0,       0
+   0x100.5, false,       0,     0.0
+  0x0100.5, false,       0,     0.0
     -100.5,  true,    -100,  -100.5
    -0100.5,  true,    -100,  -100.5
-  -0x100.5, false,       0,      -0
- -0x0100.5, false,       0,      -0
+  -0x100.5, false,       0,    -0.0
+ -0x0100.5, false,       0,    -0.0
     +100.5,  true,     100,   100.5
    +0100.5,  true,     100,   100.5
-  +0x100.5, false,       0,       0
- +0x0100.5, false,       0,       0
+  +0x100.5, false,       0,     0.0
+ +0x0100.5, false,       0,     0.0
 
 # implicit cast on operators (out is var_export)
 #      in_num,  op,     in_str,        out
